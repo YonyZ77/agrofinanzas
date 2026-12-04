@@ -40,7 +40,11 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# FinanPy - backups y datos sensibles de clientes
+# FinanPy - backups, certificados y datos sensibles de clientes
 /backups_seguridad/
 /prisma/backup/*.json
+/prisma/backup/*.sql
+*.sql
+*.dump
+*.sql.gz
 certificates
