@@ -44,9 +44,11 @@ async function main() {
     cliente: string;
     concepto: string;
     estado: string;
-    actual: string;
+    actualId: number;
+    actualNombre: string;
     esperadaId: number;
     esperadaNombre: string;
+    etiqueta: string;
   }> = [];
 
   for (const c of clientes) {
@@ -63,9 +65,11 @@ async function main() {
           cliente: c.nombre,
           concepto: cob.concepto,
           estado: cob.estado,
-          actual: cob.modalidadPago.nombre,
+          actualId: cob.modalidadPagoId,
+          actualNombre: cob.modalidadPago.nombre,
           esperadaId: regla.id,
           esperadaNombre: regla.nombreModalidad,
+          etiqueta: regla.etiqueta,
         });
       }
     }
@@ -74,31 +78,58 @@ async function main() {
   console.log("==================================================");
   console.log("  REVISION DE ETIQUETAS (D) (S) (Q) (M)");
   console.log("==================================================");
-  console.log(`Total de cobranzas con modalidad distinta a la etiqueta: ${discrepancias.length}\n`);
+  console.log(`Pendientes por corregir: ${discrepancias.length}\n`);
 
-  for (const d of discrepancias.slice(0, 25)) {
+  for (const d of discrepancias.slice(0, 15)) {
     console.log(
-      `- [${d.estado}] ${d.cliente} | ${d.concepto}: ${d.actual} -> ${d.esperadaNombre}`
+      `- [${d.estado}] ${d.cliente} | ${d.concepto}: ${d.actualNombre} -> ${d.esperadaNombre}`
     );
   }
-  if (discrepancias.length > 25) {
-    console.log(`... y ${discrepancias.length - 25} mas.`);
+  if (discrepancias.length > 15) {
+    console.log(`... y ${discrepancias.length - 15} mas.`);
   }
 
   if (!confirmar) {
-    console.log("\n[SIMULACION] Ejecuta con --confirmar para aplicar los cambios en Supabase:");
+    console.log("\n[SIMULACION] Ejecuta con --confirmar para aplicar en lote:");
     console.log("  npx tsx scripts/corregir-etiquetas-modalidad.ts --confirmar");
     return;
   }
 
+  if (discrepancias.length === 0) {
+    console.log("\n[OK] Ya estaba todo actualizado.");
+    return;
+  }
+
+  console.log("\nAplicando cambios en lote en Supabase...");
+
+  // 1. Agrupar IDs por modalidad destino (1, 4, 6, 7) para actualizar en lote
+  const porDestino = new Map<number, number[]>();
   for (const d of discrepancias) {
-    await prisma.cobranza.update({
-      where: { id: d.cobranzaId },
-      data: { modalidadPagoId: d.esperadaId },
+    const lista = porDestino.get(d.esperadaId) || [];
+    lista.push(d.cobranzaId);
+    porDestino.set(d.esperadaId, lista);
+  }
+
+  for (const [modalidadNuevaId, ids] of porDestino.entries()) {
+    await prisma.cobranza.updateMany({
+      where: { id: { in: ids } },
+      data: { modalidadPagoId: modalidadNuevaId },
     });
   }
 
-  console.log(`\n[OK] Se actualizaron ${discrepancias.length} cobranzas en Supabase.`);
+  // 2. Insertar todo el historial en una sola consulta createMany
+  await prisma.historialModalidad.createMany({
+    data: discrepancias.map((d) => ({
+      cobranzaId: d.cobranzaId,
+      modalidadAnteriorId: d.actualId,
+      modalidadNuevaId: d.esperadaId,
+      motivo: `Ajuste automatico por etiqueta ${d.etiqueta} en ficha del cliente`,
+    })),
+  });
+
+  console.log(
+    `[OK] ${discrepancias.length} cobranzas actualizadas con su historial en lote.`
+  );
 }
 
 main()
