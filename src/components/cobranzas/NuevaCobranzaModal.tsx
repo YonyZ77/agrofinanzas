@@ -9,6 +9,9 @@ import {
   Calculator,
   UserPlus,
   Check,
+  CalendarDays,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { useUI } from "@/components/ui/UIProvider";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -31,8 +34,47 @@ interface NuevaCobranzaModalProps {
   clienteIdPreseleccionado?: number;
 }
 
+interface CuotaPreview {
+  numero: number;
+  fechaStr: string;
+  monto: number;
+}
+
 function gs(valor: number) {
   return `Gs. ${Math.round(valor).toLocaleString("es-PY")}`;
+}
+
+function calcularFechaCuota(
+  fechaInicioIso: string,
+  indiceCuota: number, // 0 para la primera cuota
+  modalidadId: number,
+  diasCiclo: number
+): string {
+  const [y, m, d] = fechaInicioIso.split("-").map(Number);
+  if (!y || !m || !d) return fechaInicioIso;
+
+  const base = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+
+  if (modalidadId === 7) {
+    // Mensual: avanza meses calendario manteniendo el día (o fin de mes si no existe)
+    const targetMonth = base.getUTCMonth() + indiceCuota;
+    const targetYear = base.getUTCFullYear() + Math.floor(targetMonth / 12);
+    const normalizedMonth = ((targetMonth % 12) + 12) % 12;
+    const ultimoDiaMes = new Date(
+      Date.UTC(targetYear, normalizedMonth + 1, 0)
+    ).getUTCDate();
+    base.setUTCFullYear(targetYear, normalizedMonth, Math.min(d, ultimoDiaMes));
+  } else {
+    // Diario (1d), Semanal (7d), Quincenal (15d)
+    base.setUTCDate(base.getUTCDate() + indiceCuota * diasCiclo);
+  }
+
+  return base.toLocaleDateString("es-PY", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 }
 
 export function NuevaCobranzaModal({
@@ -59,7 +101,7 @@ export function NuevaCobranzaModal({
   const [nuevaDireccion, setNuevaDireccion] = useState("");
   const [guardandoCliente, setGuardandoCliente] = useState(false);
 
-  // Plan de pago (ahora primero antes de la venta)
+  // Plan de pago
   const modalidadDefault =
     modalidades.find((m) => m.id === 4) || modalidades[0];
   const [modalidadPagoId, setModalidadPagoId] = useState<string>(
@@ -67,6 +109,7 @@ export function NuevaCobranzaModal({
   );
   const [cantidadPagos, setCantidadPagos] = useState("1");
   const [entregaInicial, setEntregaInicial] = useState("0");
+  const [verCronograma, setVerCronograma] = useState(true);
 
   // Estados de la venta / producto y fechas
   const [concepto, setConcepto] = useState("");
@@ -78,17 +121,65 @@ export function NuevaCobranzaModal({
   const [observacion, setObservacion] = useState("");
   const [guardando, setGuardando] = useState(false);
 
-  const esContado = Number(modalidadPagoId) === 0;
+  const modalidadActual = useMemo(
+    () =>
+      modalidades.find((m) => m.id === Number(modalidadPagoId)) || {
+        id: 4,
+        nombre: "Semanal",
+        diasCiclo: 7,
+      },
+    [modalidades, modalidadPagoId]
+  );
+
+  const esContado = modalidadActual.id === 0;
   const precioNum = Math.max(0, Math.round(Number(precio || 0)));
   const costoNum = Math.max(0, Math.round(Number(costo || 0)));
   const entregaNum = Math.max(0, Math.round(Number(entregaInicial || 0)));
   const cuotasNum = esContado
     ? 1
-    : Math.max(1, Math.round(Number(cantidadPagos || 1)));
+    : Math.max(1, Math.min(120, Math.round(Number(cantidadPagos || 1))));
 
   const saldoAFinanciar = Math.max(0, precioNum - entregaNum);
-  const valorCuotaEstimada = Math.ceil(saldoAFinanciar / cuotasNum);
+  const valorCuotaEstimada =
+    cuotasNum > 0 ? Math.ceil(saldoAFinanciar / cuotasNum) : 0;
   const gananciaEstimada = costo ? precioNum - costoNum : null;
+
+  // Cronograma calculado en vivo al cambiar modalidad, cuotas, precio o fechaInicio
+  const cronogramaCuotas = useMemo<CuotaPreview[]>(() => {
+    if (saldoAFinanciar <= 0) return [];
+
+    const lista: CuotaPreview[] = [];
+    let acumulado = 0;
+
+    for (let i = 0; i < cuotasNum; i++) {
+      const esUltima = i === cuotasNum - 1;
+      const montoCuota = esUltima
+        ? Math.max(0, saldoAFinanciar - acumulado)
+        : Math.min(valorCuotaEstimada, saldoAFinanciar - acumulado);
+
+      acumulado += montoCuota;
+
+      lista.push({
+        numero: i + 1,
+        fechaStr: calcularFechaCuota(
+          fechaInicio || fechaCompra,
+          i,
+          modalidadActual.id,
+          modalidadActual.diasCiclo
+        ),
+        monto: montoCuota,
+      });
+    }
+
+    return lista;
+  }, [
+    saldoAFinanciar,
+    cuotasNum,
+    valorCuotaEstimada,
+    fechaInicio,
+    fechaCompra,
+    modalidadActual,
+  ]);
 
   const opcionesClientes = useMemo(
     () =>
@@ -102,16 +193,13 @@ export function NuevaCobranzaModal({
     [listaClientes]
   );
 
-  const opcionesModalidades = modalidades.map((m) => ({
-    value: String(m.id),
-    label: m.nombre,
-    sublabel: m.id === 0 ? "Pago unico" : `Ciclo cada ${m.diasCiclo} dias`,
-  }));
-
   const handleModalidadChange = (nuevoId: string) => {
     setModalidadPagoId(nuevoId);
     if (Number(nuevoId) === 0) {
       setCantidadPagos("1");
+    } else if (cantidadPagos === "1") {
+      // Sugerencia rápida al pasar de Contado a cuotas
+      setCantidadPagos("4");
     }
   };
 
@@ -352,11 +440,9 @@ export function NuevaCobranzaModal({
                   />
                 ) : (
                   <div className="p-3 rounded-xl bg-slate-50 border border-emerald-200 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-bold uppercase tracking-wide text-emerald-800">
-                        Alta rapida de cliente
-                      </span>
-                    </div>
+                    <span className="text-[11px] font-bold uppercase tracking-wide text-emerald-800 block">
+                      Alta rapida de cliente
+                    </span>
 
                     <input
                       type="text"
@@ -407,52 +493,64 @@ export function NuevaCobranzaModal({
                 )}
               </div>
 
-              {/* 2. Plan de Pago, Cuotas y Entrega Inicial (Antes de la venta) */}
+              {/* 2. Plan de Pago con Botones Rápidos (Antes de la venta) */}
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1.5">
+                    Plan de Pago *
+                  </label>
+                  <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
+                    {modalidades.map((m) => {
+                      const seleccionada = m.id === modalidadActual.id;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => handleModalidadChange(String(m.id))}
+                          className={`px-2 py-2 rounded-lg text-xs font-semibold border transition-all text-center ${
+                            seleccionada
+                              ? "bg-slate-900 text-white border-slate-900 shadow-sm"
+                              : "bg-white text-slate-700 border-slate-300 hover:bg-slate-100"
+                          }`}
+                        >
+                          {m.nombre}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                      Plan de Pago *
+                      Cant. Cuotas
                     </label>
-                    <CustomSelect
-                      options={opcionesModalidades}
-                      value={modalidadPagoId}
-                      onChange={handleModalidadChange}
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      required
+                      min={1}
+                      max={120}
+                      disabled={esContado}
+                      value={esContado ? "1" : cantidadPagos}
+                      onChange={(e) => setCantidadPagos(e.target.value)}
+                      className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:bg-slate-100 disabled:text-slate-500"
                     />
                   </div>
 
-                  <div className="grid grid-cols-2 sm:col-span-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                        Cant. Cuotas
-                      </label>
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        required
-                        min={1}
-                        max={120}
-                        disabled={esContado}
-                        value={esContado ? "1" : cantidadPagos}
-                        onChange={(e) => setCantidadPagos(e.target.value)}
-                        className="w-full px-3 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:bg-slate-100 disabled:text-slate-500"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                        Entrega Inicial
-                      </label>
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        min={0}
-                        step={1}
-                        value={entregaInicial}
-                        onChange={(e) => setEntregaInicial(e.target.value)}
-                        className="w-full px-3 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                      />
-                    </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                      Entrega Inicial (Gs.)
+                    </label>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      step={1}
+                      value={entregaInicial}
+                      onChange={(e) => setEntregaInicial(e.target.value)}
+                      className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
                   </div>
                 </div>
               </div>
@@ -508,24 +606,6 @@ export function NuevaCobranzaModal({
                 </div>
               </div>
 
-              {/* Resumen Calculado en Vivo */}
-              {precioNum > 0 && (
-                <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 text-xs flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-emerald-900">
-                    <Calculator className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>
-                      {cuotasNum} cuota{cuotasNum > 1 ? "s" : ""} de{" "}
-                      <strong>{gs(valorCuotaEstimada)}</strong>
-                    </span>
-                  </div>
-                  {gananciaEstimada !== null && (
-                    <span className="font-semibold text-emerald-800">
-                      Ganancia est.: {gs(gananciaEstimada)}
-                    </span>
-                  )}
-                </div>
-              )}
-
               {/* 5. Fecha de Venta y Fecha de Inicio de Cobro */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
@@ -558,7 +638,73 @@ export function NuevaCobranzaModal({
                 </div>
               </div>
 
-              {/* 6. Observación */}
+              {/* 6. Plan de Pagos en Vivo (Cronograma dinámico) */}
+              {precioNum > 0 && (
+                <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 overflow-hidden">
+                  <div className="p-3 text-xs flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-emerald-950">
+                      <Calculator className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span>
+                        Plan <strong>{modalidadActual.nombre}</strong>:{" "}
+                        {saldoAFinanciar === 0 ? (
+                          <strong>Pagado con entrega inicial</strong>
+                        ) : (
+                          <>
+                            <strong>{cuotasNum}</strong> cuota
+                            {cuotasNum > 1 ? "s" : ""} de{" "}
+                            <strong>{gs(valorCuotaEstimada)}</strong>
+                          </>
+                        )}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {gananciaEstimada !== null && (
+                        <span className="font-semibold text-emerald-800">
+                          Ganancia: {gs(gananciaEstimada)}
+                        </span>
+                      )}
+
+                      {cronogramaCuotas.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setVerCronograma((prev) => !prev)}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white/80 hover:bg-white text-emerald-800 font-semibold border border-emerald-200"
+                        >
+                          <CalendarDays className="w-3.5 h-3.5" />
+                          <span>{verCronograma ? "Ocultar" : "Ver fechas"}</span>
+                          {verCronograma ? (
+                            <ChevronUp className="w-3.5 h-3.5" />
+                          ) : (
+                            <ChevronDown className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {verCronograma && cronogramaCuotas.length > 0 && (
+                    <div className="border-t border-emerald-200/80 bg-white/80 max-h-36 overflow-y-auto divide-y divide-emerald-100">
+                      {cronogramaCuotas.map((c) => (
+                        <div
+                          key={c.numero}
+                          className="px-3 py-1.5 text-xs flex items-center justify-between text-slate-700"
+                        >
+                          <span className="font-medium text-slate-500">
+                            Cuota {c.numero}/{cuotasNum}
+                          </span>
+                          <span className="text-slate-600">{c.fechaStr}</span>
+                          <span className="font-semibold text-slate-900">
+                            {gs(c.monto)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* 7. Observación */}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
                   Observacion (Opcional)
