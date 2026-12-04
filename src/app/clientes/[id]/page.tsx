@@ -10,6 +10,7 @@ import {
   Clock,
   Receipt,
   MessageCircle,
+  History,
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { formatFecha, formatGuaranies } from "@/lib/formatters";
@@ -17,6 +18,7 @@ import { EditarClienteModal } from "@/components/clientes/EditarClienteModal";
 import { EliminarClienteButton } from "@/components/clientes/EliminarClienteButton";
 import { NuevaCobranzaModal } from "@/components/cobranzas/NuevaCobranzaModal";
 import { RegistrarCobroModal } from "@/components/cobranzas/RegistrarCobroModal";
+import { CambiarModalidadModal } from "@/components/cobranzas/CambiarModalidadModal";
 
 export default async function ClienteDetallePage({
   params,
@@ -40,6 +42,13 @@ export default async function ClienteDetallePage({
             modalidadPago: true,
             cobros: {
               orderBy: [{ fechaCobro: "desc" }, { id: "desc" }],
+            },
+            historialModalidad: {
+              orderBy: { cambiadoEn: "desc" },
+              include: {
+                modalidadAnterior: true,
+                modalidadNueva: true,
+              },
             },
           },
         },
@@ -224,6 +233,7 @@ export default async function ClienteDetallePage({
           <div className="space-y-4">
             {operacionesConSaldo.map((cob) => {
               const estaPagado = cob.estado === "PAGADO" || cob.pendiente === 0;
+              const ultimoCambio = cob.historialModalidad[0];
 
               return (
                 <div
@@ -232,7 +242,7 @@ export default async function ClienteDetallePage({
                 >
                   {/* Cabecera de la Operacion */}
                   <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="space-y-1">
+                    <div className="space-y-1.5">
                       <div className="flex items-center gap-2 flex-wrap">
                         <h3 className="text-base font-bold text-slate-900">
                           {cob.concepto}
@@ -250,15 +260,44 @@ export default async function ClienteDetallePage({
                         )}
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-500">
                         <span className="inline-flex items-center gap-1">
                           <Calendar className="w-3.5 h-3.5 text-slate-400" />
                           Compra: {formatFecha(cob.fechaCompra)}
                         </span>
-                        <span>
-                          Plan: <strong>{cob.modalidadPago.nombre}</strong> ({cob.cantidadPagos}{" "}
-                          cuotas)
+
+                        <span className="inline-flex items-center gap-1.5">
+                          <span>
+                            Plan: <strong>{cob.modalidadPago.nombre}</strong> (
+                            {cob.cantidadPagos} cuotas)
+                          </span>
+
+                          {ultimoCambio && (
+                            <span
+                              title={
+                                ultimoCambio.motivo ||
+                                `Antes era ${ultimoCambio.modalidadAnterior.nombre}`
+                              }
+                              className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-200/80 rounded-full"
+                            >
+                              <History className="w-3 h-3" />
+                              Antes: {ultimoCambio.modalidadAnterior.nombre}
+                            </span>
+                          )}
+
+                          {!estaPagado && (
+                            <CambiarModalidadModal
+                              cobranzaId={cob.id}
+                              concepto={cob.concepto}
+                              modalidadActualId={cob.modalidadPagoId}
+                              modalidadActualNombre={cob.modalidadPago.nombre}
+                              cantidadPagosActual={cob.cantidadPagos}
+                              modalidades={modalidades}
+                              historial={cob.historialModalidad}
+                            />
+                          )}
                         </span>
+
                         {cob.costo !== null && (
                           <span>
                             Costo: <strong>{formatGuaranies(cob.costo)}</strong> • Ganancia:{" "}

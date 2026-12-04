@@ -8,10 +8,12 @@ datasource db {
 }
 
 model ModalidadPago {
-  id          Int        @id
-  nombre      String
-  diasCiclo   Int
-  cobranzas   Cobranza[]
+  id                Int                  @id
+  nombre            String
+  diasCiclo         Int
+  cobranzas         Cobranza[]
+  cambiosAnteriores HistorialModalidad[] @relation("ModalidadAnterior")
+  cambiosNuevos     HistorialModalidad[] @relation("ModalidadNueva")
 }
 
 model Cliente {
@@ -31,22 +33,23 @@ model Cliente {
 }
 
 model Cobranza {
-  id              Int           @id @default(autoincrement())
-  legacyId        Int?          @unique
-  clienteId       Int
-  cliente         Cliente       @relation(fields: [clienteId], references: [id], onDelete: Cascade)
-  modalidadPagoId Int
-  modalidadPago   ModalidadPago @relation(fields: [modalidadPagoId], references: [id])
-  concepto        String
-  precio          Int
-  costo           Int?
-  cantidadPagos   Int
-  fechaCompra     DateTime
-  fechaInicio     DateTime
-  observacion     String?
-  estado          String        @default("ACTIVO")
-  creadoEn        DateTime      @default(now())
-  cobros          Cobro[]
+  id                 Int                  @id @default(autoincrement())
+  legacyId           Int?                 @unique
+  clienteId          Int
+  cliente            Cliente              @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  modalidadPagoId    Int
+  modalidadPago      ModalidadPago        @relation(fields: [modalidadPagoId], references: [id])
+  concepto           String
+  precio             Int
+  costo              Int?
+  cantidadPagos      Int
+  fechaCompra        DateTime
+  fechaInicio        DateTime
+  observacion        String?
+  estado             String               @default("ACTIVO")
+  creadoEn           DateTime             @default(now())
+  cobros             Cobro[]
+  historialModalidad HistorialModalidad[]
 
   @@index([clienteId])
   @@index([estado, fechaCompra(sort: Desc)])
@@ -67,4 +70,19 @@ model Cobro {
 
   @@index([cobranzaId])
   @@index([fechaCobro(sort: Desc)])
+}
+
+model HistorialModalidad {
+  id                  Int           @id @default(autoincrement())
+  cobranzaId          Int
+  modalidadAnteriorId Int
+  modalidadNuevaId    Int
+  motivo              String?
+  cambiadoEn          DateTime      @default(now())
+
+  cobranza            Cobranza      @relation(fields: [cobranzaId], references: [id], onDelete: Cascade)
+  modalidadAnterior   ModalidadPago @relation("ModalidadAnterior", fields: [modalidadAnteriorId], references: [id])
+  modalidadNueva      ModalidadPago @relation("ModalidadNueva", fields: [modalidadNuevaId], references: [id])
+
+  @@index([cobranzaId])
 }
