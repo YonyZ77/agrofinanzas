@@ -1,8 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, X, ShoppingBag, Calculator } from "lucide-react";
+import {
+  Plus,
+  X,
+  ShoppingBag,
+  Calculator,
+  UserPlus,
+  Check,
+} from "lucide-react";
 import { useUI } from "@/components/ui/UIProvider";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 
@@ -39,11 +46,22 @@ export function NuevaCobranzaModal({
   const hoyIso = new Date().toISOString().split("T")[0];
 
   const [abierto, setAbierto] = useState(false);
+  const [listaClientes, setListaClientes] = useState<ClienteOption[]>(clientes);
   const [clienteId, setClienteId] = useState<string>(
     clienteIdPreseleccionado ? String(clienteIdPreseleccionado) : ""
   );
+
+  // Estados para alta rápida de cliente inline
+  const [creandoCliente, setCreandoCliente] = useState(false);
+  const [nuevoNombre, setNuevoNombre] = useState("");
+  const [nuevoCi, setNuevoCi] = useState("");
+  const [nuevoTelefono, setNuevoTelefono] = useState("");
+  const [nuevaDireccion, setNuevaDireccion] = useState("");
+  const [guardandoCliente, setGuardandoCliente] = useState(false);
+
+  // Estados de la venta / crédito
   const [modalidadPagoId, setModalidadPagoId] = useState<string>(
-    modalidades[0] ? String(modalidades[0].id) : "3"
+    modalidades[0] ? String(modalidades[0].id) : "4"
   );
   const [concepto, setConcepto] = useState("");
   const [precio, setPrecio] = useState("");
@@ -63,11 +81,17 @@ export function NuevaCobranzaModal({
   const valorCuotaEstimada = Math.ceil(saldoAFinanciar / cuotasNum);
   const gananciaEstimada = costo ? precioNum - costoNum : null;
 
-  const opcionesClientes = clientes.map((c) => ({
-    value: String(c.id),
-    label: c.nombre,
-    sublabel: c.ci ? `CI: ${c.ci}` : "Sin CI registrada",
-  }));
+  const opcionesClientes = useMemo(
+    () =>
+      [...listaClientes]
+        .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"))
+        .map((c) => ({
+          value: String(c.id),
+          label: c.nombre,
+          sublabel: c.ci ? `CI: ${c.ci}` : "Sin CI registrada",
+        })),
+    [listaClientes]
+  );
 
   const opcionesModalidades = modalidades.map((m) => ({
     value: String(m.id),
@@ -75,8 +99,17 @@ export function NuevaCobranzaModal({
     sublabel: `Ciclo cada ${m.diasCiclo} dias`,
   }));
 
+  const resetNuevoCliente = () => {
+    setNuevoNombre("");
+    setNuevoCi("");
+    setNuevoTelefono("");
+    setNuevaDireccion("");
+    setCreandoCliente(false);
+  };
+
   const resetForm = () => {
     if (!clienteIdPreseleccionado) setClienteId("");
+    resetNuevoCliente();
     setConcepto("");
     setPrecio("");
     setCosto("");
@@ -86,11 +119,59 @@ export function NuevaCobranzaModal({
     setObservacion("");
   };
 
+  const handleCrearClienteRapido = async () => {
+    if (!nuevoNombre.trim()) {
+      toast.warning("Falta el nombre", "Ingresa el nombre completo del nuevo cliente.");
+      return;
+    }
+
+    setGuardandoCliente(true);
+    try {
+      const res = await fetch("/api/clientes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nombre: nuevoNombre.trim(),
+          ci: nuevoCi.replace(/[^\d]/g, "").trim() || null,
+          telefono: nuevoTelefono.trim() || null,
+          direccion: nuevaDireccion.trim() || null,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(
+          "No se pudo registrar el cliente",
+          data.error || "Verifica los datos ingresados."
+        );
+        return;
+      }
+
+      const clienteCreado: ClienteOption = {
+        id: data.id,
+        nombre: data.nombre,
+        ci: data.ci ?? null,
+      };
+
+      setListaClientes((prev) => [...prev, clienteCreado]);
+      setClienteId(String(clienteCreado.id));
+      resetNuevoCliente();
+      toast.success(
+        "Cliente creado y seleccionado",
+        `${clienteCreado.nombre} listo para asignar la venta.`
+      );
+    } catch {
+      toast.error("Error de red", "No se pudo registrar el cliente.");
+    } finally {
+      setGuardandoCliente(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!clienteId) {
-      toast.warning("Selecciona un cliente", "Debes elegir a quien asignar la venta.");
+      toast.warning("Selecciona un cliente", "Debes elegir o crear un cliente para la venta.");
       return;
     }
     if (!concepto.trim()) {
@@ -193,19 +274,98 @@ export function NuevaCobranzaModal({
               onSubmit={handleSubmit}
               className="p-4 sm:p-5 space-y-4 overflow-y-auto"
             >
-              {/* Selector de Cliente con Buscador */}
+              {/* Selector de Cliente con opción de Alta Rápida */}
               <div>
-                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                  Cliente *
-                </label>
-                <CustomSelect
-                  searchable
-                  placeholder="Buscar cliente por nombre o CI..."
-                  options={opcionesClientes}
-                  value={clienteId}
-                  onChange={setClienteId}
-                  disabled={Boolean(clienteIdPreseleccionado)}
-                />
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 uppercase">
+                    Cliente *
+                  </label>
+
+                  {!clienteIdPreseleccionado && (
+                    <button
+                      type="button"
+                      onClick={() => setCreandoCliente((prev) => !prev)}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800"
+                    >
+                      {creandoCliente ? (
+                        <>
+                          <X className="w-3.5 h-3.5" />
+                          <span>Elegir existente</span>
+                        </>
+                      ) : (
+                        <>
+                          <UserPlus className="w-3.5 h-3.5" />
+                          <span>+ Nuevo cliente</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+                </div>
+
+                {!creandoCliente ? (
+                  <CustomSelect
+                    searchable
+                    placeholder="Buscar cliente por nombre o CI..."
+                    options={opcionesClientes}
+                    value={clienteId}
+                    onChange={setClienteId}
+                    disabled={Boolean(clienteIdPreseleccionado)}
+                  />
+                ) : (
+                  <div className="p-3 rounded-xl bg-slate-50 border border-emerald-200 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold uppercase tracking-wide text-emerald-800">
+                        Alta rapida de cliente
+                      </span>
+                    </div>
+
+                    <input
+                      type="text"
+                      value={nuevoNombre}
+                      onChange={(e) => setNuevoNombre(e.target.value)}
+                      placeholder="Nombre completo * (Ej: Maria Gomez)"
+                      className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={nuevoCi}
+                        onChange={(e) => setNuevoCi(e.target.value)}
+                        placeholder="Cedula (CI)"
+                        className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      />
+                      <input
+                        type="tel"
+                        inputMode="tel"
+                        value={nuevoTelefono}
+                        onChange={(e) => setNuevoTelefono(e.target.value)}
+                        placeholder="Telefono / WhatsApp"
+                        className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      />
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={nuevaDireccion}
+                        onChange={(e) => setNuevaDireccion(e.target.value)}
+                        placeholder="Direccion / Barrio (Opcional)"
+                        className="flex-1 px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleCrearClienteRapido}
+                        disabled={guardandoCliente}
+                        className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 disabled:opacity-50 shrink-0"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        {guardandoCliente ? "Guardando..." : "Crear"}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Articulo / Concepto */}
@@ -364,7 +524,7 @@ export function NuevaCobranzaModal({
                 </button>
                 <button
                   type="submit"
-                  disabled={guardando}
+                  disabled={guardando || creandoCliente}
                   className="px-4 py-2.5 text-xs font-semibold bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 disabled:opacity-50 shadow-sm text-center"
                 >
                   {guardando ? "Registrando..." : "Guardar Venta"}
