@@ -15,7 +15,6 @@ import {
 import { prisma } from "@/lib/prisma";
 import { formatGuaranies } from "@/lib/formatters";
 import { NuevoClienteModal } from "@/components/clientes/NuevoClienteModal";
-import { CustomSelect } from "@/components/ui/CustomSelect";
 
 const POR_PAGINA = 100;
 
@@ -38,13 +37,13 @@ export default async function ClientesPage({
   // Filtro de búsqueda textual
   const whereBusqueda: any = query
     ? {
-        OR: [
-          { nombre: { contains: query, mode: "insensitive" } },
-          { ci: { contains: query, mode: "insensitive" } },
-          { telefono: { contains: query, mode: "insensitive" } },
-          { direccion: { contains: query, mode: "insensitive" } },
-        ],
-      }
+      OR: [
+        { nombre: { contains: query, mode: "insensitive" } },
+        { ci: { contains: query, mode: "insensitive" } },
+        { telefono: { contains: query, mode: "insensitive" } },
+        { direccion: { contains: query, mode: "insensitive" } },
+      ],
+    }
     : {};
 
   // Traemos los clientes que coinciden con la búsqueda + resumen ligero de cobranzas
@@ -92,11 +91,10 @@ export default async function ClientesPage({
     const primerTelefono =
       c.telefono?.split("/")[0]?.replace(/[^\d]/g, "") || "";
     const whatsappUrl = primerTelefono
-      ? `https://wa.me/${
-          primerTelefono.startsWith("0")
-            ? `595${primerTelefono.slice(1)}`
-            : primerTelefono
-        }`
+      ? `https://wa.me/${primerTelefono.startsWith("0")
+        ? `595${primerTelefono.slice(1)}`
+        : primerTelefono
+      }`
       : null;
 
     return {
@@ -165,11 +163,10 @@ export default async function ClientesPage({
       <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
         <Link
           href={buildUrl(1, "ACTIVOS")}
-          className={`p-3 sm:p-4 rounded-xl border transition-all ${
-            estadoFiltro === "ACTIVOS"
+          className={`p-3 sm:p-4 rounded-xl border transition-all ${estadoFiltro === "ACTIVOS"
               ? "bg-amber-50/90 border-amber-400 ring-2 ring-amber-400/30 shadow-sm"
               : "bg-white border-slate-200 hover:border-slate-300"
-          }`}
+            }`}
         >
           <div className="flex items-center justify-between">
             <span className="text-xs sm:text-sm font-semibold text-slate-600">
@@ -184,11 +181,10 @@ export default async function ClientesPage({
 
         <Link
           href={buildUrl(1, "AL_DIA")}
-          className={`p-3 sm:p-4 rounded-xl border transition-all ${
-            estadoFiltro === "AL_DIA"
+          className={`p-3 sm:p-4 rounded-xl border transition-all ${estadoFiltro === "AL_DIA"
               ? "bg-emerald-50/90 border-emerald-500 ring-2 ring-emerald-500/30 shadow-sm"
               : "bg-white border-slate-200 hover:border-slate-300"
-          }`}
+            }`}
         >
           <div className="flex items-center justify-between">
             <span className="text-xs sm:text-sm font-semibold text-slate-600">
@@ -203,24 +199,21 @@ export default async function ClientesPage({
 
         <Link
           href={buildUrl(1, "TODOS")}
-          className={`p-3 sm:p-4 rounded-xl border transition-all ${
-            estadoFiltro === "TODOS"
+          className={`p-3 sm:p-4 rounded-xl border transition-all ${estadoFiltro === "TODOS"
               ? "bg-slate-900 text-white border-slate-900 shadow-sm"
               : "bg-white border-slate-200 hover:border-slate-300 text-slate-900"
-          }`}
+            }`}
         >
           <div className="flex items-center justify-between">
             <span
-              className={`text-xs sm:text-sm font-semibold ${
-                estadoFiltro === "TODOS" ? "text-slate-300" : "text-slate-600"
-              }`}
+              className={`text-xs sm:text-sm font-semibold ${estadoFiltro === "TODOS" ? "text-slate-300" : "text-slate-600"
+                }`}
             >
               Total clientes
             </span>
             <Users
-              className={`w-4 h-4 hidden sm:block ${
-                estadoFiltro === "TODOS" ? "text-slate-300" : "text-slate-500"
-              }`}
+              className={`w-4 h-4 hidden sm:block ${estadoFiltro === "TODOS" ? "text-slate-300" : "text-slate-500"
+                }`}
             />
           </div>
           <p className="text-lg sm:text-2xl font-bold mt-1">{totalCount}</p>
@@ -228,11 +221,14 @@ export default async function ClientesPage({
       </div>
 
       {/* Buscador y Filtro */}
+      {/* Buscador */}
       <form
         action="/clientes"
         method="GET"
         className="bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5"
       >
+        <input type="hidden" name="estado" value={estadoFiltro} />
+
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
@@ -244,26 +240,13 @@ export default async function ClientesPage({
           />
         </div>
 
-        <div className="flex gap-2">
-          <CustomSelect
-            name="estado"
-            defaultValue={estadoFiltro}
-            className="flex-1 sm:w-48"
-            options={[
-              { value: "ACTIVOS", label: `Activos (${activosCount})` },
-              { value: "AL_DIA", label: `Al dia (${alDiaCount})` },
-              { value: "TODOS", label: `Todos (${totalCount})` },
-            ]}
-          />
-
-          <button
-            type="submit"
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-medium bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-colors shrink-0"
-          >
-            <Filter className="w-4 h-4" />
-            <span>Buscar</span>
-          </button>
-        </div>
+        <button
+          type="submit"
+          className="inline-flex items-center justify-center gap-1.5 px-5 py-2 text-sm font-medium bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-colors shrink-0"
+        >
+          <Search className="w-4 h-4" />
+          <span>Buscar</span>
+        </button>
       </form>
 
       {/* Contador de rango y paginación */}
@@ -355,9 +338,8 @@ export default async function ClientesPage({
                     Saldo pendiente
                   </span>
                   <span
-                    className={`text-sm font-bold ${
-                      c.saldoPendiente > 0 ? "text-amber-700" : "text-emerald-700"
-                    }`}
+                    className={`text-sm font-bold ${c.saldoPendiente > 0 ? "text-amber-700" : "text-emerald-700"
+                      }`}
                   >
                     {formatGuaranies(c.saldoPendiente)}
                   </span>
@@ -455,11 +437,10 @@ export default async function ClientesPage({
 
                     <td className="py-3 px-4 text-right whitespace-nowrap">
                       <span
-                        className={`text-sm font-bold ${
-                          c.saldoPendiente > 0
+                        className={`text-sm font-bold ${c.saldoPendiente > 0
                             ? "text-amber-700"
                             : "text-emerald-700"
-                        }`}
+                          }`}
                       >
                         {formatGuaranies(c.saldoPendiente)}
                       </span>
@@ -523,11 +504,10 @@ export default async function ClientesPage({
               <Link
                 key={numPag}
                 href={buildUrl(numPag)}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${
-                  numPag === paginaSegura
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${numPag === paginaSegura
                     ? "bg-slate-900 text-white border-slate-900"
                     : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
-                }`}
+                  }`}
               >
                 {numPag}
               </Link>
