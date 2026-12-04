@@ -44,9 +44,23 @@ function gs(valor: number) {
   return `Gs. ${Math.round(valor).toLocaleString("es-PY")}`;
 }
 
+// Formatea un string numérico con puntos de miles mientras se escribe: "200000" -> "200.000"
+function formatearMilesInput(valor: string): string {
+  const soloDigitos = valor.replace(/\D/g, "");
+  if (!soloDigitos) return "";
+  const limpio = soloDigitos.replace(/^0+(?=\d)/, "");
+  return limpio.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+}
+
+// Convierte el texto formateado de vuelta a entero: "200.000" -> 200000
+function parsearMiles(valorFormateado: string): number {
+  const soloDigitos = valorFormateado.replace(/\D/g, "");
+  return soloDigitos ? parseInt(soloDigitos, 10) : 0;
+}
+
 function calcularFechaCuota(
   fechaInicioIso: string,
-  indiceCuota: number, // 0 para la primera cuota
+  indiceCuota: number,
   modalidadId: number,
   diasCiclo: number
 ): string {
@@ -56,7 +70,6 @@ function calcularFechaCuota(
   const base = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
 
   if (modalidadId === 7) {
-    // Mensual: avanza meses calendario manteniendo el día (o fin de mes si no existe)
     const targetMonth = base.getUTCMonth() + indiceCuota;
     const targetYear = base.getUTCFullYear() + Math.floor(targetMonth / 12);
     const normalizedMonth = ((targetMonth % 12) + 12) % 12;
@@ -65,7 +78,6 @@ function calcularFechaCuota(
     ).getUTCDate();
     base.setUTCFullYear(targetYear, normalizedMonth, Math.min(d, ultimoDiaMes));
   } else {
-    // Diario (1d), Semanal (7d), Quincenal (15d)
     base.setUTCDate(base.getUTCDate() + indiceCuota * diasCiclo);
   }
 
@@ -108,7 +120,7 @@ export function NuevaCobranzaModal({
     modalidadDefault ? String(modalidadDefault.id) : "4"
   );
   const [cantidadPagos, setCantidadPagos] = useState("1");
-  const [entregaInicial, setEntregaInicial] = useState("0");
+  const [entregaInicial, setEntregaInicial] = useState("");
   const [verCronograma, setVerCronograma] = useState(true);
 
   // Estados de la venta / producto y fechas
@@ -132,9 +144,9 @@ export function NuevaCobranzaModal({
   );
 
   const esContado = modalidadActual.id === 0;
-  const precioNum = Math.max(0, Math.round(Number(precio || 0)));
-  const costoNum = Math.max(0, Math.round(Number(costo || 0)));
-  const entregaNum = Math.max(0, Math.round(Number(entregaInicial || 0)));
+  const precioNum = parsearMiles(precio);
+  const costoNum = parsearMiles(costo);
+  const entregaNum = parsearMiles(entregaInicial);
   const cuotasNum = esContado
     ? 1
     : Math.max(1, Math.min(120, Math.round(Number(cantidadPagos || 1))));
@@ -142,9 +154,8 @@ export function NuevaCobranzaModal({
   const saldoAFinanciar = Math.max(0, precioNum - entregaNum);
   const valorCuotaEstimada =
     cuotasNum > 0 ? Math.ceil(saldoAFinanciar / cuotasNum) : 0;
-  const gananciaEstimada = costo ? precioNum - costoNum : null;
+  const gananciaEstimada = costo.trim() !== "" ? precioNum - costoNum : null;
 
-  // Cronograma calculado en vivo al cambiar modalidad, cuotas, precio o fechaInicio
   const cronogramaCuotas = useMemo<CuotaPreview[]>(() => {
     if (saldoAFinanciar <= 0) return [];
 
@@ -198,7 +209,6 @@ export function NuevaCobranzaModal({
     if (Number(nuevoId) === 0) {
       setCantidadPagos("1");
     } else if (cantidadPagos === "1") {
-      // Sugerencia rápida al pasar de Contado a cuotas
       setCantidadPagos("4");
     }
   };
@@ -224,7 +234,7 @@ export function NuevaCobranzaModal({
     resetNuevoCliente();
     setModalidadPagoId(modalidadDefault ? String(modalidadDefault.id) : "4");
     setCantidadPagos("1");
-    setEntregaInicial("0");
+    setEntregaInicial("");
     setConcepto("");
     setPrecio("");
     setCosto("");
@@ -327,7 +337,7 @@ export function NuevaCobranzaModal({
           modalidadPagoId: Number(modalidadPagoId),
           concepto: concepto.trim(),
           precio: precioNum,
-          costo: costo.trim() ? costoNum : null,
+          costo: costo.trim() !== "" ? costoNum : null,
           cantidadPagos: cuotasNum,
           entregaInicial: entregaNum,
           fechaCompra,
@@ -543,12 +553,13 @@ export function NuevaCobranzaModal({
                       Entrega Inicial (Gs.)
                     </label>
                     <input
-                      type="number"
+                      type="text"
                       inputMode="numeric"
-                      min={0}
-                      step={1}
                       value={entregaInicial}
-                      onChange={(e) => setEntregaInicial(e.target.value)}
+                      onChange={(e) =>
+                        setEntregaInicial(formatearMilesInput(e.target.value))
+                      }
+                      placeholder="0"
                       className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
                     />
                   </div>
@@ -570,21 +581,21 @@ export function NuevaCobranzaModal({
                 />
               </div>
 
-              {/* 4. Precio y Costo */}
+              {/* 4. Precio y Costo con separador de miles automático */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
                     Precio Venta (Gs.) *
                   </label>
                   <input
-                    type="number"
+                    type="text"
                     inputMode="numeric"
                     required
-                    min={1}
-                    step={1}
                     value={precio}
-                    onChange={(e) => setPrecio(e.target.value)}
-                    placeholder="1500000"
+                    onChange={(e) =>
+                      setPrecio(formatearMilesInput(e.target.value))
+                    }
+                    placeholder="1.500.000"
                     className="w-full px-3 py-2.5 text-sm font-semibold border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
@@ -594,13 +605,13 @@ export function NuevaCobranzaModal({
                     Costo (Gs.)
                   </label>
                   <input
-                    type="number"
+                    type="text"
                     inputMode="numeric"
-                    min={0}
-                    step={1}
                     value={costo}
-                    onChange={(e) => setCosto(e.target.value)}
-                    placeholder="880000"
+                    onChange={(e) =>
+                      setCosto(formatearMilesInput(e.target.value))
+                    }
+                    placeholder="880.000"
                     className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
