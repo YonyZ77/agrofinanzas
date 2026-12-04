@@ -5,16 +5,71 @@ import { PrismaClient } from "@prisma/client";
 
 const prisma = new PrismaClient();
 
+// --- MODALIDADES LIMPIAS (SOLO LAS 5 QUE USA EL CLIENTE) ---
+
+const MODALIDADES_LIMPIAS = [
+  { id: 0, nombre: "Contado", diasCiclo: 1 },
+  { id: 1, nombre: "Diario", diasCiclo: 1 },
+  { id: 4, nombre: "Semanal", diasCiclo: 7 },
+  { id: 6, nombre: "Quincenal", diasCiclo: 15 },
+  { id: 7, nombre: "Mensual", diasCiclo: 30 },
+] as const;
+
+function normalizarModalidadId(rawModalidad: unknown, cantidadPagos: number): number {
+  const modId = toValidInt(rawModalidad, 0);
+
+  // Si en la app legacy dejaron "1" (Diario por defecto) pero es venta de 1 solo pago -> Contado (0)
+  if (modId === 1 && cantidadPagos <= 1) {
+    return 0;
+  }
+
+  switch (modId) {
+    case 0:
+      return 0; // Contado
+    case 1:
+    case 3: // Cada 3 días -> Diario
+      return 1; // Diario
+    case 2: // Cada 2 días (mediana 7d en el backup) -> Semanal
+    case 4:
+      return 4; // Semanal
+    case 5: // Cada 10 días -> Quincenal
+    case 6:
+    case 9: // Personalizado (mediana 15d en el backup) -> Quincenal
+      return 6; // Quincenal
+    case 7:
+    case 8: // Bimestral (mediana 31d en el backup) -> Mensual
+      return 7; // Mensual
+    default:
+      return cantidadPagos <= 1 ? 0 : 7;
+  }
+}
+
 // --- FUNCIONES DE NORMALIZACION Y LIMPIEZA ---
 
 function normalizarNombre(raw?: string | null): string {
   if (!raw) return "Sin Nombre";
-  return String(raw)
-    .replace(/\s+/g, " ")
-    .trim();
+  return String(raw).replace(/\s+/g, " ").trim();
 }
 
-function separarCiYTelefono(rawTel?: string | null, rawCi?: string | null): {
+function esNumeroTelefonoPyOAr(valor: string): boolean {
+  const limpio = valor.replace(/[\s\-().]/g, "");
+  // Internacional explícito (+595 Paraguay, +54 Argentina, +1 EEUU, etc.)
+  if (/^\+\d{8,15}$/.test(limpio)) return true;
+  // Celular Paraguay: 09xx xxxxxx (10 dígitos) o 9xx xxxxxx (9 dígitos)
+  if (/^(?:0?9[6-9]\d{7}|5959\d{8})$/.test(limpio)) return true;
+  // Línea baja Paraguay (ej. Encarnación 071 xxxxxx)
+  if (/^0[2-8]\d{7,8}$/.test(limpio)) return true;
+  // Celular/Fijo Argentina (ej. Posadas/Misiones 3764xxxxxx, 11xxxxxxxx, 549...)
+  if (/^(?:549?\d{10}|11\d{8}|[23]\d{9})$/.test(limpio)) return true;
+
+  return false;
+}
+
+function separarCiYTelefono(
+  rawCelular?: string | null,
+  rawTel?: string | null,
+  rawCi?: string | null
+): {
   ci: string | null;
   telefono: string | null;
 } {
@@ -22,26 +77,36 @@ function separarCiYTelefono(rawTel?: string | null, rawCi?: string | null): {
     ? String(rawCi).replace(/[^\d]/g, "").trim() || null
     : null;
 
-  if (!rawTel) return { ci, telefono: null };
-
-  const partes = String(rawTel)
-    .split(/[\/,;]+/)
-    .map((p) => p.trim())
-    .filter(Boolean);
+  const candidatos = [rawCelular, rawTel]
+    .filter(Boolean)
+    .flatMap((campo) =>
+      String(campo)
+        .split(/[\/,;]+/)
+        .map((p) => p.trim())
+        .filter(Boolean)
+    );
 
   const telefonosLimpios: string[] = [];
 
-  for (const parte of partes) {
-    const soloDigitos = parte.replace(/[\s\-()]/g, "");
+  for (const parte of candidatos) {
+    const soloDigitos = parte.replace(/[\s\-().+]/g, "");
     const esCiConPuntos = /^\d{1,2}\.\d{3}\.\d{3}$/.test(parte);
-    const esCiSinPuntos = /^[1-9]\d{5,6}$/.test(soloDigitos);
+    // CI paraguaya típica sin puntos: 6 o 7 dígitos (entre 100.000 y 9.999.999)
+    const esCiSinPuntos = /^[1-9]\d{5,6}$/.test(soloDigitos) && !parte.startsWith("+");
 
-    if (esCiConPuntos || esCiSinPuntos) {
+    if (esNumeroTelefonoPyOAr(parte)) {
+      if (!telefonosLimpios.includes(parte)) {
+        telefonosLimpios.push(parte);
+      }
+    } else if (esCiConPuntos || esCiSinPuntos) {
       if (!ci) {
-        ci = soloDigitos.replace(/\./g, "");
+        ci = soloDigitos;
       }
     } else {
-      telefonosLimpios.push(parte);
+      // Cualquier otro formato largo (>7 dígitos) se conserva como teléfono
+      if (soloDigitos.length >= 8 && !telefonosLimpios.includes(parte)) {
+        telefonosLimpios.push(parte);
+      }
     }
   }
 
@@ -51,25 +116,40 @@ function separarCiYTelefono(rawTel?: string | null, rawCi?: string | null): {
   };
 }
 
-function procesarObservacionYCosto(obs?: string | null): {
+function procesarObservacionYCosto(
+  obs?: string | null,
+  precioVenta?: number
+): {
   costo: number | null;
+  costoEsEstimado: boolean;
   observacionLimpia: string | null;
 } {
-  if (!obs) return { costo: null, observacionLimpia: null };
-  const texto = String(obs).trim();
-
-  // Captura formato "880.000Gs.", "3.627.000 Gs." o "costo: 880.000"
-  const regexCostoGs = /(?:costo\s*[:\-]?\s*)?(\d{1,3}(?:\.\d{3})+|\d{5,})\s*(?:gs\.?)?/i;
-  const match = texto.match(regexCostoGs);
+  const texto = obs ? String(obs).trim() : "";
 
   let costo: number | null = null;
   let sinCosto = texto;
 
-  if (match) {
-    const num = parseInt(match[1].replace(/\./g, ""), 10);
-    if (!Number.isNaN(num) && num > 0) {
-      costo = num;
-      sinCosto = texto.replace(match[0], "");
+  if (texto.length > 0) {
+    // Captura "880.000Gs.", "3.627.000 Gs.", "2.000.000" e incluso typos como "32.0000Gs."
+    const regexCostoGs = /(?:costo\s*[:\-]?\s*)?(\d{1,3}(?:\.\d{3,4})+|\d{5,})\s*(?:gs\.?)?/i;
+    const match = texto.match(regexCostoGs);
+
+    if (match) {
+      let rawNumStr = match[1];
+      // Corrige error de tipeo tipo "32.0000" -> "32000"
+      const partesPunto = rawNumStr.split(".");
+      if (partesPunto.length > 1 && partesPunto[partesPunto.length - 1].length === 4) {
+        partesPunto[partesPunto.length - 1] = partesPunto[partesPunto.length - 1].slice(0, 3);
+        rawNumStr = partesPunto.join("");
+      } else {
+        rawNumStr = rawNumStr.replace(/\./g, "");
+      }
+
+      const num = parseInt(rawNumStr, 10);
+      if (!Number.isNaN(num) && num > 0) {
+        costo = num;
+        sinCosto = texto.replace(match[0], "");
+      }
     }
   }
 
@@ -78,15 +158,23 @@ function procesarObservacionYCosto(obs?: string | null): {
     .replace(/\s{2,}/g, " ")
     .trim();
 
+  // Si no había costo en obs y el cliente indicó ~50% de ganancia sobre el costo:
+  // Precio = Costo * 1.5  =>  Costo = Precio / 1.5
+  let costoEsEstimado = false;
+  if (costo === null && precioVenta && precioVenta > 0) {
+    costo = Math.round(precioVenta / 1.5);
+    costoEsEstimado = true;
+  }
+
   return {
     costo,
+    costoEsEstimado,
     observacionLimpia: observacionLimpia.length > 0 ? observacionLimpia : null,
   };
 }
 
 function parseFecha(fecha?: string | null): Date {
   if (!fecha) return new Date();
-  // Soporta formato "2025/11/26" o "2025-11-26 22:17:21"
   const normalizada = String(fecha).trim().replace(/\//g, "-");
   const parsed = new Date(normalizada);
   return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
@@ -95,7 +183,7 @@ function parseFecha(fecha?: string | null): Date {
 function toValidInt(val: unknown, fallback: number): number {
   if (val === null || val === undefined || val === "") return fallback;
   const num = Number(val);
-  return Number.isFinite(num) && num > 0 ? Math.floor(num) : fallback;
+  return Number.isFinite(num) && num >= 0 ? Math.floor(num) : fallback;
 }
 
 function parseCoord(val: unknown): number | null {
@@ -110,6 +198,7 @@ function parseArgs() {
   const args = process.argv.slice(2);
   const dryRun = args.includes("--dry-run");
   const confirmado = args.includes("--confirmar");
+  const sinEstimarCosto = args.includes("--no-estimar-costo");
   const fileArg = args.find((a) => a.startsWith("--archivo="));
   const archivoRelativo = fileArg
     ? fileArg.replace("--archivo=", "")
@@ -118,6 +207,7 @@ function parseArgs() {
   return {
     dryRun,
     confirmado,
+    sinEstimarCosto,
     archivoPath: path.resolve(process.cwd(), archivoRelativo),
   };
 }
@@ -125,12 +215,13 @@ function parseArgs() {
 // --- EJECUCION PRINCIPAL ---
 
 async function main() {
-  const { dryRun, confirmado, archivoPath } = parseArgs();
+  const { dryRun, confirmado, sinEstimarCosto, archivoPath } = parseArgs();
 
   console.log("==================================================");
   console.log("  FINANPY - MIGRACION Y LIMPIEZA DE DATOS");
   console.log("==================================================");
-  console.log(`Modo:    ${dryRun ? "SIMULACION (--dry-run, sin cambios en DB)" : "PRODUCCION (Sobrescribe DB)"}`);
+  console.log(`Modo:    ${dryRun ? "SIMULACION (--dry-run)" : "PRODUCCION (Sobrescribe DB)"}`);
+  console.log(`Costos:  ${sinEstimarCosto ? "Solo reales de obs" : "Reales de obs + fallback 50% ganancia"}`);
   console.log(`Archivo: ${archivoPath}`);
 
   if (!fs.existsSync(archivoPath)) {
@@ -140,8 +231,8 @@ async function main() {
 
   if (!dryRun && !confirmado) {
     console.error("\n[BLOQUEADO POR SEGURIDAD]");
-    console.error("Para ejecutar en produccion y reemplazar los datos actuales en Supabase, agrega --confirmar:");
-    console.error("  npm run migrar:produccion -- --confirmar");
+    console.error("Agrega --confirmar para ejecutar en produccion:");
+    console.error("  npx tsx scripts/migrar-cliente.ts --confirmar");
     process.exit(1);
   }
 
@@ -156,15 +247,6 @@ async function main() {
     process.exit(1);
   }
 
-  // Modalidades base + las del sistema legacy
-  const modalidadesMap = new Map<number, { id: number; nombre: string; diasCiclo: number }>([
-    [1, { id: 1, nombre: "Semanal", diasCiclo: 7 }],
-    [2, { id: 2, nombre: "Quincenal", diasCiclo: 15 }],
-    [3, { id: 3, nombre: "Mensual", diasCiclo: 30 }],
-    [4, { id: 4, nombre: "Diario", diasCiclo: 1 }],
-    [7, { id: 7, nombre: "Mensual (Legacy)", diasCiclo: 30 }],
-  ]);
-
   const clientesLimpios: Array<{
     legacyId: number;
     nombre: string;
@@ -175,10 +257,14 @@ async function main() {
     cobranzas: any[];
   }> = [];
 
-  const usedClienteIds = new Set<number>();
+  const conteoPorModalidad = new Map<number, number>(
+    MODALIDADES_LIMPIAS.map((m) => [m.id, 0])
+  );
+
   let cisExtraidos = 0;
-  let costosExtraidos = 0;
-  let productosDetectados = 0;
+  let telefonosExtraidos = 0;
+  let costosRealesObs = 0;
+  let costosEstimados50 = 0;
   let totalCobranzasCount = 0;
   let totalCobrosCount = 0;
   let montoTotalVendido = 0;
@@ -186,41 +272,40 @@ async function main() {
 
   for (let i = 0; i < clientesRaw.length; i++) {
     const c = clientesRaw[i];
-    let legacyId = toValidInt(c.idCliente ?? c.id ?? c.clienteId, i + 1);
-    while (usedClienteIds.has(legacyId)) legacyId++;
-    usedClienteIds.add(legacyId);
+    const legacyId = i + 1;
 
     const { ci, telefono } = separarCiYTelefono(
-      c.telefono || c.celular,
+      c.celular,
+      c.telefono,
       c.ci || c.documento
     );
     if (ci) cisExtraidos++;
+    if (telefono) telefonosExtraidos++;
 
     const cobranzasRaw = c.cobranzas || [];
     totalCobranzasCount += cobranzasRaw.length;
 
     for (const cob of cobranzasRaw) {
-      const modId = toValidInt(cob.idModalidadPago ?? cob.modalidadPagoId, 3);
-      if (!modalidadesMap.has(modId)) {
-        modalidadesMap.set(modId, {
-          id: modId,
-          nombre: `Plan ${modId}`,
-          diasCiclo: 30,
-        });
-      }
-
-      const nombreProd = cob.nombre || cob.concepto || cob.articulo || cob.descripcion;
-      if (nombreProd && String(nombreProd).trim().length > 0) {
-        productosDetectados++;
-      }
+      const cobrosRaw = cob.cobros || [];
+      const cantidadPagos = Math.max(toValidInt(cob.cantidadPagos, 1), cobrosRaw.length, 1);
+      const modId = normalizarModalidadId(
+        cob.idModalidadPago ?? cob.modalidadPagoId,
+        cantidadPagos
+      );
+      conteoPorModalidad.set(modId, (conteoPorModalidad.get(modId) ?? 0) + 1);
 
       const precio = Math.round(Number(cob.precio ?? 0));
       montoTotalVendido += precio;
 
-      const { costo } = procesarObservacionYCosto(cob.obs || cob.observacion || null);
-      if (costo !== null) costosExtraidos++;
+      const { costo, costoEsEstimado } = procesarObservacionYCosto(
+        cob.obs || cob.observacion || null,
+        sinEstimarCosto ? undefined : precio
+      );
+      if (costo !== null) {
+        if (costoEsEstimado) costosEstimados50++;
+        else costosRealesObs++;
+      }
 
-      const cobrosRaw = cob.cobros || [];
       totalCobrosCount += cobrosRaw.length;
       for (const p of cobrosRaw) {
         montoTotalCobrado += Math.round(Number(p.monto ?? 0));
@@ -232,22 +317,29 @@ async function main() {
       nombre: normalizarNombre(c.nombre),
       ci,
       telefono,
-      direccion: c.direccion || c.domicilio || null,
+      direccion: c.dom || c.direccion || c.domicilio || null,
       creadoEn: parseFecha(c.fechaAlta || c.createdAt || c.created_at),
       cobranzas: cobranzasRaw,
     });
   }
 
   console.log("\n--- RESUMEN DE LIMPIEZA DETECTADA ---");
-  console.log(`Clientes procesados:      ${clientesLimpios.length}`);
-  console.log(`CIs normalizados:         ${cisExtraidos}`);
-  console.log(`Creditos / Ventas:        ${totalCobranzasCount}`);
-  console.log(`Productos con nombre:     ${productosDetectados}`);
-  console.log(`Costos extraidos de obs:  ${costosExtraidos}`);
-  console.log(`Cobros historicos:        ${totalCobrosCount}`);
-  console.log(`Total vendido calculado:  Gs. ${montoTotalVendido.toLocaleString("es-PY")}`);
-  console.log(`Total cobrado calculado:  Gs. ${montoTotalCobrado.toLocaleString("es-PY")}`);
-  console.log("-------------------------------------");
+  console.log(`Clientes procesados:       ${clientesLimpios.length}`);
+  console.log(`Telefonos validados:       ${telefonosExtraidos}`);
+  console.log(`CIs extraidos:             ${cisExtraidos}`);
+  console.log(`Creditos / Ventas:         ${totalCobranzasCount}`);
+  console.log(`Costos reales (de obs):    ${costosRealesObs}`);
+  console.log(`Costos estimados (50%):    ${costosEstimados50}`);
+  console.log(`Cobros historicos:         ${totalCobrosCount}`);
+  console.log(`Total vendido calculado:   Gs. ${montoTotalVendido.toLocaleString("es-PY")}`);
+  console.log(`Total cobrado calculado:   Gs. ${montoTotalCobrado.toLocaleString("es-PY")}`);
+  console.log("\n--- DISTRIBUCION POR MODALIDAD LIMPIA ---");
+  for (const mod of MODALIDADES_LIMPIAS) {
+    console.log(
+      `  [${mod.id}] ${mod.nombre.padEnd(10)} (${mod.diasCiclo}d): ${conteoPorModalidad.get(mod.id) ?? 0} creditos`
+    );
+  }
+  console.log("-----------------------------------------");
 
   if (dryRun) {
     console.log("\n[OK] Simulacion finalizada. No se modifico Supabase.");
@@ -255,27 +347,26 @@ async function main() {
   }
 
   // Respaldo previo automatico
+  const backupDir = path.join(process.cwd(), "backups_seguridad");
+  if (!fs.existsSync(backupDir)) fs.mkdirSync(backupDir, { recursive: true });
+
   const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
-  const snapshotPath = path.join(
-    process.cwd(),
-    "backups_seguridad",
-    `pre_migracion_${timestamp}.json`
-  );
+  const snapshotPath = path.join(backupDir, `pre_migracion_${timestamp}.json`);
   const clientesPrevios = await prisma.cliente.findMany({
     include: { cobranzas: { include: { cobros: true } } },
   });
   fs.writeFileSync(snapshotPath, JSON.stringify(clientesPrevios, null, 2), "utf-8");
-  console.log(`\n[RESPALDO] Copia de seguridad previa guardada en:\n  ${snapshotPath}`);
+  console.log(`\n[RESPALDO] Copia previa guardada en:\n  ${snapshotPath}`);
 
   // Limpiar tablas y cargar nuevos datos
   console.log("\nLimpiando registros anteriores en Supabase...");
   await prisma.cobro.deleteMany();
   await prisma.cobranza.deleteMany();
   await prisma.cliente.deleteMany();
+  await prisma.modalidadPago.deleteMany();
 
   await prisma.modalidadPago.createMany({
-    data: Array.from(modalidadesMap.values()),
-    skipDuplicates: true,
+    data: [...MODALIDADES_LIMPIAS],
   });
 
   await prisma.cliente.createMany({
@@ -291,21 +382,14 @@ async function main() {
   }
 
   const cobranzasData: any[] = [];
-  const usedCobranzaIds = new Set<number>();
-  const cobrosTemp: { legacyCobranzaId: number; pago: any; index: number }[] = [];
+  const cobrosTemp: { legacyCobranzaId: number; pago: any }[] = [];
+  let seqCobranzaId = 1;
 
   for (const c of clientesLimpios) {
     const dbClienteId = clienteIdMap.get(c.legacyId)!;
 
-    for (let j = 0; j < c.cobranzas.length; j++) {
-      const cob = c.cobranzas[j];
-      let legacyCobId = toValidInt(
-        cob.idCobranza ?? cob.id ?? cob.cobranzaId,
-        c.legacyId * 1000 + (j + 1)
-      );
-      while (usedCobranzaIds.has(legacyCobId)) legacyCobId++;
-      usedCobranzaIds.add(legacyCobId);
-
+    for (const cob of c.cobranzas) {
+      const legacyCobId = seqCobranzaId++;
       const precio = Math.round(Number(cob.precio ?? 0));
       const cobrosList = cob.cobros || [];
       const totalPagado = cobrosList.reduce(
@@ -313,8 +397,16 @@ async function main() {
         0
       );
       const estado = precio > 0 && totalPagado >= precio ? "PAGADO" : "ACTIVO";
+
+      const cantidadPagos = Math.max(toValidInt(cob.cantidadPagos, 1), cobrosList.length, 1);
+      const modalidadPagoId = normalizarModalidadId(
+        cob.idModalidadPago ?? cob.modalidadPagoId,
+        cantidadPagos
+      );
+
       const { costo, observacionLimpia } = procesarObservacionYCosto(
-        cob.obs || cob.observacion || null
+        cob.obs || cob.observacion || null,
+        sinEstimarCosto ? undefined : precio
       );
 
       const nombreProducto = normalizarNombre(
@@ -324,20 +416,20 @@ async function main() {
       cobranzasData.push({
         legacyId: legacyCobId,
         clienteId: dbClienteId,
-        modalidadPagoId: toValidInt(cob.idModalidadPago ?? cob.modalidadPagoId, 3),
+        modalidadPagoId,
         concepto: nombreProducto,
         precio,
         costo,
-        cantidadPagos: toValidInt(cob.cantidadPagos, 1),
+        cantidadPagos,
         fechaCompra: parseFecha(cob.fechaCompra || cob.fecha || cob.fechaAlta),
         fechaInicio: parseFecha(cob.fechaInicioCobro || cob.fechaInicio || cob.fechaCompra),
         observacion: observacionLimpia,
         estado,
       });
 
-      cobrosList.forEach((pago: any, k: number) => {
-        cobrosTemp.push({ legacyCobranzaId: legacyCobId, pago, index: k });
-      });
+      for (const pago of cobrosList) {
+        cobrosTemp.push({ legacyCobranzaId: legacyCobId, pago });
+      }
     }
   }
 
@@ -352,17 +444,12 @@ async function main() {
   }
 
   const cobrosData: any[] = [];
-  const usedCobroIds = new Set<number>();
+  let seqCobroId = 1;
 
   for (const item of cobrosTemp) {
     const dbCobranzaId = cobranzaIdMap.get(item.legacyCobranzaId)!;
-    const { pago, index } = item;
-    let legacyCobroId = toValidInt(
-      pago.idCobro ?? pago.id ?? pago.cobroId,
-      item.legacyCobranzaId * 1000 + (index + 1)
-    );
-    while (usedCobroIds.has(legacyCobroId)) legacyCobroId++;
-    usedCobroIds.add(legacyCobroId);
+    const { pago } = item;
+    const legacyCobroId = seqCobroId++;
 
     const cargoExtraCargos = Array.isArray(pago.cargos)
       ? pago.cargos.reduce((acc: number, cg: any) => acc + Math.round(Number(cg.monto ?? 0)), 0)

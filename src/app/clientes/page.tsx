@@ -6,45 +6,59 @@ import {
   CreditCard,
   MapPin,
   ChevronRight,
+  ChevronLeft,
   MessageCircle,
   Filter,
+  CheckCircle2,
+  Clock,
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { formatGuaranies } from "@/lib/formatters";
 import { NuevoClienteModal } from "@/components/clientes/NuevoClienteModal";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 
+const POR_PAGINA = 100;
+
+type FiltroEstado = "TODOS" | "ACTIVOS" | "AL_DIA";
+
 export default async function ClientesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; estado?: string }>;
+  searchParams: Promise<{ q?: string; estado?: string; page?: string }>;
 }) {
   const params = await searchParams;
   const query = (params.q || "").trim();
-  const estadoFiltro = params.estado || "ACTIVOS";
+  const estadoRaw = (params.estado || "ACTIVOS").toUpperCase();
+  const estadoFiltro: FiltroEstado =
+    estadoRaw === "TODOS" || estadoRaw === "AL_DIA" ? estadoRaw : "ACTIVOS";
 
-  const whereClause: any = {};
+  const pageParsed = parseInt(params.page || "1", 10);
+  const paginaActual = Number.isFinite(pageParsed) && pageParsed > 0 ? pageParsed : 1;
 
-  if (estadoFiltro === "ACTIVOS") {
-    whereClause.activo = true;
-  } else if (estadoFiltro === "INACTIVOS") {
-    whereClause.activo = false;
-  }
+  // Filtro de búsqueda textual
+  const whereBusqueda: any = query
+    ? {
+        OR: [
+          { nombre: { contains: query, mode: "insensitive" } },
+          { ci: { contains: query, mode: "insensitive" } },
+          { telefono: { contains: query, mode: "insensitive" } },
+          { direccion: { contains: query, mode: "insensitive" } },
+        ],
+      }
+    : {};
 
-  if (query) {
-    whereClause.OR = [
-      { nombre: { contains: query, mode: "insensitive" } },
-      { ci: { contains: query, mode: "insensitive" } },
-      { telefono: { contains: query, mode: "insensitive" } },
-      { direccion: { contains: query, mode: "insensitive" } },
-    ];
-  }
-
-  const clientes = await prisma.cliente.findMany({
-    where: whereClause,
+  // Traemos los clientes que coinciden con la búsqueda + resumen ligero de cobranzas
+  // para calcular conteos exactos (Total / Con deuda / Al día) y paginar de a 100
+  const clientesBase = await prisma.cliente.findMany({
+    where: whereBusqueda,
     orderBy: [{ nombre: "asc" }],
-    take: 120,
-    include: {
+    select: {
+      id: true,
+      nombre: true,
+      ci: true,
+      telefono: true,
+      direccion: true,
+      activo: true,
       cobranzas: {
         select: {
           precio: true,
@@ -57,7 +71,8 @@ export default async function ClientesPage({
     },
   });
 
-  const filas = clientes.map((c) => {
+  // Procesar saldos y clasificar cada cliente
+  const clientesClasificados = clientesBase.map((c) => {
     let totalComprado = 0;
     let totalPagado = 0;
     let creditosActivos = 0;
@@ -72,6 +87,7 @@ export default async function ClientesPage({
     }
 
     const saldoPendiente = Math.max(0, totalComprado - totalPagado);
+    const tieneDeuda = saldoPendiente > 0 || creditosActivos > 0;
 
     const primerTelefono =
       c.telefono?.split("/")[0]?.replace(/[^\d]/g, "") || "";
@@ -93,9 +109,39 @@ export default async function ClientesPage({
       creditosActivos,
       totalCreditos: c.cobranzas.length,
       saldoPendiente,
+      tieneDeuda,
       whatsappUrl,
     };
   });
+
+  // Conteos globales (respetando búsqueda si existe)
+  const totalCount = clientesClasificados.length;
+  const activosCount = clientesClasificados.filter((c) => c.tieneDeuda).length;
+  const alDiaCount = clientesClasificados.filter((c) => !c.tieneDeuda).length;
+
+  // Aplicar filtro de pestaña
+  const filtrados = clientesClasificados.filter((c) => {
+    if (estadoFiltro === "ACTIVOS") return c.tieneDeuda;
+    if (estadoFiltro === "AL_DIA") return !c.tieneDeuda;
+    return true; // TODOS
+  });
+
+  // Paginación de a 100
+  const totalFiltrados = filtrados.length;
+  const totalPaginas = Math.max(1, Math.ceil(totalFiltrados / POR_PAGINA));
+  const paginaSegura = Math.min(paginaActual, totalPaginas);
+  const inicio = (paginaSegura - 1) * POR_PAGINA;
+  const fin = inicio + POR_PAGINA;
+  const filas = filtrados.slice(inicio, fin);
+
+  // Helper para construir URLs conservando filtros
+  const buildUrl = (nuevaPagina: number, nuevoEstado: FiltroEstado = estadoFiltro) => {
+    const sp = new URLSearchParams();
+    if (query) sp.set("q", query);
+    sp.set("estado", nuevoEstado);
+    if (nuevaPagina > 1) sp.set("page", String(nuevaPagina));
+    return `/clientes?${sp.toString()}`;
+  };
 
   return (
     <div className="space-y-4 sm:space-y-6">
@@ -113,6 +159,72 @@ export default async function ClientesPage({
         <div className="w-full sm:w-auto">
           <NuevoClienteModal />
         </div>
+      </div>
+
+      {/* Pestañas de Resumen: Activos (Con saldo) / Al día / Total */}
+      <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
+        <Link
+          href={buildUrl(1, "ACTIVOS")}
+          className={`p-3 sm:p-4 rounded-xl border transition-all ${
+            estadoFiltro === "ACTIVOS"
+              ? "bg-amber-50/90 border-amber-400 ring-2 ring-amber-400/30 shadow-sm"
+              : "bg-white border-slate-200 hover:border-slate-300"
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs sm:text-sm font-semibold text-slate-600">
+              Activos (Con saldo)
+            </span>
+            <Clock className="w-4 h-4 text-amber-600 hidden sm:block" />
+          </div>
+          <p className="text-lg sm:text-2xl font-bold text-amber-700 mt-1">
+            {activosCount}
+          </p>
+        </Link>
+
+        <Link
+          href={buildUrl(1, "AL_DIA")}
+          className={`p-3 sm:p-4 rounded-xl border transition-all ${
+            estadoFiltro === "AL_DIA"
+              ? "bg-emerald-50/90 border-emerald-500 ring-2 ring-emerald-500/30 shadow-sm"
+              : "bg-white border-slate-200 hover:border-slate-300"
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs sm:text-sm font-semibold text-slate-600">
+              Al dia
+            </span>
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 hidden sm:block" />
+          </div>
+          <p className="text-lg sm:text-2xl font-bold text-emerald-700 mt-1">
+            {alDiaCount}
+          </p>
+        </Link>
+
+        <Link
+          href={buildUrl(1, "TODOS")}
+          className={`p-3 sm:p-4 rounded-xl border transition-all ${
+            estadoFiltro === "TODOS"
+              ? "bg-slate-900 text-white border-slate-900 shadow-sm"
+              : "bg-white border-slate-200 hover:border-slate-300 text-slate-900"
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span
+              className={`text-xs sm:text-sm font-semibold ${
+                estadoFiltro === "TODOS" ? "text-slate-300" : "text-slate-600"
+              }`}
+            >
+              Total clientes
+            </span>
+            <Users
+              className={`w-4 h-4 hidden sm:block ${
+                estadoFiltro === "TODOS" ? "text-slate-300" : "text-slate-500"
+              }`}
+            />
+          </div>
+          <p className="text-lg sm:text-2xl font-bold mt-1">{totalCount}</p>
+        </Link>
       </div>
 
       {/* Buscador y Filtro */}
@@ -136,11 +248,11 @@ export default async function ClientesPage({
           <CustomSelect
             name="estado"
             defaultValue={estadoFiltro}
-            className="flex-1 sm:w-44"
+            className="flex-1 sm:w-48"
             options={[
-              { value: "ACTIVOS", label: "Activos" },
-              { value: "INACTIVOS", label: "Inactivos" },
-              { value: "TODOS", label: "Todos" },
+              { value: "ACTIVOS", label: `Activos (${activosCount})` },
+              { value: "AL_DIA", label: `Al dia (${alDiaCount})` },
+              { value: "TODOS", label: `Todos (${totalCount})` },
             ]}
           />
 
@@ -154,20 +266,32 @@ export default async function ClientesPage({
         </div>
       </form>
 
-      {/* Contador */}
-      <div className="flex items-center justify-between px-1">
+      {/* Contador de rango y paginación */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1">
         <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-700">
           <Users className="w-4 h-4 text-emerald-600" />
-          <span>Mostrando {filas.length} clientes</span>
+          <span>
+            {totalFiltrados === 0
+              ? "Mostrando 0 clientes"
+              : `Mostrando ${inicio + 1}–${Math.min(fin, totalFiltrados)} de ${totalFiltrados} clientes`}
+          </span>
         </div>
-        {query && (
-          <Link
-            href="/clientes"
-            className="text-xs font-medium text-emerald-700 hover:underline"
-          >
-            Limpiar busqueda
-          </Link>
-        )}
+
+        <div className="flex items-center gap-3">
+          {totalPaginas > 1 && (
+            <span className="text-xs text-slate-500 font-medium">
+              Pagina {paginaSegura} de {totalPaginas}
+            </span>
+          )}
+          {query && (
+            <Link
+              href={buildUrl(1, estadoFiltro).replace(`q=${encodeURIComponent(query)}&`, "")}
+              className="text-xs font-medium text-emerald-700 hover:underline"
+            >
+              Limpiar busqueda
+            </Link>
+          )}
+        </div>
       </div>
 
       {/* VISTA MOVIL: Tarjetas Táctiles */}
@@ -219,7 +343,7 @@ export default async function ClientesPage({
                     {c.creditosActivos} activo{c.creditosActivos > 1 ? "s" : ""}
                   </span>
                 ) : (
-                  <span className="px-2 py-0.5 text-[11px] font-semibold bg-slate-100 text-slate-600 rounded-full shrink-0">
+                  <span className="px-2 py-0.5 text-[11px] font-semibold bg-emerald-100 text-emerald-700 rounded-full shrink-0">
                     Al dia
                   </span>
                 )}
@@ -272,10 +396,11 @@ export default async function ClientesPage({
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                <th className="py-3 px-4 w-12">#</th>
                 <th className="py-3 px-4">Cliente</th>
                 <th className="py-3 px-4">CI / Contacto</th>
                 <th className="py-3 px-4">Direccion</th>
-                <th className="py-3 px-4 text-center">Creditos</th>
+                <th className="py-3 px-4 text-center">Estado / Creditos</th>
                 <th className="py-3 px-4 text-right">Saldo Pendiente</th>
                 <th className="py-3 px-4 text-right">Acciones</th>
               </tr>
@@ -283,13 +408,17 @@ export default async function ClientesPage({
             <tbody className="divide-y divide-slate-100 text-sm">
               {filas.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-500">
+                  <td colSpan={7} className="py-12 text-center text-slate-500">
                     No se encontraron clientes con los criterios seleccionados.
                   </td>
                 </tr>
               ) : (
-                filas.map((c) => (
+                filas.map((c, idx) => (
                   <tr key={c.id} className="hover:bg-slate-50/70">
+                    <td className="py-3 px-4 text-xs text-slate-400 font-mono">
+                      {inicio + idx + 1}
+                    </td>
+
                     <td className="py-3 px-4">
                       <Link
                         href={`/clientes/${c.id}`}
@@ -297,11 +426,6 @@ export default async function ClientesPage({
                       >
                         {c.nombre}
                       </Link>
-                      {!c.activo && (
-                        <span className="text-[11px] text-slate-400">
-                          Inactivo
-                        </span>
-                      )}
                     </td>
 
                     <td className="py-3 px-4 text-xs text-slate-600">
@@ -323,7 +447,7 @@ export default async function ClientesPage({
                           {c.creditosActivos} activo{c.creditosActivos > 1 ? "s" : ""}
                         </span>
                       ) : (
-                        <span className="text-xs text-slate-400">
+                        <span className="px-2.5 py-0.5 text-xs font-semibold bg-emerald-50 text-emerald-700 rounded-full">
                           {c.totalCreditos > 0 ? "Al dia" : "Sin compras"}
                         </span>
                       )}
@@ -370,6 +494,62 @@ export default async function ClientesPage({
           </table>
         </div>
       </div>
+
+      {/* Controles de Paginación (Bloques de 100) */}
+      {totalPaginas > 1 && (
+        <div className="bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
+          <p className="text-xs text-slate-500">
+            Bloque <span className="font-semibold text-slate-800">{paginaSegura}</span> de{" "}
+            <span className="font-semibold text-slate-800">{totalPaginas}</span> ({POR_PAGINA} por pagina)
+          </p>
+
+          <div className="flex flex-wrap items-center justify-center gap-1.5">
+            {paginaSegura > 1 ? (
+              <Link
+                href={buildUrl(paginaSegura - 1)}
+                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                Anterior
+              </Link>
+            ) : (
+              <span className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-slate-300 bg-slate-50 border border-slate-200 rounded-lg cursor-not-allowed">
+                <ChevronLeft className="w-4 h-4" />
+                Anterior
+              </span>
+            )}
+
+            {Array.from({ length: totalPaginas }, (_, i) => i + 1).map((numPag) => (
+              <Link
+                key={numPag}
+                href={buildUrl(numPag)}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${
+                  numPag === paginaSegura
+                    ? "bg-slate-900 text-white border-slate-900"
+                    : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+                }`}
+              >
+                {numPag}
+              </Link>
+            ))}
+
+            {paginaSegura < totalPaginas ? (
+              <Link
+                href={buildUrl(paginaSegura + 1)}
+                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
+              >
+                Siguiente
+                <ChevronRight className="w-4 h-4" />
+              </Link>
+            ) : (
+              <span className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-slate-300 bg-slate-50 border border-slate-200 rounded-lg cursor-not-allowed">
+                Siguiente
+                <ChevronRight className="w-4 h-4" />
+              </span>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
