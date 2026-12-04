@@ -1,0 +1,379 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Plus, X, ShoppingBag, Calculator } from "lucide-react";
+import { useUI } from "@/components/ui/UIProvider";
+import { CustomSelect } from "@/components/ui/CustomSelect";
+
+interface ClienteOption {
+  id: number;
+  nombre: string;
+  ci: string | null;
+}
+
+interface ModalidadOption {
+  id: number;
+  nombre: string;
+  diasCiclo: number;
+}
+
+interface NuevaCobranzaModalProps {
+  clientes: ClienteOption[];
+  modalidades: ModalidadOption[];
+  clienteIdPreseleccionado?: number;
+}
+
+function gs(valor: number) {
+  return `Gs. ${Math.round(valor).toLocaleString("es-PY")}`;
+}
+
+export function NuevaCobranzaModal({
+  clientes,
+  modalidades,
+  clienteIdPreseleccionado,
+}: NuevaCobranzaModalProps) {
+  const router = useRouter();
+  const { toast } = useUI();
+
+  const hoyIso = new Date().toISOString().split("T")[0];
+
+  const [abierto, setAbierto] = useState(false);
+  const [clienteId, setClienteId] = useState<string>(
+    clienteIdPreseleccionado ? String(clienteIdPreseleccionado) : ""
+  );
+  const [modalidadPagoId, setModalidadPagoId] = useState<string>(
+    modalidades[0] ? String(modalidades[0].id) : "3"
+  );
+  const [concepto, setConcepto] = useState("");
+  const [precio, setPrecio] = useState("");
+  const [costo, setCosto] = useState("");
+  const [cantidadPagos, setCantidadPagos] = useState("1");
+  const [entregaInicial, setEntregaInicial] = useState("0");
+  const [fechaCompra, setFechaCompra] = useState(hoyIso);
+  const [observacion, setObservacion] = useState("");
+  const [guardando, setGuardando] = useState(false);
+
+  const precioNum = Math.max(0, Math.round(Number(precio || 0)));
+  const costoNum = Math.max(0, Math.round(Number(costo || 0)));
+  const entregaNum = Math.max(0, Math.round(Number(entregaInicial || 0)));
+  const cuotasNum = Math.max(1, Math.round(Number(cantidadPagos || 1)));
+
+  const saldoAFinanciar = Math.max(0, precioNum - entregaNum);
+  const valorCuotaEstimada = Math.ceil(saldoAFinanciar / cuotasNum);
+  const gananciaEstimada = costo ? precioNum - costoNum : null;
+
+  const opcionesClientes = clientes.map((c) => ({
+    value: String(c.id),
+    label: c.nombre,
+    sublabel: c.ci ? `CI: ${c.ci}` : "Sin CI registrada",
+  }));
+
+  const opcionesModalidades = modalidades.map((m) => ({
+    value: String(m.id),
+    label: m.nombre,
+    sublabel: `Ciclo cada ${m.diasCiclo} dias`,
+  }));
+
+  const resetForm = () => {
+    if (!clienteIdPreseleccionado) setClienteId("");
+    setConcepto("");
+    setPrecio("");
+    setCosto("");
+    setCantidadPagos("1");
+    setEntregaInicial("0");
+    setFechaCompra(new Date().toISOString().split("T")[0]);
+    setObservacion("");
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!clienteId) {
+      toast.warning("Selecciona un cliente", "Debes elegir a quien asignar la venta.");
+      return;
+    }
+    if (!concepto.trim()) {
+      toast.warning("Falta el producto", "Ingresa el nombre del articulo o concepto.");
+      return;
+    }
+    if (precioNum <= 0) {
+      toast.warning("Precio invalido", "El precio de venta debe ser mayor a Gs. 0.");
+      return;
+    }
+    if (entregaNum > precioNum) {
+      toast.warning(
+        "Entrega inicial mayor al precio",
+        "La entrega inicial no puede superar el valor total de la venta."
+      );
+      return;
+    }
+
+    setGuardando(true);
+    try {
+      const res = await fetch("/api/cobranzas", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          clienteId: Number(clienteId),
+          modalidadPagoId: Number(modalidadPagoId),
+          concepto: concepto.trim(),
+          precio: precioNum,
+          costo: costo.trim() ? costoNum : null,
+          cantidadPagos: cuotasNum,
+          entregaInicial: entregaNum,
+          fechaCompra,
+          fechaInicio: fechaCompra,
+          observacion: observacion.trim() || null,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(
+          "No se pudo crear la venta",
+          data.error || "Revisa los campos obligatorios."
+        );
+        setGuardando(false);
+        return;
+      }
+
+      toast.success(
+        "Venta / Credito creado",
+        `${concepto.trim()} por ${gs(precioNum)} registrado correctamente.`
+      );
+      setAbierto(false);
+      resetForm();
+      router.refresh();
+    } catch {
+      toast.error("Error de conexion", "No se pudo guardar la operacion.");
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setAbierto(true)}
+        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 active:scale-[0.98] transition-all shadow-sm"
+      >
+        <Plus className="w-4 h-4" />
+        Nueva Venta / Credito
+      </button>
+
+      {abierto && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="w-full sm:max-w-lg bg-white rounded-t-2xl sm:rounded-2xl border border-slate-200 shadow-2xl overflow-hidden text-left max-h-[92dvh] flex flex-col">
+            {/* Cabecera fija */}
+            <div className="px-4 sm:px-5 py-3.5 sm:py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <ShoppingBag className="w-5 h-5 text-emerald-400 shrink-0" />
+                <div className="min-w-0">
+                  <h3 className="text-base font-bold truncate">
+                    Nueva Venta / Credito
+                  </h3>
+                  <p className="text-xs text-slate-400 truncate">
+                    Registra un articulo financiado o venta al contado
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAbierto(false)}
+                className="text-slate-400 hover:text-white p-1.5 rounded-lg shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Formulario con scroll interno */}
+            <form
+              onSubmit={handleSubmit}
+              className="p-4 sm:p-5 space-y-4 overflow-y-auto"
+            >
+              {/* Selector de Cliente con Buscador */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                  Cliente *
+                </label>
+                <CustomSelect
+                  searchable
+                  placeholder="Buscar cliente por nombre o CI..."
+                  options={opcionesClientes}
+                  value={clienteId}
+                  onChange={setClienteId}
+                  disabled={Boolean(clienteIdPreseleccionado)}
+                />
+              </div>
+
+              {/* Articulo / Concepto */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                  Producto / Concepto *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={concepto}
+                  onChange={(e) => setConcepto(e.target.value)}
+                  placeholder="Ej: Guardarropas Abba, Celular Samsung..."
+                  className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+
+              {/* Precio y Costo */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                    Precio Venta (Gs.) *
+                  </label>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    required
+                    min={1}
+                    step={1}
+                    value={precio}
+                    onChange={(e) => setPrecio(e.target.value)}
+                    placeholder="1500000"
+                    className="w-full px-3 py-2.5 text-sm font-semibold border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                    Costo (Gs.)
+                  </label>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    step={1}
+                    value={costo}
+                    onChange={(e) => setCosto(e.target.value)}
+                    placeholder="880000"
+                    className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+              </div>
+
+              {/* Modalidad, Cuotas y Entrega Inicial */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                    Plan de Pago
+                  </label>
+                  <CustomSelect
+                    options={opcionesModalidades}
+                    value={modalidadPagoId}
+                    onChange={setModalidadPagoId}
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 sm:col-span-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                      Cant. Cuotas
+                    </label>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      required
+                      min={1}
+                      max={120}
+                      value={cantidadPagos}
+                      onChange={(e) => setCantidadPagos(e.target.value)}
+                      className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                      Entrega Inicial
+                    </label>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      step={1}
+                      value={entregaInicial}
+                      onChange={(e) => setEntregaInicial(e.target.value)}
+                      className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Resumen Calculado en Vivo */}
+              {precioNum > 0 && (
+                <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 text-xs flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-emerald-900">
+                    <Calculator className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>
+                      {cuotasNum} cuota{cuotasNum > 1 ? "s" : ""} de{" "}
+                      <strong>{gs(valorCuotaEstimada)}</strong>
+                    </span>
+                  </div>
+                  {gananciaEstimada !== null && (
+                    <span className="font-semibold text-emerald-800">
+                      Ganancia est.: {gs(gananciaEstimada)}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {/* Fecha y Nota */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                    Fecha de Venta
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={fechaCompra}
+                    onChange={(e) => setFechaCompra(e.target.value)}
+                    className="w-full px-3 py-2.5 text-sm sm:text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                    Observacion (Opcional)
+                  </label>
+                  <input
+                    type="text"
+                    value={observacion}
+                    onChange={(e) => setObservacion(e.target.value)}
+                    placeholder="Detalle adicional..."
+                    className="w-full px-3 py-2.5 text-sm sm:text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+              </div>
+
+              {/* Botones */}
+              <div className="pt-3 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setAbierto(false)}
+                  className="px-4 py-2.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-50 text-center"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={guardando}
+                  className="px-4 py-2.5 text-xs font-semibold bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 disabled:opacity-50 shadow-sm text-center"
+                >
+                  {guardando ? "Registrando..." : "Guardar Venta"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

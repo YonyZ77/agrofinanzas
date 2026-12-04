@@ -1,0 +1,70 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model ModalidadPago {
+  id          Int        @id
+  nombre      String
+  diasCiclo   Int
+  cobranzas   Cobranza[]
+}
+
+model Cliente {
+  id          Int        @id @default(autoincrement())
+  legacyId    Int?       @unique
+  nombre      String
+  ci          String?
+  telefono    String?
+  direccion   String?
+  activo      Boolean    @default(true)
+  creadoEn    DateTime   @default(now())
+  actualizado DateTime   @updatedAt
+  cobranzas   Cobranza[]
+
+  @@index([activo, nombre])
+  @@index([ci])
+}
+
+model Cobranza {
+  id              Int           @id @default(autoincrement())
+  legacyId        Int?          @unique
+  clienteId       Int
+  cliente         Cliente       @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  modalidadPagoId Int
+  modalidadPago   ModalidadPago @relation(fields: [modalidadPagoId], references: [id])
+  concepto        String
+  precio          Int
+  costo           Int?
+  cantidadPagos   Int
+  fechaCompra     DateTime
+  fechaInicio     DateTime
+  observacion     String?
+  estado          String        @default("ACTIVO")
+  creadoEn        DateTime      @default(now())
+  cobros          Cobro[]
+
+  @@index([clienteId])
+  @@index([estado, fechaCompra(sort: Desc)])
+}
+
+model Cobro {
+  id            Int      @id @default(autoincrement())
+  legacyId      Int?     @unique
+  cobranzaId    Int
+  cobranza      Cobranza @relation(fields: [cobranzaId], references: [id], onDelete: Cascade)
+  monto         Int
+  cargoExtra    Int      @default(0)
+  fechaCobro    DateTime
+  fechaRegistro DateTime @default(now())
+  latitud       Float?
+  longitud      Float?
+  observacion   String?
+
+  @@index([cobranzaId])
+  @@index([fechaCobro(sort: Desc)])
+}

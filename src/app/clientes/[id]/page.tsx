@@ -1,0 +1,372 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import {
+  ArrowLeft,
+  Phone,
+  MapPin,
+  CreditCard,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Receipt,
+  MessageCircle,
+} from "lucide-react";
+import { prisma } from "@/lib/prisma";
+import { formatFecha, formatGuaranies } from "@/lib/formatters";
+import { EditarClienteModal } from "@/components/clientes/EditarClienteModal";
+import { EliminarClienteButton } from "@/components/clientes/EliminarClienteButton";
+import { NuevaCobranzaModal } from "@/components/cobranzas/NuevaCobranzaModal";
+import { RegistrarCobroModal } from "@/components/cobranzas/RegistrarCobroModal";
+
+export default async function ClienteDetallePage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const clienteId = Number(id);
+
+  if (!Number.isInteger(clienteId) || clienteId <= 0) {
+    notFound();
+  }
+
+  const [cliente, modalidades] = await Promise.all([
+    prisma.cliente.findUnique({
+      where: { id: clienteId },
+      include: {
+        cobranzas: {
+          orderBy: [{ estado: "asc" }, { fechaCompra: "desc" }, { id: "desc" }],
+          include: {
+            modalidadPago: true,
+            cobros: {
+              orderBy: [{ fechaCobro: "desc" }, { id: "desc" }],
+            },
+          },
+        },
+      },
+    }),
+    prisma.modalidadPago.findMany({
+      orderBy: { id: "asc" },
+    }),
+  ]);
+
+  if (!cliente) {
+    notFound();
+  }
+
+  // Totales historicos del cliente
+  let totalComprado = 0;
+  let totalPagado = 0;
+
+  const operacionesConSaldo = cliente.cobranzas.map((cob) => {
+    const pagado = cob.cobros.reduce((acc, p) => acc + p.monto, 0);
+    const pendiente = Math.max(0, cob.precio - pagado);
+    const porcentaje =
+      cob.precio > 0 ? Math.min(100, Math.round((pagado / cob.precio) * 100)) : 100;
+    const cuotaSugerida =
+      cob.cantidadPagos > 0 ? Math.ceil(cob.precio / cob.cantidadPagos) : pendiente;
+
+    totalComprado += cob.precio;
+    totalPagado += pagado;
+
+    return {
+      ...cob,
+      pagado,
+      pendiente,
+      porcentaje,
+      cuotaSugerida,
+    };
+  });
+
+  const saldoTotalCliente = Math.max(0, totalComprado - totalPagado);
+
+  // Limpiar primer numero de telefono para enlace directo a WhatsApp Paraguay (+595)
+  const primerTelefono = cliente.telefono?.split("/")[0]?.replace(/[^\d]/g, "") || "";
+  const whatsappUrl = primerTelefono
+    ? `https://wa.me/${
+        primerTelefono.startsWith("0")
+          ? `595${primerTelefono.slice(1)}`
+          : primerTelefono
+      }`
+    : null;
+
+  return (
+    <div className="space-y-6">
+      {/* Volver + Acciones de Ficha */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link
+          href="/clientes"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Volver a Clientes
+        </Link>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <EditarClienteModal
+            cliente={{
+              id: cliente.id,
+              nombre: cliente.nombre,
+              ci: cliente.ci,
+              telefono: cliente.telefono,
+              direccion: cliente.direccion,
+              activo: cliente.activo,
+            }}
+          />
+          <EliminarClienteButton
+            clienteId={cliente.id}
+            clienteNombre={cliente.nombre}
+            redirectAfter
+          />
+          <NuevaCobranzaModal
+            clientes={[{ id: cliente.id, nombre: cliente.nombre, ci: cliente.ci }]}
+            modalidades={modalidades}
+            clienteIdPreseleccionado={cliente.id}
+          />
+        </div>
+      </div>
+
+      {/* Tarjeta de Perfil del Cliente */}
+      <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-2">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h1 className="text-2xl font-bold text-slate-900">{cliente.nombre}</h1>
+              <span
+                className={`px-2.5 py-0.5 text-xs font-semibold rounded-full ${
+                  cliente.activo
+                    ? "bg-emerald-100 text-emerald-800"
+                    : "bg-slate-200 text-slate-600"
+                }`}
+              >
+                {cliente.activo ? "Activo" : "Inactivo"}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600">
+              <span className="inline-flex items-center gap-1.5">
+                <CreditCard className="w-3.5 h-3.5 text-slate-400" />
+                CI: <strong className="text-slate-800">{cliente.ci || "No registrada"}</strong>
+              </span>
+
+              <span className="inline-flex items-center gap-1.5">
+                <Phone className="w-3.5 h-3.5 text-slate-400" />
+                <strong className="text-slate-800">
+                  {cliente.telefono || "Sin telefono"}
+                </strong>
+                {whatsappUrl && (
+                  <a
+                    href={whatsappUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 ml-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 font-semibold"
+                  >
+                    <MessageCircle className="w-3 h-3" />
+                    WhatsApp
+                  </a>
+                )}
+              </span>
+
+              {cliente.direccion && (
+                <span className="inline-flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                  {cliente.direccion}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Resumen Financiero del Cliente */}
+          <div className="grid grid-cols-3 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 shrink-0">
+            <div>
+              <span className="text-[11px] font-semibold text-slate-500 uppercase block">
+                Comprado
+              </span>
+              <span className="text-sm font-bold text-slate-900">
+                {formatGuaranies(totalComprado)}
+              </span>
+            </div>
+            <div>
+              <span className="text-[11px] font-semibold text-slate-500 uppercase block">
+                Pagado
+              </span>
+              <span className="text-sm font-bold text-emerald-700">
+                {formatGuaranies(totalPagado)}
+              </span>
+            </div>
+            <div>
+              <span className="text-[11px] font-semibold text-slate-500 uppercase block">
+                Saldo Deuda
+              </span>
+              <span
+                className={`text-sm font-bold ${
+                  saldoTotalCliente > 0 ? "text-amber-700" : "text-slate-500"
+                }`}
+              >
+                {formatGuaranies(saldoTotalCliente)}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Historial de Operaciones / Creditos */}
+      <div className="space-y-4">
+        <h2 className="text-lg font-bold text-slate-900">
+          Historial de Operaciones ({operacionesConSaldo.length})
+        </h2>
+
+        {operacionesConSaldo.length === 0 ? (
+          <div className="bg-white p-8 rounded-xl border border-slate-200 text-center text-sm text-slate-500">
+            Este cliente aun no tiene creditos ni ventas registradas.
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {operacionesConSaldo.map((cob) => {
+              const estaPagado = cob.estado === "PAGADO" || cob.pendiente === 0;
+
+              return (
+                <div
+                  key={cob.id}
+                  className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden"
+                >
+                  {/* Cabecera de la Operacion */}
+                  <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="text-base font-bold text-slate-900">
+                          {cob.concepto}
+                        </h3>
+                        {estaPagado ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold bg-emerald-100 text-emerald-800 rounded-full">
+                            <CheckCircle2 className="w-3 h-3" />
+                            Liquidado
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold bg-amber-100 text-amber-800 rounded-full">
+                            <Clock className="w-3 h-3" />
+                            Activo
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                        <span className="inline-flex items-center gap-1">
+                          <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                          Compra: {formatFecha(cob.fechaCompra)}
+                        </span>
+                        <span>
+                          Plan: <strong>{cob.modalidadPago.nombre}</strong> ({cob.cantidadPagos}{" "}
+                          cuotas)
+                        </span>
+                        {cob.costo !== null && (
+                          <span>
+                            Costo: <strong>{formatGuaranies(cob.costo)}</strong> • Ganancia:{" "}
+                            <strong className="text-emerald-700">
+                              {formatGuaranies(cob.precio - cob.costo)}
+                            </strong>
+                          </span>
+                        )}
+                      </div>
+
+                      {cob.observacion && (
+                        <p className="text-xs text-slate-500 italic pt-0.5">
+                          Nota: {cob.observacion}
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Montos + Boton Cobrar */}
+                    <div className="flex items-center justify-between sm:justify-end gap-4 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+                      <div className="text-left sm:text-right">
+                        <span className="text-xs text-slate-500 block">
+                          Pagado {formatGuaranies(cob.pagado)} de{" "}
+                          {formatGuaranies(cob.precio)}
+                        </span>
+                        <span
+                          className={`text-base font-bold ${
+                            cob.pendiente > 0 ? "text-amber-700" : "text-emerald-700"
+                          }`}
+                        >
+                          Saldo: {formatGuaranies(cob.pendiente)}
+                        </span>
+                      </div>
+
+                      {!estaPagado && cob.pendiente > 0 && (
+                        <RegistrarCobroModal
+                          cobranzaId={cob.id}
+                          clienteNombre={cliente.nombre}
+                          concepto={cob.concepto}
+                          saldoPendiente={cob.pendiente}
+                          cuotaSugerida={cob.cuotaSugerida}
+                          triggerVariant="card"
+                        />
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Barra de Progreso */}
+                  <div className="w-full bg-slate-100 h-1.5">
+                    <div
+                      className={`h-1.5 transition-all ${
+                        estaPagado ? "bg-emerald-500" : "bg-amber-500"
+                      }`}
+                      style={{ width: `${cob.porcentaje}%` }}
+                    />
+                  </div>
+
+                  {/* Tabla de Recibos / Pagos Realizados */}
+                  <div className="bg-slate-50/50 p-4">
+                    <h4 className="text-xs font-semibold text-slate-600 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
+                      <Receipt className="w-3.5 h-3.5 text-slate-400" />
+                      Pagos Registrados ({cob.cobros.length})
+                    </h4>
+
+                    {cob.cobros.length === 0 ? (
+                      <p className="text-xs text-slate-400">
+                        Sin pagos registrados para esta operacion.
+                      </p>
+                    ) : (
+                      <div className="overflow-x-auto bg-white rounded-lg border border-slate-200/80">
+                        <table className="w-full text-left border-collapse text-xs">
+                          <thead>
+                            <tr className="border-b border-slate-200 bg-slate-50 text-slate-500 uppercase">
+                              <th className="py-2 px-3">Fecha</th>
+                              <th className="py-2 px-3">Observacion</th>
+                              <th className="py-2 px-3 text-right">Cargo Extra</th>
+                              <th className="py-2 px-3 text-right">Monto Abonado</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {cob.cobros.map((pago) => (
+                              <tr key={pago.id} className="hover:bg-slate-50/80">
+                                <td className="py-2 px-3 text-slate-600 whitespace-nowrap">
+                                  {formatFecha(pago.fechaCobro)}
+                                </td>
+                                <td className="py-2 px-3 text-slate-500">
+                                  {pago.observacion || "-"}
+                                </td>
+                                <td className="py-2 px-3 text-right text-slate-500">
+                                  {pago.cargoExtra > 0
+                                    ? formatGuaranies(pago.cargoExtra)
+                                    : "-"}
+                                </td>
+                                <td className="py-2 px-3 text-right font-semibold text-emerald-700 whitespace-nowrap">
+                                  +{formatGuaranies(pago.monto)}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

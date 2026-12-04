@@ -1,36 +1,47 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# FinanPy — Sistema de Gestión de Créditos y Cobranza Digital
 
-## Getting Started
+Aplicación web **mobile-first** diseñada para la administración integral de carteras de clientes, ventas a crédito, seguimiento de cuotas en campo y reportes financieros con cierre de caja en Guaraníes (`Gs.`).
 
-First, run the development server:
+---
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Características Principales
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+* **Dashboard Ejecutivo:** Indicadores en tiempo real de recaudación histórica, saldo pendiente en calle, ganancia neta acumulada, últimos pagos y mayores deudores.
+* **Gestión de Clientes (`/clientes`):** Alta, edición, archivado y búsqueda instantánea por nombre, Cédula de Identidad (CI), teléfono o barrio, con contacto directo por **WhatsApp** sin necesidad de agendar el número.
+* **Ventas y Cobranzas (`/cobranzas`):** Creación de ventas al contado o financiadas (ciclos diario, semanal, quincenal y mensual), cálculo automático de cuotas y ganancia estimada, y registro rápido de cobros parciales o liquidación total.
+* **Agenda y Calendario de Cobranza (`/calendario`):** Detección automática de cuotas vencidas (con días de mora), cobros programados para hoy, próximos 7 días, calendario mensual interactivo y recordatorios pre-redactados por WhatsApp.
+* **Reportes, Analytics y Cierre de Caja (`/reportes`):**
+  * Gráficos interactivos de evolución mensual (*Vendido vs. Cobrado*) y mejores días de recaudación.
+  * Ranking de rentabilidad y margen neto por producto.
+  * Auditoría de caja por rango de fechas con exportación directa a **Excel (CSV)**.
+* **Interfaz Mobile-First:** Diseño adaptativo con tarjetas táctiles y modales tipo *Bottom Sheet* en teléfonos móviles, además de vistas tabulares completas en escritorio.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+---
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Stack Tecnológico
 
-## Learn More
+* **Frontend & Backend:** Next.js 16 (App Router, Turbopack), React, TypeScript
+* **Estilos & Visualización:** Tailwind CSS v4, Lucide Icons, Recharts
+* **Base de Datos & ORM:** PostgreSQL (Supabase) + Prisma ORM
+* **Seguridad:**
+  * Autenticación mediante sesiones firmadas con **HMAC-SHA256** (`Web Crypto API`) en cookies `HttpOnly`.
+  * Protección en doble capa: middleware/proxy de rutas + validación de sesión en cada endpoint API (`exigirSesion`).
+  * Bloqueo automático contra fuerza bruta en el inicio de sesión (rate limiting por IP).
+  * Cabeceras HTTP de seguridad (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`).
 
-To learn more about Next.js, take a look at the following resources:
+---
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Requisitos Previos
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+* **Node.js** v20 o superior
+* Una base de datos **PostgreSQL** (local o en [Supabase](https://supabase.com))
 
-## Deploy on Vercel
+---
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Instalación y Ejecución Local
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. **Clonar el repositorio e instalar dependencias:**
+   ```bash
+   git clone <URL_DE_TU_REPOSITORIO>
+   cd cobranza-digital
+   npm install
