@@ -59,23 +59,32 @@ export function NuevaCobranzaModal({
   const [nuevaDireccion, setNuevaDireccion] = useState("");
   const [guardandoCliente, setGuardandoCliente] = useState(false);
 
-  // Estados de la venta / crédito
+  // Plan de pago (ahora primero antes de la venta)
+  const modalidadDefault =
+    modalidades.find((m) => m.id === 4) || modalidades[0];
   const [modalidadPagoId, setModalidadPagoId] = useState<string>(
-    modalidades[0] ? String(modalidades[0].id) : "4"
+    modalidadDefault ? String(modalidadDefault.id) : "4"
   );
+  const [cantidadPagos, setCantidadPagos] = useState("1");
+  const [entregaInicial, setEntregaInicial] = useState("0");
+
+  // Estados de la venta / producto y fechas
   const [concepto, setConcepto] = useState("");
   const [precio, setPrecio] = useState("");
   const [costo, setCosto] = useState("");
-  const [cantidadPagos, setCantidadPagos] = useState("1");
-  const [entregaInicial, setEntregaInicial] = useState("0");
   const [fechaCompra, setFechaCompra] = useState(hoyIso);
+  const [fechaInicio, setFechaInicio] = useState(hoyIso);
+  const [fechaInicioEditada, setFechaInicioEditada] = useState(false);
   const [observacion, setObservacion] = useState("");
   const [guardando, setGuardando] = useState(false);
 
+  const esContado = Number(modalidadPagoId) === 0;
   const precioNum = Math.max(0, Math.round(Number(precio || 0)));
   const costoNum = Math.max(0, Math.round(Number(costo || 0)));
   const entregaNum = Math.max(0, Math.round(Number(entregaInicial || 0)));
-  const cuotasNum = Math.max(1, Math.round(Number(cantidadPagos || 1)));
+  const cuotasNum = esContado
+    ? 1
+    : Math.max(1, Math.round(Number(cantidadPagos || 1)));
 
   const saldoAFinanciar = Math.max(0, precioNum - entregaNum);
   const valorCuotaEstimada = Math.ceil(saldoAFinanciar / cuotasNum);
@@ -96,8 +105,22 @@ export function NuevaCobranzaModal({
   const opcionesModalidades = modalidades.map((m) => ({
     value: String(m.id),
     label: m.nombre,
-    sublabel: `Ciclo cada ${m.diasCiclo} dias`,
+    sublabel: m.id === 0 ? "Pago unico" : `Ciclo cada ${m.diasCiclo} dias`,
   }));
+
+  const handleModalidadChange = (nuevoId: string) => {
+    setModalidadPagoId(nuevoId);
+    if (Number(nuevoId) === 0) {
+      setCantidadPagos("1");
+    }
+  };
+
+  const handleFechaCompraChange = (nuevaFecha: string) => {
+    setFechaCompra(nuevaFecha);
+    if (!fechaInicioEditada) {
+      setFechaInicio(nuevaFecha);
+    }
+  };
 
   const resetNuevoCliente = () => {
     setNuevoNombre("");
@@ -108,20 +131,27 @@ export function NuevaCobranzaModal({
   };
 
   const resetForm = () => {
+    const fechaActual = new Date().toISOString().split("T")[0];
     if (!clienteIdPreseleccionado) setClienteId("");
     resetNuevoCliente();
+    setModalidadPagoId(modalidadDefault ? String(modalidadDefault.id) : "4");
+    setCantidadPagos("1");
+    setEntregaInicial("0");
     setConcepto("");
     setPrecio("");
     setCosto("");
-    setCantidadPagos("1");
-    setEntregaInicial("0");
-    setFechaCompra(new Date().toISOString().split("T")[0]);
+    setFechaCompra(fechaActual);
+    setFechaInicio(fechaActual);
+    setFechaInicioEditada(false);
     setObservacion("");
   };
 
   const handleCrearClienteRapido = async () => {
     if (!nuevoNombre.trim()) {
-      toast.warning("Falta el nombre", "Ingresa el nombre completo del nuevo cliente.");
+      toast.warning(
+        "Falta el nombre",
+        "Ingresa el nombre completo del nuevo cliente."
+      );
       return;
     }
 
@@ -171,15 +201,24 @@ export function NuevaCobranzaModal({
     e.preventDefault();
 
     if (!clienteId) {
-      toast.warning("Selecciona un cliente", "Debes elegir o crear un cliente para la venta.");
+      toast.warning(
+        "Selecciona un cliente",
+        "Debes elegir o crear un cliente para la venta."
+      );
       return;
     }
     if (!concepto.trim()) {
-      toast.warning("Falta el producto", "Ingresa el nombre del articulo o concepto.");
+      toast.warning(
+        "Falta el producto",
+        "Ingresa el nombre del articulo o concepto."
+      );
       return;
     }
     if (precioNum <= 0) {
-      toast.warning("Precio invalido", "El precio de venta debe ser mayor a Gs. 0.");
+      toast.warning(
+        "Precio invalido",
+        "El precio de venta debe ser mayor a Gs. 0."
+      );
       return;
     }
     if (entregaNum > precioNum) {
@@ -204,7 +243,7 @@ export function NuevaCobranzaModal({
           cantidadPagos: cuotasNum,
           entregaInicial: entregaNum,
           fechaCompra,
-          fechaInicio: fechaCompra,
+          fechaInicio: fechaInicio || fechaCompra,
           observacion: observacion.trim() || null,
         }),
       });
@@ -274,7 +313,7 @@ export function NuevaCobranzaModal({
               onSubmit={handleSubmit}
               className="p-4 sm:p-5 space-y-4 overflow-y-auto"
             >
-              {/* Selector de Cliente con opción de Alta Rápida */}
+              {/* 1. Selector de Cliente con opción de Alta Rápida */}
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="block text-xs font-semibold text-slate-700 uppercase">
@@ -368,7 +407,57 @@ export function NuevaCobranzaModal({
                 )}
               </div>
 
-              {/* Articulo / Concepto */}
+              {/* 2. Plan de Pago, Cuotas y Entrega Inicial (Antes de la venta) */}
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                      Plan de Pago *
+                    </label>
+                    <CustomSelect
+                      options={opcionesModalidades}
+                      value={modalidadPagoId}
+                      onChange={handleModalidadChange}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:col-span-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                        Cant. Cuotas
+                      </label>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        required
+                        min={1}
+                        max={120}
+                        disabled={esContado}
+                        value={esContado ? "1" : cantidadPagos}
+                        onChange={(e) => setCantidadPagos(e.target.value)}
+                        className="w-full px-3 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:bg-slate-100 disabled:text-slate-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                        Entrega Inicial
+                      </label>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        step={1}
+                        value={entregaInicial}
+                        onChange={(e) => setEntregaInicial(e.target.value)}
+                        className="w-full px-3 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* 3. Articulo / Concepto */}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
                   Producto / Concepto *
@@ -383,7 +472,7 @@ export function NuevaCobranzaModal({
                 />
               </div>
 
-              {/* Precio y Costo */}
+              {/* 4. Precio y Costo */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
@@ -419,53 +508,6 @@ export function NuevaCobranzaModal({
                 </div>
               </div>
 
-              {/* Modalidad, Cuotas y Entrega Inicial */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                    Plan de Pago
-                  </label>
-                  <CustomSelect
-                    options={opcionesModalidades}
-                    value={modalidadPagoId}
-                    onChange={setModalidadPagoId}
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 sm:col-span-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                      Cant. Cuotas
-                    </label>
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      required
-                      min={1}
-                      max={120}
-                      value={cantidadPagos}
-                      onChange={(e) => setCantidadPagos(e.target.value)}
-                      className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                      Entrega Inicial
-                    </label>
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      min={0}
-                      step={1}
-                      value={entregaInicial}
-                      onChange={(e) => setEntregaInicial(e.target.value)}
-                      className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                    />
-                  </div>
-                </div>
-              </div>
-
               {/* Resumen Calculado en Vivo */}
               {precioNum > 0 && (
                 <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 text-xs flex flex-wrap items-center justify-between gap-2">
@@ -484,33 +526,50 @@ export function NuevaCobranzaModal({
                 </div>
               )}
 
-              {/* Fecha y Nota */}
+              {/* 5. Fecha de Venta y Fecha de Inicio de Cobro */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                    Fecha de Venta
+                    Fecha de Venta *
                   </label>
                   <input
                     type="date"
                     required
                     value={fechaCompra}
-                    onChange={(e) => setFechaCompra(e.target.value)}
+                    onChange={(e) => handleFechaCompraChange(e.target.value)}
                     className="w-full px-3 py-2.5 text-sm sm:text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                    Observacion (Opcional)
+                    Fecha de Inicio Cobro *
                   </label>
                   <input
-                    type="text"
-                    value={observacion}
-                    onChange={(e) => setObservacion(e.target.value)}
-                    placeholder="Detalle adicional..."
+                    type="date"
+                    required
+                    value={fechaInicio}
+                    onChange={(e) => {
+                      setFechaInicio(e.target.value);
+                      setFechaInicioEditada(true);
+                    }}
                     className="w-full px-3 py-2.5 text-sm sm:text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
+              </div>
+
+              {/* 6. Observación */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                  Observacion (Opcional)
+                </label>
+                <input
+                  type="text"
+                  value={observacion}
+                  onChange={(e) => setObservacion(e.target.value)}
+                  placeholder="Detalle adicional..."
+                  className="w-full px-3 py-2.5 text-sm sm:text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
               </div>
 
               {/* Botones */}

@@ -13,7 +13,12 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
 
     const clienteId = Number(body?.clienteId);
-    const modalidadPagoId = Number(body?.modalidadPagoId || 3);
+    const modalidadPagoId =
+      body?.modalidadPagoId !== undefined &&
+      body?.modalidadPagoId !== null &&
+      body?.modalidadPagoId !== ""
+        ? Number(body.modalidadPagoId)
+        : 4;
     const concepto = String(body?.concepto ?? "").trim();
     const precio = Math.round(Number(body?.precio ?? 0));
     const costo =
@@ -33,6 +38,9 @@ export async function POST(req: NextRequest) {
 
     if (!Number.isInteger(clienteId) || clienteId <= 0) {
       return NextResponse.json({ error: "Cliente invalido" }, { status: 400 });
+    }
+    if (!Number.isInteger(modalidadPagoId) || modalidadPagoId < 0) {
+      return NextResponse.json({ error: "Modalidad de pago invalida" }, { status: 400 });
     }
     if (!concepto) {
       return NextResponse.json(
