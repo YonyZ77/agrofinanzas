@@ -165,67 +165,67 @@ export function ReportesDashboardClient({
         </div>
       </div>
 
-      {/* 4 KPIs Principales Siempre Visibles */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
-            <span>Ganancia Neta Total</span>
-            <TrendingUp className="w-4 h-4 text-emerald-600" />
-          </div>
-          <p className="mt-2 text-2xl font-bold text-emerald-700">
-            {gs(reporte.kpisGlobales.gananciaNetaHistorica)}
-          </p>
-          <p className="mt-1 text-xs text-slate-500">
-            Margen bruto: <strong>{reporte.kpisGlobales.margenGlobalPorcentaje}%</strong>
-          </p>
-        </div>
-
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
-            <span>Recuperacion de Cartera</span>
-            <PieIcon className="w-4 h-4 text-indigo-600" />
-          </div>
-          <p className="mt-2 text-2xl font-bold text-slate-900">
-            {reporte.kpisGlobales.tasaRecuperacionGlobal}%
-          </p>
-          <p className="mt-1 text-xs text-slate-500">
-            Por cobrar: {gs(reporte.kpisGlobales.saldoPendienteGlobal)}
-          </p>
-        </div>
-
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
-            <span>Venta / Cuota Promedio</span>
-            <BarChart3 className="w-4 h-4 text-blue-600" />
-          </div>
-          <p className="mt-2 text-2xl font-bold text-slate-900">
-            {gs(reporte.kpisGlobales.ticketPromedioVenta)}
-          </p>
-          <p className="mt-1 text-xs text-slate-500">
-            Cuota media: {gs(reporte.kpisGlobales.ticketPromedioCobro)}
-          </p>
-        </div>
-
-        <div
-          onClick={() => handleCambiarTab("caja")}
-          className="bg-emerald-950 text-white p-5 rounded-xl border border-emerald-900 shadow-sm cursor-pointer hover:bg-emerald-900 transition-colors"
-        >
-          <div className="flex items-center justify-between text-emerald-300 text-xs font-semibold uppercase">
-            <span>Caja Periodo Seleccionado</span>
-            <Banknote className="w-4 h-4 text-emerald-400" />
-          </div>
-          <p className="mt-2 text-2xl font-bold">
-            {gs(reporte.rango.totalCobradoRango)}
-          </p>
-          <p className="mt-1 text-xs text-emerald-300">
-            {reporte.rango.cantidadPagosRango} recibos • Clic para auditar
-          </p>
-        </div>
-      </div>
-
       {/* PESTANA 1: RESUMEN VISUAL Y GRAFICOS INTERACTIVOS */}
       {tab === "analytics" && (
         <div className="space-y-6">
+          {/* 4 KPIs Principales (Solo en Resumen Visual) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+              <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
+                <span>Ganancia Neta Total</span>
+                <TrendingUp className="w-4 h-4 text-emerald-600" />
+              </div>
+              <p className="mt-2 text-2xl font-bold text-emerald-700">
+                {gs(reporte.kpisGlobales.gananciaNetaHistorica)}
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Margen bruto: <strong>{reporte.kpisGlobales.margenGlobalPorcentaje}%</strong>
+              </p>
+            </div>
+
+            <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+              <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
+                <span>Recuperacion de Cartera</span>
+                <PieIcon className="w-4 h-4 text-indigo-600" />
+              </div>
+              <p className="mt-2 text-2xl font-bold text-slate-900">
+                {reporte.kpisGlobales.tasaRecuperacionGlobal}%
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Por cobrar: {gs(reporte.kpisGlobales.saldoPendienteGlobal)}
+              </p>
+            </div>
+
+            <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+              <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
+                <span>Venta / Cuota Promedio</span>
+                <BarChart3 className="w-4 h-4 text-blue-600" />
+              </div>
+              <p className="mt-2 text-2xl font-bold text-slate-900">
+                {gs(reporte.kpisGlobales.ticketPromedioVenta)}
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Cuota media: {gs(reporte.kpisGlobales.ticketPromedioCobro)}
+              </p>
+            </div>
+
+            <div
+              onClick={() => handleCambiarTab("caja")}
+              className="bg-emerald-950 text-white p-5 rounded-xl border border-emerald-900 shadow-sm cursor-pointer hover:bg-emerald-900 transition-colors"
+            >
+              <div className="flex items-center justify-between text-emerald-300 text-xs font-semibold uppercase">
+                <span>Caja Periodo Seleccionado</span>
+                <Banknote className="w-4 h-4 text-emerald-400" />
+              </div>
+              <p className="mt-2 text-2xl font-bold">
+                {gs(reporte.rango.totalCobradoRango)}
+              </p>
+              <p className="mt-1 text-xs text-emerald-300">
+                {reporte.rango.cantidadPagosRango} recibos • Clic para auditar
+              </p>
+            </div>
+          </div>
+
           <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div>
