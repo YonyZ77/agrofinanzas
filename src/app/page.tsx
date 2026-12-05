@@ -16,6 +16,10 @@ import { obtenerResumenFinanciero } from "@/services/resumen.service";
 import { formatFecha, formatGuaranies } from "@/lib/formatters";
 import { NuevaCobranzaModal } from "@/components/cobranzas/NuevaCobranzaModal";
 import { RegistrarCobroModal } from "@/components/cobranzas/RegistrarCobroModal";
+import {
+  MontoPrivado,
+  BotonPrivacidadGlobal,
+} from "@/components/ui/MontoPrivado";
 
 function generarLinkWhatsapp(
   telefono: string | null,
@@ -66,6 +70,7 @@ export default async function DashboardPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <BotonPrivacidadGlobal />
           <Link
             href="/clientes"
             className="px-4 py-2.5 text-xs font-semibold bg-white text-slate-700 border border-slate-300 rounded-xl hover:bg-slate-50 transition-colors"
@@ -79,7 +84,7 @@ export default async function DashboardPage() {
         </div>
       </div>
 
-      {/* 1. Agenda de Cobros del Dia / Vencidos (Prioridad arriba) */}
+      {/* 1. Agenda de Cobros del Dia / Vencidos */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -193,7 +198,7 @@ export default async function DashboardPage() {
         )}
       </div>
 
-      {/* 2. KPIs Principales (Debajo de los cobros del dia) */}
+      {/* 2. KPIs Principales con Privacidad (Asteriscos por defecto) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Link
           href="/cobranzas"
@@ -204,7 +209,7 @@ export default async function DashboardPage() {
             <AlertCircle className="w-4 h-4 text-amber-500" />
           </div>
           <p className="mt-2 text-2xl font-bold text-slate-900">
-            {formatGuaranies(kpis.saldoPendiente)}
+            <MontoPrivado valorFormateado={formatGuaranies(kpis.saldoPendiente)} />
           </p>
           <p className="mt-1 text-xs text-slate-500">
             En {kpis.cobranzasActivas.toLocaleString("es-PY")} creditos activos
@@ -217,10 +222,14 @@ export default async function DashboardPage() {
             <CheckCircle2 className="w-4 h-4 text-emerald-500" />
           </div>
           <p className="mt-2 text-2xl font-bold text-emerald-700">
-            {formatGuaranies(kpis.totalCobrado)}
+            <MontoPrivado valorFormateado={formatGuaranies(kpis.totalCobrado)} />
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            {kpis.porcentajeRecuperado}% de {formatGuaranies(kpis.totalVendido)}
+            {kpis.porcentajeRecuperado}% de{" "}
+            <MontoPrivado
+              valorFormateado={formatGuaranies(kpis.totalVendido)}
+              mascara="Gs. ******"
+            />
           </p>
         </div>
 
@@ -230,11 +239,17 @@ export default async function DashboardPage() {
             <Calendar className="w-4 h-4 text-blue-500" />
           </div>
           <p className="mt-2 text-2xl font-bold text-slate-900">
-            {formatGuaranies(kpis.cobradoMes)}
+            <MontoPrivado valorFormateado={formatGuaranies(kpis.cobradoMes)} />
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            Hoy: <strong>{formatGuaranies(kpis.cobradoHoy)}</strong> (
-            {kpis.cantidadCobrosHoy} pagos)
+            Hoy:{" "}
+            <strong>
+              <MontoPrivado
+                valorFormateado={formatGuaranies(kpis.cobradoHoy)}
+                mascara="Gs. ******"
+              />
+            </strong>{" "}
+            ({kpis.cantidadCobrosHoy} pagos)
           </p>
         </div>
 
@@ -244,7 +259,7 @@ export default async function DashboardPage() {
             <TrendingUp className="w-4 h-4 text-emerald-600" />
           </div>
           <p className="mt-2 text-2xl font-bold text-slate-900">
-            {formatGuaranies(kpis.gananciaEstimada)}
+            <MontoPrivado valorFormateado={formatGuaranies(kpis.gananciaEstimada)} />
           </p>
           <p className="mt-1 text-xs text-slate-500">
             Calculada sobre {kpis.operacionesConCosto.toLocaleString("es-PY")} ventas
@@ -303,7 +318,10 @@ export default async function DashboardPage() {
                   </span>
                 </div>
                 <p className="text-xs font-bold text-slate-900 mt-1 truncate">
-                  {formatGuaranies(mod.saldoPendiente)}
+                  <MontoPrivado
+                    valorFormateado={formatGuaranies(mod.saldoPendiente)}
+                    mascara="Gs. ******"
+                  />
                 </p>
                 <span className="text-[11px] text-slate-500">
                   {mod.cantidadCreditos} creditos
@@ -380,10 +398,17 @@ export default async function DashboardPage() {
                 </div>
                 <div className="text-right shrink-0">
                   <span className="text-sm font-semibold text-amber-700 block">
-                    {formatGuaranies(item.pendiente)}
+                    <MontoPrivado
+                      valorFormateado={formatGuaranies(item.pendiente)}
+                      mascara="Gs. ******"
+                    />
                   </span>
                   <span className="text-[11px] text-slate-400">
-                    de {formatGuaranies(item.precio)}
+                    de{" "}
+                    <MontoPrivado
+                      valorFormateado={formatGuaranies(item.precio)}
+                      mascara="Gs. ******"
+                    />
                   </span>
                 </div>
               </div>

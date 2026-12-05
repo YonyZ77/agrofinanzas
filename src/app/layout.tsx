@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { UIProvider } from "@/components/ui/UIProvider";
+import { PrivacidadProvider } from "@/components/ui/MontoPrivado";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -38,12 +39,14 @@ export default function RootLayout({
         className={`${inter.className} bg-slate-50 text-slate-900 antialiased min-h-screen flex flex-col`}
       >
         <UIProvider>
-          <Sidebar />
-          <div className="md:pl-64 flex-1 flex flex-col min-w-0">
-            <main className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 lg:px-8 py-4 sm:py-6 pb-24 md:pb-8">
-              {children}
-            </main>
-          </div>
+          <PrivacidadProvider>
+            <Sidebar />
+            <div className="md:pl-64 flex-1 flex flex-col min-w-0">
+              <main className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 lg:px-8 py-4 sm:py-6 pb-24 md:pb-8">
+                {children}
+              </main>
+            </div>
+          </PrivacidadProvider>
         </UIProvider>
       </body>
     </html>

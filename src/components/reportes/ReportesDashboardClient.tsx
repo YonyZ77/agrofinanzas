@@ -26,6 +26,10 @@ import {
 } from "recharts";
 import type { ReporteFinanciero } from "@/services/reporte.service";
 import { ExportarCsvButton } from "./ExportarCsvButton";
+import {
+  MontoPrivado,
+  BotonPrivacidadGlobal,
+} from "@/components/ui/MontoPrivado";
 
 function gs(valor: number) {
   return `Gs. ${Math.round(valor).toLocaleString("es-PY")}`;
@@ -124,51 +128,55 @@ export function ReportesDashboardClient({
           </p>
         </div>
 
-        {/* Selector de Pestanas Intuitivo */}
-        <div className="inline-flex p-1 bg-slate-200/70 rounded-xl self-start sm:self-auto">
-          <button
-            type="button"
-            onClick={() => handleCambiarTab("analytics")}
-            className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
-              tab === "analytics"
-                ? "bg-white text-slate-900 shadow-sm"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            <BarChart3 className="w-3.5 h-3.5 text-emerald-600" />
-            Resumen Visual
-          </button>
-          <button
-            type="button"
-            onClick={() => handleCambiarTab("productos")}
-            className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
-              tab === "productos"
-                ? "bg-white text-slate-900 shadow-sm"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            <Award className="w-3.5 h-3.5 text-amber-500" />
-            Productos
-          </button>
-          <button
-            type="button"
-            onClick={() => handleCambiarTab("caja")}
-            className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
-              tab === "caja"
-                ? "bg-white text-slate-900 shadow-sm"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            <Wallet className="w-3.5 h-3.5 text-blue-600" />
-            Cierre de Caja
-          </button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          {tab === "analytics" && <BotonPrivacidadGlobal />}
+
+          {/* Selector de Pestanas Intuitivo */}
+          <div className="inline-flex p-1 bg-slate-200/70 rounded-xl">
+            <button
+              type="button"
+              onClick={() => handleCambiarTab("analytics")}
+              className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
+                tab === "analytics"
+                  ? "bg-white text-slate-900 shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <BarChart3 className="w-3.5 h-3.5 text-emerald-600" />
+              Resumen Visual
+            </button>
+            <button
+              type="button"
+              onClick={() => handleCambiarTab("productos")}
+              className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
+                tab === "productos"
+                  ? "bg-white text-slate-900 shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <Award className="w-3.5 h-3.5 text-amber-500" />
+              Productos
+            </button>
+            <button
+              type="button"
+              onClick={() => handleCambiarTab("caja")}
+              className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
+                tab === "caja"
+                  ? "bg-white text-slate-900 shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <Wallet className="w-3.5 h-3.5 text-blue-600" />
+              Cierre de Caja
+            </button>
+          </div>
         </div>
       </div>
 
       {/* PESTANA 1: RESUMEN VISUAL Y GRAFICOS INTERACTIVOS */}
       {tab === "analytics" && (
         <div className="space-y-6">
-          {/* 4 KPIs Principales (Solo en Resumen Visual) */}
+          {/* 4 KPIs Principales con Privacidad (Solo en Resumen Visual) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
               <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
@@ -176,10 +184,13 @@ export function ReportesDashboardClient({
                 <TrendingUp className="w-4 h-4 text-emerald-600" />
               </div>
               <p className="mt-2 text-2xl font-bold text-emerald-700">
-                {gs(reporte.kpisGlobales.gananciaNetaHistorica)}
+                <MontoPrivado
+                  valorFormateado={gs(reporte.kpisGlobales.gananciaNetaHistorica)}
+                />
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                Margen bruto: <strong>{reporte.kpisGlobales.margenGlobalPorcentaje}%</strong>
+                Margen bruto:{" "}
+                <strong>{reporte.kpisGlobales.margenGlobalPorcentaje}%</strong>
               </p>
             </div>
 
@@ -192,7 +203,11 @@ export function ReportesDashboardClient({
                 {reporte.kpisGlobales.tasaRecuperacionGlobal}%
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                Por cobrar: {gs(reporte.kpisGlobales.saldoPendienteGlobal)}
+                Por cobrar:{" "}
+                <MontoPrivado
+                  valorFormateado={gs(reporte.kpisGlobales.saldoPendienteGlobal)}
+                  mascara="Gs. ******"
+                />
               </p>
             </div>
 
@@ -202,10 +217,16 @@ export function ReportesDashboardClient({
                 <BarChart3 className="w-4 h-4 text-blue-600" />
               </div>
               <p className="mt-2 text-2xl font-bold text-slate-900">
-                {gs(reporte.kpisGlobales.ticketPromedioVenta)}
+                <MontoPrivado
+                  valorFormateado={gs(reporte.kpisGlobales.ticketPromedioVenta)}
+                />
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                Cuota media: {gs(reporte.kpisGlobales.ticketPromedioCobro)}
+                Cuota media:{" "}
+                <MontoPrivado
+                  valorFormateado={gs(reporte.kpisGlobales.ticketPromedioCobro)}
+                  mascara="Gs. ******"
+                />
               </p>
             </div>
 
@@ -218,7 +239,9 @@ export function ReportesDashboardClient({
                 <Banknote className="w-4 h-4 text-emerald-400" />
               </div>
               <p className="mt-2 text-2xl font-bold">
-                {gs(reporte.rango.totalCobradoRango)}
+                <MontoPrivado
+                  valorFormateado={gs(reporte.rango.totalCobradoRango)}
+                />
               </p>
               <p className="mt-1 text-xs text-emerald-300">
                 {reporte.rango.cantidadPagosRango} recibos • Clic para auditar
@@ -350,7 +373,11 @@ export function ReportesDashboardClient({
                           </span>
                         </span>
                         <span className="font-bold text-slate-900">
-                          {gs(mod.montoTotal)} ({mod.porcentajeCartera}%)
+                          <MontoPrivado
+                            valorFormateado={gs(mod.montoTotal)}
+                            mascara="Gs. ******"
+                          />{" "}
+                          ({mod.porcentajeCartera}%)
                         </span>
                       </div>
                       <div className="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
@@ -367,7 +394,9 @@ export function ReportesDashboardClient({
               <div className="mt-6 p-3.5 bg-slate-50 rounded-lg border border-slate-100 text-xs text-slate-600 flex items-center justify-between">
                 <span>Total colocado historico:</span>
                 <strong className="text-slate-900 text-sm">
-                  {gs(reporte.kpisGlobales.totalVentasHistoricas)}
+                  <MontoPrivado
+                    valorFormateado={gs(reporte.kpisGlobales.totalVentasHistoricas)}
+                  />
                 </strong>
               </div>
             </div>
