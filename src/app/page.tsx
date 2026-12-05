@@ -3,7 +3,6 @@ import {
   Users,
   Wallet,
   TrendingUp,
-  AlertCircle,
   ArrowUpRight,
   CheckCircle2,
   Calendar,
@@ -20,6 +19,7 @@ import {
   MontoPrivado,
   BotonPrivacidadGlobal,
 } from "@/components/ui/MontoPrivado";
+import { TarjetaSaldoDeudores } from "@/components/dashboard/TarjetaSaldoDeudores";
 
 function generarLinkWhatsapp(
   telefono: string | null,
@@ -57,6 +57,7 @@ export default async function DashboardPage() {
     distribucionModalidades,
     ultimosCobros,
     mayoresDeudores,
+    rankingDeudoresCliente,
   } = resumen;
 
   return (
@@ -198,23 +199,13 @@ export default async function DashboardPage() {
         )}
       </div>
 
-      {/* 2. KPIs Principales con Privacidad (Asteriscos por defecto) */}
+      {/* 2. KPIs Principales */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Link
-          href="/cobranzas"
-          className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm hover:border-amber-300 transition-colors block"
-        >
-          <div className="flex items-center justify-between text-slate-500 text-sm font-medium">
-            <span>Saldo Pendiente</span>
-            <AlertCircle className="w-4 h-4 text-amber-500" />
-          </div>
-          <p className="mt-2 text-2xl font-bold text-slate-900">
-            <MontoPrivado valorFormateado={formatGuaranies(kpis.saldoPendiente)} />
-          </p>
-          <p className="mt-1 text-xs text-slate-500">
-            En {kpis.cobranzasActivas.toLocaleString("es-PY")} creditos activos
-          </p>
-        </Link>
+        <TarjetaSaldoDeudores
+          saldoPendiente={kpis.saldoPendiente}
+          cobranzasActivas={kpis.cobranzasActivas}
+          deudores={rankingDeudoresCliente}
+        />
 
         <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
           <div className="flex items-center justify-between text-slate-500 text-sm font-medium">

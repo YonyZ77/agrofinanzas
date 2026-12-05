@@ -11,6 +11,17 @@ export interface TopDeudor {
   pendiente: number;
 }
 
+export interface DeudorAgrupado {
+  clienteId: number;
+  clienteNombre: string;
+  ci: string | null;
+  telefono: string | null;
+  creditosActivos: number;
+  totalComprado: number;
+  totalPagado: number;
+  saldoTotal: number;
+}
+
 export interface CobroPendienteAgenda {
   cobranzaId: number;
   clienteId: number;
@@ -20,7 +31,7 @@ export interface CobroPendienteAgenda {
   modalidadNombre: string;
   cuotaSugerida: number;
   pendiente: number;
-  diasAtraso: number; // 0 = vence hoy, > 0 = atrasado X días
+  diasAtraso: number;
   fechaProximaCuota: Date;
 }
 
@@ -67,6 +78,7 @@ export interface ResumenDashboard {
     };
   }>;
   mayoresDeudores: TopDeudor[];
+  rankingDeudoresCliente: DeudorAgrupado[];
 }
 
 function sumarCicloUTC(
@@ -81,7 +93,6 @@ function sumarCicloUTC(
   const base = new Date(Date.UTC(y, m, d, 12, 0, 0));
 
   if (modalidadId === 7) {
-    // Mensual: mismo día calendario del mes correspondiente
     const targetMonth = m + indiceCuota;
     const targetYear = y + Math.floor(targetMonth / 12);
     const normalizedMonth = ((targetMonth % 12) + 12) % 12;
@@ -109,103 +120,146 @@ export async function obtenerResumenFinanciero(): Promise<ResumenDashboard> {
     0
   );
 
-  const [kpisRaw, ultimosCobros, mayoresDeudoresRaw, activasDetalle] =
-    await Promise.all([
-      prisma.$queryRaw<
-        Array<{
-          totalClientes: bigint;
-          cobranzasActivas: bigint;
-          cobranzasPagadas: bigint;
-          totalVendido: bigint;
-          gananciaEstimada: bigint;
-          operacionesConCosto: bigint;
-          totalCobrado: bigint;
-          cobradoMes: bigint;
-          cantidadCobrosMes: bigint;
-          cobradoHoy: bigint;
-          cantidadCobrosHoy: bigint;
-        }>
-      >`
-        SELECT
-          (SELECT COUNT(*) FROM "Cliente" WHERE activo = true) AS "totalClientes",
-          (SELECT COUNT(*) FROM "Cobranza" WHERE estado = 'ACTIVO') AS "cobranzasActivas",
-          (SELECT COUNT(*) FROM "Cobranza" WHERE estado = 'PAGADO') AS "cobranzasPagadas",
-          (SELECT COALESCE(SUM(precio), 0) FROM "Cobranza") AS "totalVendido",
-          (SELECT COALESCE(SUM(precio - costo), 0) FROM "Cobranza" WHERE costo IS NOT NULL) AS "gananciaEstimada",
-          (SELECT COUNT(*) FROM "Cobranza" WHERE costo IS NOT NULL) AS "operacionesConCosto",
-          (SELECT COALESCE(SUM(monto), 0) FROM "Cobro") AS "totalCobrado",
-          (SELECT COALESCE(SUM(monto), 0) FROM "Cobro" WHERE "fechaCobro" >= ${inicioMes}) AS "cobradoMes",
-          (SELECT COUNT(*) FROM "Cobro" WHERE "fechaCobro" >= ${inicioMes}) AS "cantidadCobrosMes",
-          (SELECT COALESCE(SUM(monto), 0) FROM "Cobro" WHERE "fechaCobro" >= ${inicioHoy}) AS "cobradoHoy",
-          (SELECT COUNT(*) FROM "Cobro" WHERE "fechaCobro" >= ${inicioHoy}) AS "cantidadCobrosHoy"
-      `,
-      prisma.cobro.findMany({
-        take: 6,
-        orderBy: [{ fechaCobro: "desc" }, { id: "desc" }],
-        select: {
-          id: true,
-          monto: true,
-          fechaCobro: true,
-          cobranza: {
-            select: {
-              id: true,
-              concepto: true,
-              cliente: { select: { id: true, nombre: true, ci: true } },
-            },
+  const [
+    kpisRaw,
+    ultimosCobros,
+    mayoresDeudoresRaw,
+    rankingDeudoresRaw,
+    activasDetalle,
+  ] = await Promise.all([
+    prisma.$queryRaw<
+      Array<{
+        totalClientes: bigint;
+        cobranzasActivas: bigint;
+        cobranzasPagadas: bigint;
+        totalVendido: bigint;
+        gananciaEstimada: bigint;
+        operacionesConCosto: bigint;
+        totalCobrado: bigint;
+        cobradoMes: bigint;
+        cantidadCobrosMes: bigint;
+        cobradoHoy: bigint;
+        cantidadCobrosHoy: bigint;
+      }>
+    >`
+      SELECT
+        (SELECT COUNT(*) FROM "Cliente" WHERE activo = true) AS "totalClientes",
+        (SELECT COUNT(*) FROM "Cobranza" WHERE estado = 'ACTIVO') AS "cobranzasActivas",
+        (SELECT COUNT(*) FROM "Cobranza" WHERE estado = 'PAGADO') AS "cobranzasPagadas",
+        (SELECT COALESCE(SUM(precio), 0) FROM "Cobranza") AS "totalVendido",
+        (SELECT COALESCE(SUM(precio - costo), 0) FROM "Cobranza" WHERE costo IS NOT NULL) AS "gananciaEstimada",
+        (SELECT COUNT(*) FROM "Cobranza" WHERE costo IS NOT NULL) AS "operacionesConCosto",
+        (SELECT COALESCE(SUM(monto), 0) FROM "Cobro") AS "totalCobrado",
+        (SELECT COALESCE(SUM(monto), 0) FROM "Cobro" WHERE "fechaCobro" >= ${inicioMes}) AS "cobradoMes",
+        (SELECT COUNT(*) FROM "Cobro" WHERE "fechaCobro" >= ${inicioMes}) AS "cantidadCobrosMes",
+        (SELECT COALESCE(SUM(monto), 0) FROM "Cobro" WHERE "fechaCobro" >= ${inicioHoy}) AS "cobradoHoy",
+        (SELECT COUNT(*) FROM "Cobro" WHERE "fechaCobro" >= ${inicioHoy}) AS "cantidadCobrosHoy"
+    `,
+    prisma.cobro.findMany({
+      take: 6,
+      orderBy: [{ fechaCobro: "desc" }, { id: "desc" }],
+      select: {
+        id: true,
+        monto: true,
+        fechaCobro: true,
+        cobranza: {
+          select: {
+            id: true,
+            concepto: true,
+            cliente: { select: { id: true, nombre: true, ci: true } },
           },
         },
-      }),
-      prisma.$queryRaw<
-        Array<{
-          cobranzaId: number;
-          clienteId: number;
-          clienteNombre: string;
-          telefono: string | null;
-          concepto: string;
-          precio: number;
-          pagado: bigint;
-          pendiente: bigint;
-        }>
-      >`
+      },
+    }),
+    prisma.$queryRaw<
+      Array<{
+        cobranzaId: number;
+        clienteId: number;
+        clienteNombre: string;
+        telefono: string | null;
+        concepto: string;
+        precio: number;
+        pagado: bigint;
+        pendiente: bigint;
+      }>
+    >`
+      SELECT
+        c.id AS "cobranzaId",
+        cl.id AS "clienteId",
+        cl.nombre AS "clienteNombre",
+        cl.telefono AS "telefono",
+        c.concepto AS "concepto",
+        c.precio AS "precio",
+        COALESCE(SUM(p.monto), 0) AS "pagado",
+        (c.precio - COALESCE(SUM(p.monto), 0)) AS "pendiente"
+      FROM "Cobranza" c
+      INNER JOIN "Cliente" cl ON cl.id = c."clienteId"
+      LEFT JOIN "Cobro" p ON p."cobranzaId" = c.id
+      WHERE c.estado = 'ACTIVO'
+      GROUP BY c.id, cl.id, cl.nombre, cl.telefono, c.concepto, c.precio
+      HAVING (c.precio - COALESCE(SUM(p.monto), 0)) > 0
+      ORDER BY "pendiente" DESC
+      LIMIT 6
+    `,
+    prisma.$queryRaw<
+      Array<{
+        clienteId: number;
+        clienteNombre: string;
+        ci: string | null;
+        telefono: string | null;
+        creditosActivos: bigint;
+        totalComprado: bigint;
+        totalPagado: bigint;
+        saldoTotal: bigint;
+      }>
+    >`
+      SELECT
+        cl.id AS "clienteId",
+        cl.nombre AS "clienteNombre",
+        cl.ci AS "ci",
+        cl.telefono AS "telefono",
+        COUNT(DISTINCT c.id) AS "creditosActivos",
+        COALESCE(SUM(DISTINCT_PRECIOS.precio), 0) AS "totalComprado",
+        COALESCE(SUM(DISTINCT_PRECIOS.pagado), 0) AS "totalPagado",
+        COALESCE(SUM(DISTINCT_PRECIOS.precio - DISTINCT_PRECIOS.pagado), 0) AS "saldoTotal"
+      FROM "Cliente" cl
+      INNER JOIN (
         SELECT
-          c.id AS "cobranzaId",
-          cl.id AS "clienteId",
-          cl.nombre AS "clienteNombre",
-          cl.telefono AS "telefono",
-          c.concepto AS "concepto",
-          c.precio AS "precio",
-          COALESCE(SUM(p.monto), 0) AS "pagado",
-          (c.precio - COALESCE(SUM(p.monto), 0)) AS "pendiente"
-        FROM "Cobranza" c
-        INNER JOIN "Cliente" cl ON cl.id = c."clienteId"
-        LEFT JOIN "Cobro" p ON p."cobranzaId" = c.id
-        WHERE c.estado = 'ACTIVO'
-        GROUP BY c.id, cl.id, cl.nombre, cl.telefono, c.concepto, c.precio
-        HAVING (c.precio - COALESCE(SUM(p.monto), 0)) > 0
-        ORDER BY "pendiente" DESC
-        LIMIT 6
-      `,
-      prisma.cobranza.findMany({
-        where: { estado: "ACTIVO" },
-        select: {
-          id: true,
-          concepto: true,
-          precio: true,
-          cantidadPagos: true,
-          fechaInicio: true,
-          modalidadPagoId: true,
-          modalidadPago: {
-            select: { id: true, nombre: true, diasCiclo: true },
-          },
-          cliente: {
-            select: { id: true, nombre: true, telefono: true },
-          },
-          cobros: {
-            select: { monto: true },
-          },
+          c2.id,
+          c2."clienteId",
+          c2.precio,
+          COALESCE(SUM(p2.monto), 0) AS pagado
+        FROM "Cobranza" c2
+        LEFT JOIN "Cobro" p2 ON p2."cobranzaId" = c2.id
+        WHERE c2.estado = 'ACTIVO'
+        GROUP BY c2.id, c2."clienteId", c2.precio
+        HAVING (c2.precio - COALESCE(SUM(p2.monto), 0)) > 0
+      ) DISTINCT_PRECIOS ON DISTINCT_PRECIOS."clienteId" = cl.id
+      INNER JOIN "Cobranza" c ON c.id = DISTINCT_PRECIOS.id
+      GROUP BY cl.id, cl.nombre, cl.ci, cl.telefono
+      ORDER BY "saldoTotal" DESC
+    `,
+    prisma.cobranza.findMany({
+      where: { estado: "ACTIVO" },
+      select: {
+        id: true,
+        concepto: true,
+        precio: true,
+        cantidadPagos: true,
+        fechaInicio: true,
+        modalidadPagoId: true,
+        modalidadPago: {
+          select: { id: true, nombre: true, diasCiclo: true },
         },
-      }),
-    ]);
+        cliente: {
+          select: { id: true, nombre: true, telefono: true },
+        },
+        cobros: {
+          select: { monto: true },
+        },
+      },
+    }),
+  ]);
 
   const row = kpisRaw[0];
   const totalVendido = Number(row?.totalVendido ?? 0);
@@ -216,7 +270,6 @@ export async function obtenerResumenFinanciero(): Promise<ResumenDashboard> {
       ? Math.min(100, Math.round((totalCobrado / totalVendido) * 100))
       : 0;
 
-  // Calcular agenda de vencimientos y distribución por modalidad
   const agendaCompleta: CobroPendienteAgenda[] = [];
   const mapaModalidades = new Map<
     number,
@@ -229,7 +282,6 @@ export async function obtenerResumenFinanciero(): Promise<ResumenDashboard> {
     const pendiente = Math.max(0, cob.precio - pagado);
     if (pendiente <= 0) continue;
 
-    // Agrupar saldo activo por modalidad
     totalSaldoModalidades += pendiente;
     const modEntry = mapaModalidades.get(cob.modalidadPagoId) || {
       nombre: cob.modalidadPago.nombre,
@@ -240,7 +292,6 @@ export async function obtenerResumenFinanciero(): Promise<ResumenDashboard> {
     modEntry.saldoPendiente += pendiente;
     mapaModalidades.set(cob.modalidadPagoId, modEntry);
 
-    // Determinar próxima cuota pendiente según lo ya abonado
     const cuotasTotales = Math.max(1, cob.cantidadPagos);
     const valorCuotaBase = Math.ceil(cob.precio / cuotasTotales);
     const cuotasCubiertas =
@@ -257,7 +308,6 @@ export async function obtenerResumenFinanciero(): Promise<ResumenDashboard> {
     const diffMs = hoyUtcMediodia - fechaProximaCuota.getTime();
     const diasAtraso = Math.floor(diffMs / (1000 * 60 * 60 * 24));
 
-    // Incluir si vence hoy (0) o ya venció (> 0)
     if (diasAtraso >= 0) {
       agendaCompleta.push({
         cobranzaId: cob.id,
@@ -274,7 +324,6 @@ export async function obtenerResumenFinanciero(): Promise<ResumenDashboard> {
     }
   }
 
-  // Ordenar: primero los de hoy (diasAtraso === 0) y atrasados recientes (1..30 días), luego los más antiguos
   agendaCompleta.sort((a, b) => a.diasAtraso - b.diasAtraso);
 
   const metaHoyEstimada = agendaCompleta
@@ -307,6 +356,17 @@ export async function obtenerResumenFinanciero(): Promise<ResumenDashboard> {
     pendiente: Number(r.pendiente),
   }));
 
+  const rankingDeudoresCliente: DeudorAgrupado[] = rankingDeudoresRaw.map((r) => ({
+    clienteId: Number(r.clienteId),
+    clienteNombre: r.clienteNombre,
+    ci: r.ci,
+    telefono: r.telefono,
+    creditosActivos: Number(r.creditosActivos),
+    totalComprado: Number(r.totalComprado),
+    totalPagado: Number(r.totalPagado),
+    saldoTotal: Number(r.saldoTotal),
+  }));
+
   return {
     kpis: {
       totalClientes: Number(row?.totalClientes ?? 0),
@@ -329,5 +389,6 @@ export async function obtenerResumenFinanciero(): Promise<ResumenDashboard> {
     distribucionModalidades,
     ultimosCobros,
     mayoresDeudores,
+    rankingDeudoresCliente,
   };
 }
