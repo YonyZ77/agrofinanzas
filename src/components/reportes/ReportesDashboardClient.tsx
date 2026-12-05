@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import {
   TrendingUp,
   PieChart as PieIcon,
@@ -45,8 +46,52 @@ export function ReportesDashboardClient({
   hoyIso: string;
   primerDiaMesIso: string;
 }) {
-  const [tab, setTab] = useState<"analytics" | "productos" | "caja">("analytics");
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const [isPending, startTransition] = useTransition();
+
+  const tabParam = searchParams.get("tab");
+  const initialTab =
+    tabParam === "productos" || tabParam === "caja" ? tabParam : "analytics";
+
+  const [tab, setTab] = useState<"analytics" | "productos" | "caja">(initialTab);
+  const [desde, setDesde] = useState(reporte.rango.desde);
+  const [hasta, setHasta] = useState(reporte.rango.hasta);
   const [filtroProducto, setFiltroProducto] = useState("");
+
+  const actualizarQuery = (
+    nuevoDesde: string,
+    nuevoHasta: string,
+    nuevaTab: "analytics" | "productos" | "caja" = tab
+  ) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("desde", nuevoDesde);
+    params.set("hasta", nuevoHasta);
+    params.set("tab", nuevaTab);
+
+    startTransition(() => {
+      router.push(`${pathname}?${params.toString()}`, { scroll: false });
+    });
+  };
+
+  const handleCambiarTab = (nuevaTab: "analytics" | "productos" | "caja") => {
+    setTab(nuevaTab);
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("tab", nuevaTab);
+    window.history.replaceState(null, "", `${pathname}?${params.toString()}`);
+  };
+
+  const handleAplicarFiltro = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    actualizarQuery(desde, hasta, tab);
+  };
+
+  const handleRangoRapido = (nuevoDesde: string, nuevoHasta: string) => {
+    setDesde(nuevoDesde);
+    setHasta(nuevoHasta);
+    actualizarQuery(nuevoDesde, nuevoHasta, tab);
+  };
 
   const productosFiltrados = reporte.topProductos.filter((p) =>
     p.producto.toLowerCase().includes(filtroProducto.toLowerCase())
@@ -83,7 +128,7 @@ export function ReportesDashboardClient({
         <div className="inline-flex p-1 bg-slate-200/70 rounded-xl self-start sm:self-auto">
           <button
             type="button"
-            onClick={() => setTab("analytics")}
+            onClick={() => handleCambiarTab("analytics")}
             className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
               tab === "analytics"
                 ? "bg-white text-slate-900 shadow-sm"
@@ -95,7 +140,7 @@ export function ReportesDashboardClient({
           </button>
           <button
             type="button"
-            onClick={() => setTab("productos")}
+            onClick={() => handleCambiarTab("productos")}
             className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
               tab === "productos"
                 ? "bg-white text-slate-900 shadow-sm"
@@ -107,7 +152,7 @@ export function ReportesDashboardClient({
           </button>
           <button
             type="button"
-            onClick={() => setTab("caja")}
+            onClick={() => handleCambiarTab("caja")}
             className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
               tab === "caja"
                 ? "bg-white text-slate-900 shadow-sm"
@@ -162,7 +207,7 @@ export function ReportesDashboardClient({
         </div>
 
         <div
-          onClick={() => setTab("caja")}
+          onClick={() => handleCambiarTab("caja")}
           className="bg-emerald-950 text-white p-5 rounded-xl border border-emerald-900 shadow-sm cursor-pointer hover:bg-emerald-900 transition-colors"
         >
           <div className="flex items-center justify-between text-emerald-300 text-xs font-semibold uppercase">
@@ -406,7 +451,7 @@ export function ReportesDashboardClient({
       {tab === "caja" && (
         <div className="space-y-4">
           <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-end justify-between gap-4">
-            <form action="/reportes" method="GET" className="flex flex-wrap items-end gap-3">
+            <form onSubmit={handleAplicarFiltro} className="flex flex-wrap items-end gap-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">
                   Desde
@@ -414,7 +459,8 @@ export function ReportesDashboardClient({
                 <input
                   type="date"
                   name="desde"
-                  defaultValue={reporte.rango.desde}
+                  value={desde}
+                  onChange={(e) => setDesde(e.target.value)}
                   className="px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
               </div>
@@ -426,33 +472,39 @@ export function ReportesDashboardClient({
                 <input
                   type="date"
                   name="hasta"
-                  defaultValue={reporte.rango.hasta}
+                  value={hasta}
+                  onChange={(e) => setHasta(e.target.value)}
                   className="px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
               </div>
 
               <button
                 type="submit"
-                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-colors"
+                disabled={isPending}
+                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-colors disabled:opacity-60"
               >
                 <Filter className="w-4 h-4" />
-                Aplicar
+                {isPending ? "Filtrando..." : "Aplicar"}
               </button>
             </form>
 
             <div className="flex flex-wrap items-center gap-2">
-              <Link
-                href={`/reportes?desde=${hoyIso}&hasta=${hoyIso}`}
-                className="px-3 py-2 text-xs font-medium bg-slate-100 text-slate-700 rounded-lg hover:bg-slate-200"
+              <button
+                type="button"
+                onClick={() => handleRangoRapido(hoyIso, hoyIso)}
+                disabled={isPending}
+                className="px-3 py-2 text-xs font-medium bg-slate-100 text-slate-700 rounded-lg hover:bg-slate-200 disabled:opacity-60"
               >
                 Hoy
-              </Link>
-              <Link
-                href={`/reportes?desde=${primerDiaMesIso}&hasta=${hoyIso}`}
-                className="px-3 py-2 text-xs font-medium bg-slate-100 text-slate-700 rounded-lg hover:bg-slate-200"
+              </button>
+              <button
+                type="button"
+                onClick={() => handleRangoRapido(primerDiaMesIso, hoyIso)}
+                disabled={isPending}
+                className="px-3 py-2 text-xs font-medium bg-slate-100 text-slate-700 rounded-lg hover:bg-slate-200 disabled:opacity-60"
               >
                 Este Mes
-              </Link>
+              </button>
               <ExportarCsvButton
                 cobros={reporte.rango.cobrosDetalle}
                 desde={reporte.rango.desde}
@@ -461,7 +513,11 @@ export function ReportesDashboardClient({
             </div>
           </div>
 
-          <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div
+            className={`bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden transition-opacity ${
+              isPending ? "opacity-60" : "opacity-100"
+            }`}
+          >
             <div className="p-4 border-b border-slate-100 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Receipt className="w-4 h-4 text-emerald-600" />
