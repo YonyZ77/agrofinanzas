@@ -3,7 +3,14 @@
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { Banknote, X, CheckCircle2, Calendar, AlertCircle } from "lucide-react";
+import {
+  Banknote,
+  X,
+  Calendar,
+  FileText,
+  CheckCircle2,
+  Sparkles,
+} from "lucide-react";
 import { useUI } from "@/components/ui/UIProvider";
 import {
   TicketComprobanteModal,
@@ -25,18 +32,6 @@ function gs(valor: number) {
   return `Gs. ${Math.round(valor).toLocaleString("es-PY")}`;
 }
 
-function formatearMilesInput(valor: string): string {
-  const soloDigitos = valor.replace(/\D/g, "");
-  if (!soloDigitos) return "";
-  const limpio = soloDigitos.replace(/^0+(?=\d)/, "");
-  return limpio.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-}
-
-function parsearMiles(valorFormateado: string): number {
-  const soloDigitos = valorFormateado.replace(/\D/g, "");
-  return soloDigitos ? parseInt(soloDigitos, 10) : 0;
-}
-
 export function RegistrarCobroModal({
   cobranzaId,
   clienteNombre,
@@ -48,20 +43,17 @@ export function RegistrarCobroModal({
   triggerVariant = "table",
 }: RegistrarCobroModalProps) {
   const router = useRouter();
-  const { toast } = useUI();
+  const { toast, confirm } = useUI();
 
-  const montoInicial = Math.min(cuotaSugerida || saldoPendiente, saldoPendiente);
+  const hoyIso = new Date().toISOString().split("T")[0];
+  const montoInicial = Math.min(saldoPendiente, Math.max(1, cuotaSugerida));
 
   const [mounted, setMounted] = useState(false);
   const [abierto, setAbierto] = useState(false);
-  const [monto, setMonto] = useState(
-    montoInicial > 0 ? formatearMilesInput(String(montoInicial)) : ""
-  );
-  const [cargoExtra, setCargoExtra] = useState("");
-  const [fechaCobro, setFechaCobro] = useState(
-    () => new Date().toISOString().split("T")[0]
-  );
-  const [observacion, setObservacion] = useState("");
+  const [monto, setMonto] = useState<string>(String(montoInicial));
+  const [cargoExtra, setCargoExtra] = useState<string>("0");
+  const [fechaCobro, setFechaCobro] = useState<string>(hoyIso);
+  const [observacion, setObservacion] = useState<string>("");
   const [guardando, setGuardando] = useState(false);
   const [ticketCobro, setTicketCobro] = useState<DatosTicket | null>(null);
 
@@ -70,9 +62,8 @@ export function RegistrarCobroModal({
   }, []);
 
   const abrirModal = () => {
-    const sugerido = Math.min(cuotaSugerida || saldoPendiente, saldoPendiente);
-    setMonto(sugerido > 0 ? formatearMilesInput(String(sugerido)) : "");
-    setCargoExtra("");
+    setMonto(String(Math.min(saldoPendiente, Math.max(1, cuotaSugerida))));
+    setCargoExtra("0");
     setFechaCobro(new Date().toISOString().split("T")[0]);
     setObservacion("");
     setAbierto(true);
@@ -80,36 +71,40 @@ export function RegistrarCobroModal({
 
   const handleCerrarTicket = () => {
     setTicketCobro(null);
-    // Recien al cerrar el ticket refrescamos la lista/agenda para que no desmonte el modal antes de tiempo
+    // Refrescamos recien al cerrar el comprobante para que no desmonte la tarjeta antes de enviarlo
     router.refresh();
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    const montoNum = parsearMiles(monto);
-    const cargoNum = parsearMiles(cargoExtra);
+    const montoNum = Math.round(Number(monto.replace(/\./g, "")));
+    const cargoNum = Math.round(Number(cargoExtra.replace(/\./g, "") || 0));
 
-    if (montoNum <= 0) {
-      toast.warning("Monto invalido", "El monto a cobrar debe ser mayor a Gs. 0.");
+    if (!Number.isFinite(montoNum) || montoNum <= 0) {
+      toast.warning("Monto invalido", "Ingresa un monto mayor a Gs. 0.");
       return;
     }
 
     if (montoNum > saldoPendiente) {
-      toast.warning(
-        "Monto excede el saldo",
-        `El saldo pendiente maximo es ${gs(saldoPendiente)}.`
-      );
-      return;
+      const continuarExceso = await confirm({
+        title: "El monto supera el saldo pendiente",
+        message: `Vas a registrar ${gs(montoNum)} sobre un saldo de ${gs(
+          saldoPendiente
+        )}. Deseas continuar igualmente?`,
+        confirmText: "Si, registrar cobro",
+        cancelText: "Corregir monto",
+        variant: "warning",
+      });
+      if (!continuarExceso) return;
     }
 
     setGuardando(true);
     try {
-      const res = await fetch("/api/cobros", {
+      const res = await fetch(`/api/cobranzas/${cobranzaId}/cobros`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          cobranzaId,
           monto: montoNum,
           cargoExtra: cargoNum,
           fechaCobro,
@@ -118,24 +113,21 @@ export function RegistrarCobroModal({
       });
 
       const data = await res.json();
-
       if (!res.ok) {
         toast.error(
-          "Error al registrar cobro",
-          data.error || "No se pudo guardar el pago."
+          "No se pudo registrar el cobro",
+          data.error || "Verifica los datos e intenta nuevamente."
         );
         setGuardando(false);
         return;
       }
 
       const nuevoSaldo = Math.max(0, saldoPendiente - montoNum);
-
       toast.success(
-        "Cobro registrado",
-        `${clienteNombre} • ${gs(montoNum)}`
+        nuevoSaldo === 0 ? "Credito liquidado por completo" : "Cobro registrado",
+        `${clienteNombre} • ${gs(montoNum)} (Saldo restante: ${gs(nuevoSaldo)})`
       );
 
-      // Abrimos el ticket ANTES de ejecutar router.refresh()
       setTicketCobro({
         tipo: "COBRO",
         numeroOperacion: data?.id,
@@ -153,7 +145,10 @@ export function RegistrarCobroModal({
 
       setAbierto(false);
     } catch {
-      toast.error("Error de conexion", "No se pudo procesar el cobro.");
+      toast.error(
+        "Error de red",
+        "No se pudo conectar con el servidor para guardar el pago."
+      );
     } finally {
       setGuardando(false);
     }
@@ -161,114 +156,112 @@ export function RegistrarCobroModal({
 
   return (
     <>
-      {triggerVariant === "card" ? (
-        <button
-          type="button"
-          onClick={abrirModal}
-          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#09359A] hover:bg-[#061B49] rounded-xl shadow-xs transition-colors"
-        >
-          <Banknote className="w-3.5 h-3.5" />
-          Cobrar
-        </button>
-      ) : (
-        <button
-          type="button"
-          onClick={abrirModal}
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-white bg-[#09359A] hover:bg-[#061B49] rounded-lg transition-colors"
-        >
-          <Banknote className="w-3.5 h-3.5" />
-          Cobrar
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={abrirModal}
+        className={
+          triggerVariant === "card"
+            ? "inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 active:scale-[0.98] transition-all shadow-sm"
+            : "inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 active:scale-[0.98] transition-all shadow-sm"
+        }
+      >
+        <Banknote className="w-4 h-4" />
+        Cobrar
+      </button>
 
       {mounted &&
         abierto &&
         createPortal(
           <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4">
-            <div className="w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-2xl border border-slate-200 shadow-2xl overflow-hidden text-left">
-              <div
-                className="px-5 py-4 text-white flex items-center justify-between"
-                style={{
-                  background:
-                    "linear-gradient(90deg, #061B49 0%, #09359A 70%, #269E68 100%)",
-                }}
-              >
-                <div className="flex items-center gap-2">
-                  <Banknote className="w-5 h-5 text-[#7CE84B]" />
-                  <div>
-                    <h3 className="text-base font-bold">Registrar Cobro</h3>
-                    <p className="text-xs text-blue-100/85 truncate max-w-[260px]">
-                      {clienteNombre}
-                    </p>
-                  </div>
+            <div className="w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-2xl border border-slate-200 shadow-2xl overflow-hidden text-left max-h-[92dvh] flex flex-col">
+              {/* Cabecera fija */}
+              <div className="px-4 sm:px-5 py-3.5 sm:py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
+                <div className="min-w-0 pr-2">
+                  <h3 className="text-base font-bold truncate">
+                    Registrar Cobro
+                  </h3>
+                  <p className="text-xs text-slate-300 truncate">
+                    {clienteNombre} • {concepto}
+                  </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setAbierto(false)}
-                  className="text-blue-100 hover:text-white p-1.5 rounded-lg"
+                  className="text-slate-400 hover:text-white p-1.5 rounded-lg"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
-              <form onSubmit={handleSubmit} className="p-5 space-y-4">
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">Concepto:</span>
-                    <span className="font-semibold text-slate-800 text-right">
-                      {concepto}
+              {/* Formulario con scroll interno */}
+              <form
+                onSubmit={handleSubmit}
+                className="p-4 sm:p-5 space-y-4 overflow-y-auto"
+              >
+                {/* Resumen de Saldo */}
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                  <div>
+                    <span className="text-[11px] font-semibold text-slate-500 uppercase block">
+                      Saldo Pendiente Actual
                     </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">Saldo pendiente:</span>
-                    <span className="font-bold text-amber-700">
+                    <span className="text-lg font-bold text-slate-900">
                       {gs(saldoPendiente)}
                     </span>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setMonto(String(saldoPendiente))}
+                    className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold bg-emerald-100 text-emerald-800 rounded-lg hover:bg-emerald-200 transition-colors shrink-0"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    Liquidar total
+                  </button>
                 </div>
 
+                {/* Monto a cobrar */}
                 <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block text-xs font-semibold text-slate-700 uppercase">
-                      Monto a Cobrar (Gs.) *
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setMonto(formatearMilesInput(String(saldoPendiente)))
-                      }
-                      className="text-[11px] font-semibold text-[#09359A] hover:underline"
-                    >
-                      Liquidar total ({gs(saldoPendiente)})
-                    </button>
-                  </div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                    Monto a Cobrar (Gs.) *
+                  </label>
                   <input
-                    type="text"
+                    type="number"
                     inputMode="numeric"
                     required
+                    min={1}
+                    step={1}
                     autoFocus
                     value={monto}
-                    onChange={(e) =>
-                      setMonto(formatearMilesInput(e.target.value))
-                    }
-                    placeholder="0"
-                    className="w-full px-3.5 py-2.5 text-base font-bold text-[#27851B] border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                    onChange={(e) => setMonto(e.target.value)}
+                    className="w-full px-3.5 py-2.5 text-base font-bold text-slate-900 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
+                  {cuotaSugerida > 0 && cuotaSugerida !== saldoPendiente && (
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      Cuota sugerida del plan:{" "}
+                      <button
+                        type="button"
+                        onClick={() => setMonto(String(cuotaSugerida))}
+                        className="font-semibold text-emerald-700 underline"
+                      >
+                        {gs(cuotaSugerida)}
+                      </button>
+                    </p>
+                  )}
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                {/* Fecha y Cargo Extra */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                      Fecha de Cobro *
+                      Fecha de Cobro
                     </label>
                     <div className="relative">
-                      <Calendar className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <Calendar className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         type="date"
                         required
                         value={fechaCobro}
                         onChange={(e) => setFechaCobro(e.target.value)}
-                        className="w-full pl-8 pr-2.5 py-2 text-xs text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                        className="w-full pl-9 pr-2.5 py-2.5 text-sm sm:text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
                       />
                     </div>
                   </div>
@@ -277,54 +270,51 @@ export function RegistrarCobroModal({
                     <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
                       Cargo / Mora (Gs.)
                     </label>
-                    <div className="relative">
-                      <AlertCircle className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        value={cargoExtra}
-                        onChange={(e) =>
-                          setCargoExtra(formatearMilesInput(e.target.value))
-                        }
-                        placeholder="0"
-                        className="w-full pl-8 pr-2.5 py-2 text-xs text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                      />
-                    </div>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      step={1}
+                      value={cargoExtra}
+                      onChange={(e) => setCargoExtra(e.target.value)}
+                      className="w-full px-3 py-2.5 text-sm sm:text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
                   </div>
                 </div>
 
+                {/* Observacion */}
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                    Observacion (Opcional)
+                    Nota / Comprobante (Opcional)
                   </label>
-                  <input
-                    type="text"
-                    value={observacion}
-                    onChange={(e) => setObservacion(e.target.value)}
-                    placeholder="Ej: Pago por transferencia, recibo #..."
-                    className="w-full px-3 py-2 text-xs text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                  />
+                  <div className="relative">
+                    <FileText className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={observacion}
+                      onChange={(e) => setObservacion(e.target.value)}
+                      placeholder="Ej: Transferencia, Recibo #045..."
+                      className="w-full pl-9 pr-3 py-2.5 text-sm sm:text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                  </div>
                 </div>
 
-                <div className="pt-2 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 border-t border-slate-100">
+                {/* Acciones */}
+                <div className="pt-3 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 border-t border-slate-100">
                   <button
                     type="button"
                     onClick={() => setAbierto(false)}
-                    className="px-4 py-2.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-50"
+                    className="px-4 py-2.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-50 text-center"
                   >
                     Cancelar
                   </button>
                   <button
                     type="submit"
                     disabled={guardando}
-                    className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 text-xs font-semibold text-white rounded-xl hover:opacity-95 disabled:opacity-50 shadow-sm"
-                    style={{
-                      background:
-                        "linear-gradient(90deg, #09359A 0%, #269E68 65%, #5FD136 100%)",
-                    }}
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 disabled:opacity-50 shadow-sm"
                   >
                     <CheckCircle2 className="w-4 h-4" />
-                    {guardando ? "Registrando..." : "Confirmar Cobro"}
+                    {guardando ? "Guardando..." : "Confirmar Cobro"}
                   </button>
                 </div>
               </form>
