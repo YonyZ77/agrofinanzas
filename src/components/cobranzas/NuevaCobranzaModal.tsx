@@ -12,6 +12,7 @@ import {
   CalendarDays,
   ChevronDown,
   ChevronUp,
+  CheckCircle2,
 } from "lucide-react";
 import { useUI } from "@/components/ui/UIProvider";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -144,7 +145,7 @@ export function NuevaCobranzaModal({
   const esContado = modalidadActual.id === 0;
   const precioNum = parsearMiles(precio);
   const costoNum = parsearMiles(costo);
-  const entregaNum = parsearMiles(entregaInicial);
+  const entregaNum = esContado ? precioNum : parsearMiles(entregaInicial);
   const cuotasNum = esContado
     ? 1
     : Math.max(1, Math.min(120, Math.round(Number(cantidadPagos || 1))));
@@ -155,7 +156,7 @@ export function NuevaCobranzaModal({
   const gananciaEstimada = costo.trim() !== "" ? precioNum - costoNum : null;
 
   const cronogramaCuotas = useMemo<CuotaPreview[]>(() => {
-    if (saldoAFinanciar <= 0) return [];
+    if (esContado || saldoAFinanciar <= 0) return [];
 
     const lista: CuotaPreview[] = [];
     let acumulado = 0;
@@ -182,6 +183,7 @@ export function NuevaCobranzaModal({
 
     return lista;
   }, [
+    esContado,
     saldoAFinanciar,
     cuotasNum,
     valorCuotaEstimada,
@@ -206,6 +208,7 @@ export function NuevaCobranzaModal({
     setModalidadPagoId(nuevoId);
     if (Number(nuevoId) === 0) {
       setCantidadPagos("1");
+      setEntregaInicial("");
     } else if (cantidadPagos === "1") {
       setCantidadPagos("4");
     }
@@ -213,7 +216,7 @@ export function NuevaCobranzaModal({
 
   const handleFechaCompraChange = (nuevaFecha: string) => {
     setFechaCompra(nuevaFecha);
-    if (!fechaInicioEditada) {
+    if (!fechaInicioEditada || esContado) {
       setFechaInicio(nuevaFecha);
     }
   };
@@ -317,7 +320,7 @@ export function NuevaCobranzaModal({
       );
       return;
     }
-    if (entregaNum > precioNum) {
+    if (!esContado && entregaNum > precioNum) {
       toast.warning(
         "Entrega inicial mayor al precio",
         "La entrega inicial no puede superar el valor total de la venta."
@@ -336,10 +339,10 @@ export function NuevaCobranzaModal({
           concepto: concepto.trim(),
           precio: precioNum,
           costo: costo.trim() !== "" ? costoNum : null,
-          cantidadPagos: cuotasNum,
-          entregaInicial: entregaNum,
+          cantidadPagos: esContado ? 1 : cuotasNum,
+          entregaInicial: esContado ? precioNum : entregaNum,
           fechaCompra,
-          fechaInicio: fechaInicio || fechaCompra,
+          fechaInicio: esContado ? fechaCompra : fechaInicio || fechaCompra,
           observacion: observacion.trim() || null,
         }),
       });
@@ -355,7 +358,7 @@ export function NuevaCobranzaModal({
       }
 
       toast.success(
-        "Venta / Credito creado",
+        esContado ? "Venta al contado registrada" : "Venta / Credito creado",
         `${concepto.trim()} por ${gs(precioNum)} registrado correctamente.`
       );
       setAbierto(false);
@@ -398,10 +401,12 @@ export function NuevaCobranzaModal({
                 <ShoppingBag className="w-5 h-5 text-[#7CE84B] shrink-0" />
                 <div className="min-w-0">
                   <h3 className="text-base font-bold truncate">
-                    Nueva Venta / Credito
+                    {esContado ? "Nueva Venta al Contado" : "Nueva Venta / Credito"}
                   </h3>
                   <p className="text-xs text-blue-100/80 truncate">
-                    Registra un articulo financiado o venta al contado
+                    {esContado
+                      ? "Cobro total en el acto sin cuotas pendientes"
+                      : "Registra un articulo financiado o venta al contado"}
                   </p>
                 </div>
               </div>
@@ -559,40 +564,42 @@ export function NuevaCobranzaModal({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                      Cant. Cuotas
-                    </label>
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      required
-                      min={1}
-                      max={120}
-                      disabled={esContado}
-                      value={esContado ? "1" : cantidadPagos}
-                      onChange={(e) => setCantidadPagos(e.target.value)}
-                      className="w-full px-3 py-2 text-sm text-slate-900 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A] disabled:bg-slate-100 disabled:text-slate-500"
-                    />
-                  </div>
+                {/* Solo mostrar cuotas y entrega inicial si NO es Contado */}
+                {!esContado && (
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                        Cant. Cuotas
+                      </label>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        required
+                        min={1}
+                        max={120}
+                        value={cantidadPagos}
+                        onChange={(e) => setCantidadPagos(e.target.value)}
+                        className="w-full px-3 py-2 text-sm text-slate-900 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                      />
+                    </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                      Entrega Inicial (Gs.)
-                    </label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={entregaInicial}
-                      onChange={(e) =>
-                        setEntregaInicial(formatearMilesInput(e.target.value))
-                      }
-                      placeholder="0"
-                      className="w-full px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                    />
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                        Entrega Inicial (Gs.)
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={entregaInicial}
+                        onChange={(e) =>
+                          setEntregaInicial(formatearMilesInput(e.target.value))
+                        }
+                        placeholder="0"
+                        className="w-full px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                      />
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
 
               {/* 3. Articulo / Concepto */}
@@ -646,11 +653,15 @@ export function NuevaCobranzaModal({
                 </div>
               </div>
 
-              {/* 5. Fecha de Venta y Fecha de Inicio de Cobro */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* 5. Fechas: Si es Contado solo Fecha de Venta; si es Credito ambas */}
+              <div
+                className={`grid grid-cols-1 ${
+                  esContado ? "" : "sm:grid-cols-2"
+                } gap-3`}
+              >
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                    Fecha de Venta *
+                    {esContado ? "Fecha de Venta / Cobro *" : "Fecha de Venta *"}
                   </label>
                   <input
                     type="date"
@@ -661,42 +672,60 @@ export function NuevaCobranzaModal({
                   />
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                    Fecha de Inicio Cobro *
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={fechaInicio}
-                    onChange={(e) => {
-                      setFechaInicio(e.target.value);
-                      setFechaInicioEditada(true);
-                    }}
-                    className="w-full px-3 py-2.5 text-sm sm:text-xs text-slate-900 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                  />
-                </div>
+                {!esContado && (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                      Fecha de Inicio Cobro *
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={fechaInicio}
+                      onChange={(e) => {
+                        setFechaInicio(e.target.value);
+                        setFechaInicioEditada(true);
+                      }}
+                      className="w-full px-3 py-2.5 text-sm sm:text-xs text-slate-900 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                    />
+                  </div>
+                )}
               </div>
 
-              {/* 6. Plan de Pagos en Vivo */}
+              {/* 6. Resumen en Vivo (Contado vs Credito) */}
               {precioNum > 0 && (
-                <div className="rounded-xl bg-blue-50/70 border border-[#09359A]/25 overflow-hidden">
+                <div
+                  className={`rounded-xl border overflow-hidden ${
+                    esContado
+                      ? "bg-[#5FD136]/10 border-[#35A839]/30"
+                      : "bg-blue-50/70 border-[#09359A]/25"
+                  }`}
+                >
                   <div className="p-3 text-xs flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-[#061B49]">
-                      <Calculator className="w-4 h-4 text-[#09359A] shrink-0" />
-                      <span>
-                        Plan <strong>{modalidadActual.nombre}</strong>:{" "}
-                        {saldoAFinanciar === 0 ? (
-                          <strong>Pagado con entrega inicial</strong>
-                        ) : (
-                          <>
-                            <strong>{cuotasNum}</strong> cuota
-                            {cuotasNum > 1 ? "s" : ""} de{" "}
-                            <strong>{gs(valorCuotaEstimada)}</strong>
-                          </>
-                        )}
-                      </span>
-                    </div>
+                    {esContado ? (
+                      <div className="flex items-center gap-2 text-[#1E6B14]">
+                        <CheckCircle2 className="w-4 h-4 text-[#27851B] shrink-0" />
+                        <span>
+                          <strong>Venta al Contado:</strong> Se cobrara la totalidad (
+                          <strong>{gs(precioNum)}</strong>) en la fecha de venta.
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-2 text-[#061B49]">
+                        <Calculator className="w-4 h-4 text-[#09359A] shrink-0" />
+                        <span>
+                          Plan <strong>{modalidadActual.nombre}</strong>:{" "}
+                          {saldoAFinanciar === 0 ? (
+                            <strong>Pagado con entrega inicial</strong>
+                          ) : (
+                            <>
+                              <strong>{cuotasNum}</strong> cuota
+                              {cuotasNum > 1 ? "s" : ""} de{" "}
+                              <strong>{gs(valorCuotaEstimada)}</strong>
+                            </>
+                          )}
+                        </span>
+                      </div>
+                    )}
 
                     <div className="flex items-center gap-2">
                       {gananciaEstimada !== null && (
@@ -705,7 +734,7 @@ export function NuevaCobranzaModal({
                         </span>
                       )}
 
-                      {cronogramaCuotas.length > 0 && (
+                      {!esContado && cronogramaCuotas.length > 0 && (
                         <button
                           type="button"
                           onClick={() => setVerCronograma((prev) => !prev)}
@@ -723,7 +752,7 @@ export function NuevaCobranzaModal({
                     </div>
                   </div>
 
-                  {verCronograma && cronogramaCuotas.length > 0 && (
+                  {!esContado && verCronograma && cronogramaCuotas.length > 0 && (
                     <div className="border-t border-[#09359A]/15 bg-white/90 max-h-36 overflow-y-auto divide-y divide-slate-100">
                       {cronogramaCuotas.map((c) => (
                         <div
@@ -776,7 +805,11 @@ export function NuevaCobranzaModal({
                       "linear-gradient(90deg, #09359A 0%, #269E68 65%, #5FD136 100%)",
                   }}
                 >
-                  {guardando ? "Registrando..." : "Guardar Venta"}
+                  {guardando
+                    ? "Registrando..."
+                    : esContado
+                    ? "Registrar Venta Contado"
+                    : "Guardar Venta"}
                 </button>
               </div>
             </form>
