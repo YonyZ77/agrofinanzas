@@ -457,55 +457,76 @@ export function NuevaCobranzaModal({
                     disabled={Boolean(clienteIdPreseleccionado)}
                   />
                 ) : (
-                  <div className="p-3 rounded-xl bg-blue-50/40 border border-[#09359A]/25 space-y-2.5">
+                  <div className="p-3.5 rounded-xl bg-blue-50/40 border border-[#09359A]/25 space-y-3">
                     <span className="text-[11px] font-bold uppercase tracking-wide text-[#09359A] block">
                       Alta rapida de cliente
                     </span>
 
-                    <input
-                      type="text"
-                      value={nuevoNombre}
-                      onChange={(e) => setNuevoNombre(e.target.value)}
-                      placeholder="Nombre completo * (Ej: Maria Gomez)"
-                      className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                    />
-
-                    <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 uppercase mb-1">
+                        Nombre Completo *
+                      </label>
                       <input
                         type="text"
-                        inputMode="numeric"
-                        value={nuevoCi}
-                        onChange={(e) => setNuevoCi(e.target.value)}
-                        placeholder="Cedula (CI)"
-                        className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                      />
-                      <input
-                        type="tel"
-                        inputMode="tel"
-                        value={nuevoTelefono}
-                        onChange={(e) => setNuevoTelefono(e.target.value)}
-                        placeholder="Telefono / WhatsApp"
-                        className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                        value={nuevoNombre}
+                        onChange={(e) => setNuevoNombre(e.target.value)}
+                        placeholder="Ej: Maria Gomez"
+                        className="w-full px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                       />
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        value={nuevaDireccion}
-                        onChange={(e) => setNuevaDireccion(e.target.value)}
-                        placeholder="Direccion / Barrio (Opcional)"
-                        className="flex-1 px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                      />
-                      <button
-                        type="button"
-                        onClick={handleCrearClienteRapido}
-                        disabled={guardandoCliente}
-                        className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold bg-[#061B49] text-white rounded-lg hover:bg-[#09359A] disabled:opacity-50 shrink-0"
-                      >
-                        <Check className="w-3.5 h-3.5" />
-                        {guardandoCliente ? "Guardando..." : "Crear"}
-                      </button>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-700 uppercase mb-1">
+                          Cedula (CI)
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={nuevoCi}
+                          onChange={(e) => setNuevoCi(e.target.value)}
+                          placeholder="Ej: 4521890"
+                          className="w-full px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-700 uppercase mb-1">
+                          Telefono / WhatsApp
+                        </label>
+                        <input
+                          type="tel"
+                          inputMode="tel"
+                          value={nuevoTelefono}
+                          onChange={(e) => setNuevoTelefono(e.target.value)}
+                          placeholder="Ej: 0981 123 456"
+                          className="w-full px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 uppercase mb-1">
+                        Direccion / Barrio (Opcional)
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={nuevaDireccion}
+                          onChange={(e) => setNuevaDireccion(e.target.value)}
+                          placeholder="Ej: Barrio San Pedro, Encarnacion"
+                          className="flex-1 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleCrearClienteRapido}
+                          disabled={guardandoCliente}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#061B49] text-white rounded-lg hover:bg-[#09359A] disabled:opacity-50 shrink-0"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          {guardandoCliente ? "Guardando..." : "Crear"}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 )}
@@ -552,7 +573,7 @@ export function NuevaCobranzaModal({
                       disabled={esContado}
                       value={esContado ? "1" : cantidadPagos}
                       onChange={(e) => setCantidadPagos(e.target.value)}
-                      className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A] disabled:bg-slate-100 disabled:text-slate-500"
+                      className="w-full px-3 py-2 text-sm text-slate-900 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A] disabled:bg-slate-100 disabled:text-slate-500"
                     />
                   </div>
 
@@ -568,7 +589,7 @@ export function NuevaCobranzaModal({
                         setEntregaInicial(formatearMilesInput(e.target.value))
                       }
                       placeholder="0"
-                      className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                      className="w-full px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                     />
                   </div>
                 </div>
@@ -585,7 +606,7 @@ export function NuevaCobranzaModal({
                   value={concepto}
                   onChange={(e) => setConcepto(e.target.value)}
                   placeholder="Ej: Guardarropas Abba, Celular Samsung..."
-                  className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                  className="w-full px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                 />
               </div>
 
@@ -604,7 +625,7 @@ export function NuevaCobranzaModal({
                       setPrecio(formatearMilesInput(e.target.value))
                     }
                     placeholder="1.500.000"
-                    className="w-full px-3 py-2.5 text-sm font-semibold border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                    className="w-full px-3 py-2.5 text-sm font-semibold text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                   />
                 </div>
 
@@ -620,7 +641,7 @@ export function NuevaCobranzaModal({
                       setCosto(formatearMilesInput(e.target.value))
                     }
                     placeholder="880.000"
-                    className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                    className="w-full px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                   />
                 </div>
               </div>
@@ -636,7 +657,7 @@ export function NuevaCobranzaModal({
                     required
                     value={fechaCompra}
                     onChange={(e) => handleFechaCompraChange(e.target.value)}
-                    className="w-full px-3 py-2.5 text-sm sm:text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                    className="w-full px-3 py-2.5 text-sm sm:text-xs text-slate-900 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                   />
                 </div>
 
@@ -652,7 +673,7 @@ export function NuevaCobranzaModal({
                       setFechaInicio(e.target.value);
                       setFechaInicioEditada(true);
                     }}
-                    className="w-full px-3 py-2.5 text-sm sm:text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                    className="w-full px-3 py-2.5 text-sm sm:text-xs text-slate-900 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                   />
                 </div>
               </div>
@@ -733,7 +754,7 @@ export function NuevaCobranzaModal({
                   value={observacion}
                   onChange={(e) => setObservacion(e.target.value)}
                   placeholder="Detalle adicional..."
-                  className="w-full px-3 py-2.5 text-sm sm:text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                  className="w-full px-3 py-2.5 text-sm sm:text-xs text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                 />
               </div>
 
