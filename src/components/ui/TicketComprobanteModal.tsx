@@ -9,6 +9,7 @@ import {
   Copy,
   Check,
   ReceiptText,
+  Share2,
 } from "lucide-react";
 
 export interface DatosTicket {
@@ -106,7 +107,7 @@ export function construirTextoTicketWhatsapp(datos: DatosTicket): string {
 
 function generarImagenTicketPng(datos: DatosTicket): string {
   const width = 560;
-  const height = 720;
+  const height = 740;
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -117,7 +118,7 @@ function generarImagenTicketPng(datos: DatosTicket): string {
   ctx.fillRect(0, 0, width, height);
 
   // Cabecera degradada FinanPy
-  const grad = ctx.createLinearGradient(0, 0, width, 120);
+  const grad = ctx.createLinearGradient(0, 0, width, 128);
   grad.addColorStop(0, "#061B49");
   grad.addColorStop(0.65, "#09359A");
   grad.addColorStop(1, "#3EB844");
@@ -134,7 +135,7 @@ function generarImagenTicketPng(datos: DatosTicket): string {
   ctx.fillText("COBRANZA DIGITAL • COMPROBANTE OFICIAL", 36, 80);
 
   // Badge tipo
-  ctx.fillStyle = "#5FD136";
+  ctx.fillStyle = "#7CE84B";
   ctx.font = "bold 13px sans-serif";
   ctx.fillText(
     datos.tipo === "COBRO" ? "RECIBO DE PAGO" : "COMPROBANTE DE VENTA",
@@ -223,7 +224,11 @@ function generarImagenTicketPng(datos: DatosTicket): string {
   ctx.fillStyle = "#94a3b8";
   ctx.font = "13px sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText("Gracias por su pago • Generado por FinanPy", width / 2, height - 34);
+  ctx.fillText(
+    "Gracias por su pago • Generado por FinanPy",
+    width / 2,
+    height - 34
+  );
   ctx.textAlign = "left";
 
   return canvas.toDataURL("image/png");
@@ -237,12 +242,71 @@ export function TicketComprobanteModal({
   onClose: () => void;
 }) {
   const [copiado, setCopiado] = useState(false);
+  const [compartiendo, setCompartiendo] = useState(false);
+  const [avisoPc, setAvisoPc] = useState(false);
 
   const textoWhatsapp = construirTextoTicketWhatsapp(datos);
   const numeroWa = formatearTelefonoPy(datos.clienteTelefono);
-  const urlWhatsapp = numeroWa
+  const urlWhatsappTexto = numeroWa
     ? `https://wa.me/${numeroWa}?text=${encodeURIComponent(textoWhatsapp)}`
     : `https://wa.me/?text=${encodeURIComponent(textoWhatsapp)}`;
+
+  const handleCompartirImagenWhatsapp = async () => {
+    setCompartiendo(true);
+    try {
+      const dataUrl = generarImagenTicketPng(datos);
+      const res = await fetch(dataUrl);
+      const blob = await res.blob();
+      const slugCliente = datos.clienteNombre
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "_");
+      const archivo = new File(
+        [blob],
+        `ticket_${slugCliente}_${datos.fecha}.png`,
+        { type: "image/png" }
+      );
+
+      // 1. Movil (Android / iOS): abre hoja nativa para elegir WhatsApp con la imagen adjunta
+      if (
+        typeof navigator !== "undefined" &&
+        navigator.canShare &&
+        navigator.canShare({ files: [archivo] })
+      ) {
+        await navigator.share({
+          files: [archivo],
+          title: "Comprobante FinanPy",
+          text: `Comprobante - ${datos.clienteNombre}`,
+        });
+        return;
+      }
+
+      // 2. PC / Desktop: copia imagen PNG al portapapeles y abre el chat en WhatsApp Web para pegar (Ctrl+V)
+      if (
+        typeof navigator !== "undefined" &&
+        navigator.clipboard &&
+        "ClipboardItem" in window
+      ) {
+        await navigator.clipboard.write([
+          new ClipboardItem({ "image/png": blob }),
+        ]);
+        setAvisoPc(true);
+        const urlChat = numeroWa
+          ? `https://wa.me/${numeroWa}`
+          : "https://web.whatsapp.com";
+        window.open(urlChat, "_blank", "noopener,noreferrer");
+        return;
+      }
+
+      // 3. Fallback si el navegador bloquea share/clipboard: descarga el PNG
+      handleDescargarImagen();
+    } catch (err: unknown) {
+      // Si el usuario cancela la ventana de compartir en el celular, no hacer nada
+      if (err instanceof Error && err.name === "AbortError") return;
+      handleDescargarImagen();
+    } finally {
+      setCompartiendo(false);
+    }
+  };
 
   const handleCopiarTexto = async () => {
     await navigator.clipboard.writeText(textoWhatsapp);
@@ -400,29 +464,51 @@ export function TicketComprobanteModal({
             </div>
           </div>
 
+          {avisoPc && (
+            <div className="p-2.5 rounded-xl bg-blue-50 border border-[#09359A]/25 text-[11px] text-[#061B49] font-medium text-center">
+              Imagen copiada al portapapeles. Presiona{" "}
+              <strong className="font-bold">Ctrl + V</strong> dentro del chat de
+              WhatsApp Web para enviarla.
+            </div>
+          )}
+
           {/* Botones de Accion */}
           <div className="space-y-2">
-            <a
-              href={urlWhatsapp}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-xs sm:text-sm font-bold text-white rounded-xl shadow-md hover:opacity-95 transition-all"
+            {/* Boton principal: Web Share API con imagen PNG */}
+            <button
+              type="button"
+              onClick={handleCompartirImagenWhatsapp}
+              disabled={compartiendo}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-xs sm:text-sm font-bold text-white rounded-xl shadow-md hover:opacity-95 active:scale-[0.99] transition-all disabled:opacity-60"
               style={{
                 background:
                   "linear-gradient(90deg, #1E7E34 0%, #25D366 100%)",
               }}
             >
+              <Share2 className="w-4 h-4" />
+              {compartiendo
+                ? "Generando imagen..."
+                : "Compartir Imagen en WhatsApp"}
+            </button>
+
+            {/* Boton secundario: Texto directo al numero del cliente */}
+            <a
+              href={urlWhatsappTexto}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-[#1E7E34] bg-[#25D366]/10 border border-[#25D366]/35 rounded-xl hover:bg-[#25D366]/20 transition-colors"
+            >
               <MessageCircle className="w-4 h-4" />
               {numeroWa
-                ? "Enviar Ticket por WhatsApp al Cliente"
-                : "Abrir WhatsApp y Elegir Cliente"}
+                ? "Enviar como Texto Directo al Cliente"
+                : "Enviar como Texto por WhatsApp"}
             </a>
 
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={handleDescargarImagen}
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold text-[#061B49] bg-white border border-slate-300 rounded-xl hover:bg-blue-50/40"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#061B49] bg-white border border-slate-300 rounded-xl hover:bg-blue-50/40"
               >
                 <Download className="w-3.5 h-3.5 text-[#09359A]" />
                 Descargar PNG
@@ -431,7 +517,7 @@ export function TicketComprobanteModal({
               <button
                 type="button"
                 onClick={handleCopiarTexto}
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-50"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-50"
               >
                 {copiado ? (
                   <>
