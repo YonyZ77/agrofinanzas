@@ -74,9 +74,13 @@ export default async function ClienteDetallePage({
     const pagado = cob.cobros.reduce((acc, p) => acc + p.monto, 0);
     const pendiente = Math.max(0, cob.precio - pagado);
     const porcentaje =
-      cob.precio > 0 ? Math.min(100, Math.round((pagado / cob.precio) * 100)) : 100;
+      cob.precio > 0
+        ? Math.min(100, Math.round((pagado / cob.precio) * 100))
+        : 100;
     const cuotaSugerida =
-      cob.cantidadPagos > 0 ? Math.ceil(cob.precio / cob.cantidadPagos) : pendiente;
+      cob.cantidadPagos > 0
+        ? Math.ceil(cob.precio / cob.cantidadPagos)
+        : pendiente;
 
     totalComprado += cob.precio;
     totalPagado += pagado;
@@ -92,7 +96,8 @@ export default async function ClienteDetallePage({
 
   const saldoTotalCliente = Math.max(0, totalComprado - totalPagado);
 
-  const primerTelefono = cliente.telefono?.split("/")[0]?.replace(/[^\d]/g, "") || "";
+  const primerTelefono =
+    cliente.telefono?.split("/")[0]?.replace(/[^\d]/g, "") || "";
   const whatsappUrl = primerTelefono
     ? `https://wa.me/${
         primerTelefono.startsWith("0")
@@ -131,7 +136,14 @@ export default async function ClienteDetallePage({
             redirectAfter
           />
           <NuevaCobranzaModal
-            clientes={[{ id: cliente.id, nombre: cliente.nombre, ci: cliente.ci }]}
+            clientes={[
+              {
+                id: cliente.id,
+                nombre: cliente.nombre,
+                ci: cliente.ci,
+                telefono: cliente.telefono,
+              },
+            ]}
             modalidades={modalidades}
             clienteIdPreseleccionado={cliente.id}
           />
@@ -150,7 +162,9 @@ export default async function ClienteDetallePage({
         <div className="p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-2">
             <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-2xl font-bold text-slate-900">{cliente.nombre}</h1>
+              <h1 className="text-2xl font-bold text-slate-900">
+                {cliente.nombre}
+              </h1>
               <span
                 className={`px-2.5 py-0.5 text-xs font-semibold rounded-full ${
                   cliente.activo
@@ -165,7 +179,10 @@ export default async function ClienteDetallePage({
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600">
               <span className="inline-flex items-center gap-1.5">
                 <CreditCard className="w-3.5 h-3.5 text-[#09359A]" />
-                CI: <strong className="text-slate-800">{cliente.ci || "No registrada"}</strong>
+                CI:{" "}
+                <strong className="text-slate-800">
+                  {cliente.ci || "No registrada"}
+                </strong>
               </span>
 
               <span className="inline-flex items-center gap-1.5">
@@ -326,10 +343,12 @@ export default async function ClienteDetallePage({
                                 mascara="Gs. ******"
                               />
                             </strong>{" "}
-                            • Ganancia:{" "}
+                            - Ganancia:{" "}
                             <strong className="text-[#27851B]">
                               <MontoPrivado
-                                valorFormateado={formatGuaranies(cob.precio - cob.costo)}
+                                valorFormateado={formatGuaranies(
+                                  cob.precio - cob.costo
+                                )}
                                 mascara="Gs. ******"
                               />
                             </strong>
@@ -353,7 +372,9 @@ export default async function ClienteDetallePage({
                         </span>
                         <span
                           className={`text-base font-bold ${
-                            cob.pendiente > 0 ? "text-amber-700" : "text-[#27851B]"
+                            cob.pendiente > 0
+                              ? "text-amber-700"
+                              : "text-[#27851B]"
                           }`}
                         >
                           Saldo: {formatGuaranies(cob.pendiente)}
@@ -364,6 +385,7 @@ export default async function ClienteDetallePage({
                         <RegistrarCobroModal
                           cobranzaId={cob.id}
                           clienteNombre={cliente.nombre}
+                          clienteTelefono={cliente.telefono}
                           concepto={cob.concepto}
                           saldoPendiente={cob.pendiente}
                           cuotaSugerida={cob.cuotaSugerida}
@@ -404,8 +426,12 @@ export default async function ClienteDetallePage({
                             <tr className="border-b border-slate-200 bg-slate-50 text-slate-500 uppercase">
                               <th className="py-2 px-3">Fecha</th>
                               <th className="py-2 px-3">Observacion</th>
-                              <th className="py-2 px-3 text-right">Cargo Extra</th>
-                              <th className="py-2 px-3 text-right">Monto Abonado</th>
+                              <th className="py-2 px-3 text-right">
+                                Cargo Extra
+                              </th>
+                              <th className="py-2 px-3 text-right">
+                                Monto Abonado
+                              </th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100">

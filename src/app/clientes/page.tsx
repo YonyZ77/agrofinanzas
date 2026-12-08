@@ -14,6 +14,7 @@ import {
 import { prisma } from "@/lib/prisma";
 import { formatGuaranies } from "@/lib/formatters";
 import { NuevoClienteModal } from "@/components/clientes/NuevoClienteModal";
+import { EliminarClienteButton } from "@/components/clientes/EliminarClienteButton";
 
 const POR_PAGINA = 100;
 
@@ -31,7 +32,8 @@ export default async function ClientesPage({
     estadoRaw === "TODOS" || estadoRaw === "AL_DIA" ? estadoRaw : "ACTIVOS";
 
   const pageParsed = parseInt(params.page || "1", 10);
-  const paginaActual = Number.isFinite(pageParsed) && pageParsed > 0 ? pageParsed : 1;
+  const paginaActual =
+    Number.isFinite(pageParsed) && pageParsed > 0 ? pageParsed : 1;
 
   const whereBusqueda: any = query
     ? {
@@ -125,7 +127,10 @@ export default async function ClientesPage({
   const fin = inicio + POR_PAGINA;
   const filas = filtrados.slice(inicio, fin);
 
-  const buildUrl = (nuevaPagina: number, nuevoEstado: FiltroEstado = estadoFiltro) => {
+  const buildUrl = (
+    nuevaPagina: number,
+    nuevoEstado: FiltroEstado = estadoFiltro
+  ) => {
     const sp = new URLSearchParams();
     if (query) sp.set("q", query);
     sp.set("estado", nuevoEstado);
@@ -258,7 +263,10 @@ export default async function ClientesPage({
           <span>
             {totalFiltrados === 0
               ? "Mostrando 0 clientes"
-              : `Mostrando ${inicio + 1}–${Math.min(fin, totalFiltrados)} de ${totalFiltrados} clientes`}
+              : `Mostrando ${inicio + 1}–${Math.min(
+                  fin,
+                  totalFiltrados
+                )} de ${totalFiltrados} clientes`}
           </span>
         </div>
 
@@ -328,7 +336,8 @@ export default async function ClientesPage({
 
                 {c.creditosActivos > 0 ? (
                   <span className="px-2 py-0.5 text-[11px] font-semibold bg-amber-100 text-amber-800 rounded-full shrink-0">
-                    {c.creditosActivos} activo{c.creditosActivos > 1 ? "s" : ""}
+                    {c.creditosActivos} activo
+                    {c.creditosActivos > 1 ? "s" : ""}
                   </span>
                 ) : (
                   <span className="px-2 py-0.5 text-[11px] font-semibold bg-[#5FD136]/20 text-[#27851B] rounded-full shrink-0">
@@ -351,7 +360,7 @@ export default async function ClientesPage({
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
                   {c.whatsappUrl && (
                     <a
                       href={c.whatsappUrl}
@@ -363,6 +372,12 @@ export default async function ClientesPage({
                       <MessageCircle className="w-4 h-4" />
                     </a>
                   )}
+
+                  <EliminarClienteButton
+                    clienteId={c.id}
+                    clienteNombre={c.nombre}
+                    variant="icon"
+                  />
 
                   <Link
                     href={`/clientes/${c.id}`}
@@ -432,7 +447,8 @@ export default async function ClientesPage({
                     <td className="py-3 px-4 text-center whitespace-nowrap">
                       {c.creditosActivos > 0 ? (
                         <span className="px-2.5 py-0.5 text-xs font-semibold bg-amber-100 text-amber-800 rounded-full">
-                          {c.creditosActivos} activo{c.creditosActivos > 1 ? "s" : ""}
+                          {c.creditosActivos} activo
+                          {c.creditosActivos > 1 ? "s" : ""}
                         </span>
                       ) : (
                         <span className="px-2.5 py-0.5 text-xs font-semibold bg-[#5FD136]/20 text-[#27851B] rounded-full">
@@ -444,7 +460,9 @@ export default async function ClientesPage({
                     <td className="py-3 px-4 text-right whitespace-nowrap">
                       <span
                         className={`text-sm font-bold ${
-                          c.saldoPendiente > 0 ? "text-amber-700" : "text-[#27851B]"
+                          c.saldoPendiente > 0
+                            ? "text-amber-700"
+                            : "text-[#27851B]"
                         }`}
                       >
                         {formatGuaranies(c.saldoPendiente)}
@@ -452,7 +470,7 @@ export default async function ClientesPage({
                     </td>
 
                     <td className="py-3 px-4 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-2">
+                      <div className="inline-flex items-center gap-1.5">
                         {c.whatsappUrl && (
                           <a
                             href={c.whatsappUrl}
@@ -464,6 +482,11 @@ export default async function ClientesPage({
                             <MessageCircle className="w-4 h-4" />
                           </a>
                         )}
+                        <EliminarClienteButton
+                          clienteId={c.id}
+                          clienteNombre={c.nombre}
+                          variant="icon"
+                        />
                         <Link
                           href={`/clientes/${c.id}`}
                           className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-[#061B49] bg-white border border-slate-300 rounded-lg hover:bg-blue-50/50 hover:border-[#09359A]"
@@ -485,8 +508,11 @@ export default async function ClientesPage({
       {totalPaginas > 1 && (
         <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
           <p className="text-xs text-slate-500">
-            Bloque <span className="font-semibold text-slate-800">{paginaSegura}</span> de{" "}
-            <span className="font-semibold text-slate-800">{totalPaginas}</span> ({POR_PAGINA} por pagina)
+            Bloque{" "}
+            <span className="font-semibold text-slate-800">{paginaSegura}</span>{" "}
+            de{" "}
+            <span className="font-semibold text-slate-800">{totalPaginas}</span>{" "}
+            ({POR_PAGINA} por pagina)
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-1.5">
@@ -505,19 +531,21 @@ export default async function ClientesPage({
               </span>
             )}
 
-            {Array.from({ length: totalPaginas }, (_, i) => i + 1).map((numPag) => (
-              <Link
-                key={numPag}
-                href={buildUrl(numPag)}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${
-                  numPag === paginaSegura
-                    ? "bg-[#061B49] text-white border-[#061B49]"
-                    : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
-                }`}
-              >
-                {numPag}
-              </Link>
-            ))}
+            {Array.from({ length: totalPaginas }, (_, i) => i + 1).map(
+              (numPag) => (
+                <Link
+                  key={numPag}
+                  href={buildUrl(numPag)}
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${
+                    numPag === paginaSegura
+                      ? "bg-[#061B49] text-white border-[#061B49]"
+                      : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+                  }`}
+                >
+                  {numPag}
+                </Link>
+              )
+            )}
 
             {paginaSegura < totalPaginas ? (
               <Link

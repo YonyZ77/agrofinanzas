@@ -16,7 +16,10 @@ export async function PATCH(
     const { id } = await params;
     const clienteId = Number(id);
     if (!Number.isInteger(clienteId) || clienteId <= 0) {
-      return NextResponse.json({ error: "ID de cliente invalido" }, { status: 400 });
+      return NextResponse.json(
+        { error: "ID de cliente invalido" },
+        { status: 400 }
+      );
     }
 
     const body = await req.json();
@@ -55,7 +58,7 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -68,7 +71,35 @@ export async function DELETE(
     const { id } = await params;
     const clienteId = Number(id);
     if (!Number.isInteger(clienteId) || clienteId <= 0) {
-      return NextResponse.json({ error: "ID de cliente invalido" }, { status: 400 });
+      return NextResponse.json(
+        { error: "ID de cliente invalido" },
+        { status: 400 }
+      );
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const passwordIngresada = String(body?.password ?? "");
+
+    if (!passwordIngresada) {
+      return NextResponse.json(
+        { error: "Debes ingresar la contraseña del administrador." },
+        { status: 400 }
+      );
+    }
+
+    const validPass = process.env.AUTH_PASSWORD;
+    if (!validPass) {
+      return NextResponse.json(
+        { error: "Credenciales de servidor no configuradas." },
+        { status: 500 }
+      );
+    }
+
+    if (passwordIngresada !== validPass) {
+      return NextResponse.json(
+        { error: "Contraseña de administrador incorrecta." },
+        { status: 401 }
+      );
     }
 
     await prisma.$transaction(async (tx) => {
@@ -79,6 +110,9 @@ export async function DELETE(
       const cobranzaIds = cobranzas.map((c) => c.id);
 
       if (cobranzaIds.length > 0) {
+        await tx.historialModalidad.deleteMany({
+          where: { cobranzaId: { in: cobranzaIds } },
+        });
         await tx.cobro.deleteMany({
           where: { cobranzaId: { in: cobranzaIds } },
         });
