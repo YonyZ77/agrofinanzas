@@ -482,11 +482,6 @@ export default async function ClientesPage({
                             <MessageCircle className="w-4 h-4" />
                           </a>
                         )}
-                        <EliminarClienteButton
-                          clienteId={c.id}
-                          clienteNombre={c.nombre}
-                          variant="icon"
-                        />
                         <Link
                           href={`/clientes/${c.id}`}
                           className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-[#061B49] bg-white border border-slate-300 rounded-lg hover:bg-blue-50/50 hover:border-[#09359A]"
