@@ -44,7 +44,6 @@ function gs(valor: number) {
   return `Gs. ${Math.round(valor).toLocaleString("es-PY")}`;
 }
 
-// Formatea un string numérico con puntos de miles mientras se escribe: "200000" -> "200.000"
 function formatearMilesInput(valor: string): string {
   const soloDigitos = valor.replace(/\D/g, "");
   if (!soloDigitos) return "";
@@ -52,7 +51,6 @@ function formatearMilesInput(valor: string): string {
   return limpio.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 }
 
-// Convierte el texto formateado de vuelta a entero: "200.000" -> 200000
 function parsearMiles(valorFormateado: string): number {
   const soloDigitos = valorFormateado.replace(/\D/g, "");
   return soloDigitos ? parseInt(soloDigitos, 10) : 0;
@@ -105,7 +103,7 @@ export function NuevaCobranzaModal({
     clienteIdPreseleccionado ? String(clienteIdPreseleccionado) : ""
   );
 
-  // Estados para alta rápida de cliente inline
+  // Estados para alta rapida de cliente inline
   const [creandoCliente, setCreandoCliente] = useState(false);
   const [nuevoNombre, setNuevoNombre] = useState("");
   const [nuevoCi, setNuevoCi] = useState("");
@@ -375,7 +373,11 @@ export function NuevaCobranzaModal({
       <button
         type="button"
         onClick={() => setAbierto(true)}
-        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 active:scale-[0.98] transition-all shadow-sm"
+        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold text-white rounded-xl hover:opacity-95 active:scale-[0.98] transition-all shadow-md"
+        style={{
+          background:
+            "linear-gradient(90deg, #09359A 0%, #269E68 65%, #5FD136 100%)",
+        }}
       >
         <Plus className="w-4 h-4" />
         Nueva Venta / Credito
@@ -384,15 +386,21 @@ export function NuevaCobranzaModal({
       {abierto && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4">
           <div className="w-full sm:max-w-lg bg-white rounded-t-2xl sm:rounded-2xl border border-slate-200 shadow-2xl overflow-hidden text-left max-h-[92dvh] flex flex-col">
-            {/* Cabecera fija */}
-            <div className="px-4 sm:px-5 py-3.5 sm:py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-2 min-w-0">
-                <ShoppingBag className="w-5 h-5 text-emerald-400 shrink-0" />
+            {/* Cabecera fija con Degradado Oficial */}
+            <div
+              className="px-4 sm:px-5 py-3.5 sm:py-4 text-white flex items-center justify-between shrink-0"
+              style={{
+                background:
+                  "linear-gradient(90deg, #061B49 0%, #09359A 70%, #269E68 100%)",
+              }}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <ShoppingBag className="w-5 h-5 text-[#7CE84B] shrink-0" />
                 <div className="min-w-0">
                   <h3 className="text-base font-bold truncate">
                     Nueva Venta / Credito
                   </h3>
-                  <p className="text-xs text-slate-400 truncate">
+                  <p className="text-xs text-blue-100/80 truncate">
                     Registra un articulo financiado o venta al contado
                   </p>
                 </div>
@@ -400,7 +408,7 @@ export function NuevaCobranzaModal({
               <button
                 type="button"
                 onClick={() => setAbierto(false)}
-                className="text-slate-400 hover:text-white p-1.5 rounded-lg shrink-0"
+                className="text-blue-100 hover:text-white p-1.5 rounded-lg shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -411,7 +419,7 @@ export function NuevaCobranzaModal({
               onSubmit={handleSubmit}
               className="p-4 sm:p-5 space-y-4 overflow-y-auto"
             >
-              {/* 1. Selector de Cliente con opción de Alta Rápida */}
+              {/* 1. Selector de Cliente con opcion de Alta Rapida */}
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="block text-xs font-semibold text-slate-700 uppercase">
@@ -422,7 +430,7 @@ export function NuevaCobranzaModal({
                     <button
                       type="button"
                       onClick={() => setCreandoCliente((prev) => !prev)}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#09359A] hover:text-[#27851B]"
                     >
                       {creandoCliente ? (
                         <>
@@ -449,8 +457,8 @@ export function NuevaCobranzaModal({
                     disabled={Boolean(clienteIdPreseleccionado)}
                   />
                 ) : (
-                  <div className="p-3 rounded-xl bg-slate-50 border border-emerald-200 space-y-2.5">
-                    <span className="text-[11px] font-bold uppercase tracking-wide text-emerald-800 block">
+                  <div className="p-3 rounded-xl bg-blue-50/40 border border-[#09359A]/25 space-y-2.5">
+                    <span className="text-[11px] font-bold uppercase tracking-wide text-[#09359A] block">
                       Alta rapida de cliente
                     </span>
 
@@ -459,7 +467,7 @@ export function NuevaCobranzaModal({
                       value={nuevoNombre}
                       onChange={(e) => setNuevoNombre(e.target.value)}
                       placeholder="Nombre completo * (Ej: Maria Gomez)"
-                      className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                     />
 
                     <div className="grid grid-cols-2 gap-2">
@@ -469,7 +477,7 @@ export function NuevaCobranzaModal({
                         value={nuevoCi}
                         onChange={(e) => setNuevoCi(e.target.value)}
                         placeholder="Cedula (CI)"
-                        className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                       />
                       <input
                         type="tel"
@@ -477,7 +485,7 @@ export function NuevaCobranzaModal({
                         value={nuevoTelefono}
                         onChange={(e) => setNuevoTelefono(e.target.value)}
                         placeholder="Telefono / WhatsApp"
-                        className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                       />
                     </div>
 
@@ -487,13 +495,13 @@ export function NuevaCobranzaModal({
                         value={nuevaDireccion}
                         onChange={(e) => setNuevaDireccion(e.target.value)}
                         placeholder="Direccion / Barrio (Opcional)"
-                        className="flex-1 px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        className="flex-1 px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                       />
                       <button
                         type="button"
                         onClick={handleCrearClienteRapido}
                         disabled={guardandoCliente}
-                        className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 disabled:opacity-50 shrink-0"
+                        className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold bg-[#061B49] text-white rounded-lg hover:bg-[#09359A] disabled:opacity-50 shrink-0"
                       >
                         <Check className="w-3.5 h-3.5" />
                         {guardandoCliente ? "Guardando..." : "Crear"}
@@ -503,7 +511,7 @@ export function NuevaCobranzaModal({
                 )}
               </div>
 
-              {/* 2. Plan de Pago con Botones Rápidos (Antes de la venta) */}
+              {/* 2. Plan de Pago con Botones Rapidos */}
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 uppercase mb-1.5">
@@ -519,8 +527,8 @@ export function NuevaCobranzaModal({
                           onClick={() => handleModalidadChange(String(m.id))}
                           className={`px-2 py-2 rounded-lg text-xs font-semibold border transition-all text-center ${
                             seleccionada
-                              ? "bg-slate-900 text-white border-slate-900 shadow-sm"
-                              : "bg-white text-slate-700 border-slate-300 hover:bg-slate-100"
+                              ? "bg-[#061B49] text-white border-[#061B49] shadow-sm"
+                              : "bg-white text-slate-700 border-slate-300 hover:bg-blue-50/40"
                           }`}
                         >
                           {m.nombre}
@@ -544,7 +552,7 @@ export function NuevaCobranzaModal({
                       disabled={esContado}
                       value={esContado ? "1" : cantidadPagos}
                       onChange={(e) => setCantidadPagos(e.target.value)}
-                      className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:bg-slate-100 disabled:text-slate-500"
+                      className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A] disabled:bg-slate-100 disabled:text-slate-500"
                     />
                   </div>
 
@@ -560,7 +568,7 @@ export function NuevaCobranzaModal({
                         setEntregaInicial(formatearMilesInput(e.target.value))
                       }
                       placeholder="0"
-                      className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                     />
                   </div>
                 </div>
@@ -577,11 +585,11 @@ export function NuevaCobranzaModal({
                   value={concepto}
                   onChange={(e) => setConcepto(e.target.value)}
                   placeholder="Ej: Guardarropas Abba, Celular Samsung..."
-                  className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                 />
               </div>
 
-              {/* 4. Precio y Costo con separador de miles automático */}
+              {/* 4. Precio y Costo */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
@@ -596,7 +604,7 @@ export function NuevaCobranzaModal({
                       setPrecio(formatearMilesInput(e.target.value))
                     }
                     placeholder="1.500.000"
-                    className="w-full px-3 py-2.5 text-sm font-semibold border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full px-3 py-2.5 text-sm font-semibold border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                   />
                 </div>
 
@@ -612,7 +620,7 @@ export function NuevaCobranzaModal({
                       setCosto(formatearMilesInput(e.target.value))
                     }
                     placeholder="880.000"
-                    className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                   />
                 </div>
               </div>
@@ -628,7 +636,7 @@ export function NuevaCobranzaModal({
                     required
                     value={fechaCompra}
                     onChange={(e) => handleFechaCompraChange(e.target.value)}
-                    className="w-full px-3 py-2.5 text-sm sm:text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full px-3 py-2.5 text-sm sm:text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                   />
                 </div>
 
@@ -644,17 +652,17 @@ export function NuevaCobranzaModal({
                       setFechaInicio(e.target.value);
                       setFechaInicioEditada(true);
                     }}
-                    className="w-full px-3 py-2.5 text-sm sm:text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full px-3 py-2.5 text-sm sm:text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                   />
                 </div>
               </div>
 
-              {/* 6. Plan de Pagos en Vivo (Cronograma dinámico) */}
+              {/* 6. Plan de Pagos en Vivo */}
               {precioNum > 0 && (
-                <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 overflow-hidden">
+                <div className="rounded-xl bg-blue-50/70 border border-[#09359A]/25 overflow-hidden">
                   <div className="p-3 text-xs flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-emerald-950">
-                      <Calculator className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <div className="flex items-center gap-2 text-[#061B49]">
+                      <Calculator className="w-4 h-4 text-[#09359A] shrink-0" />
                       <span>
                         Plan <strong>{modalidadActual.nombre}</strong>:{" "}
                         {saldoAFinanciar === 0 ? (
@@ -671,7 +679,7 @@ export function NuevaCobranzaModal({
 
                     <div className="flex items-center gap-2">
                       {gananciaEstimada !== null && (
-                        <span className="font-semibold text-emerald-800">
+                        <span className="font-semibold text-[#27851B]">
                           Ganancia: {gs(gananciaEstimada)}
                         </span>
                       )}
@@ -680,7 +688,7 @@ export function NuevaCobranzaModal({
                         <button
                           type="button"
                           onClick={() => setVerCronograma((prev) => !prev)}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white/80 hover:bg-white text-emerald-800 font-semibold border border-emerald-200"
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white hover:bg-blue-50 text-[#09359A] font-semibold border border-[#09359A]/20"
                         >
                           <CalendarDays className="w-3.5 h-3.5" />
                           <span>{verCronograma ? "Ocultar" : "Ver fechas"}</span>
@@ -695,7 +703,7 @@ export function NuevaCobranzaModal({
                   </div>
 
                   {verCronograma && cronogramaCuotas.length > 0 && (
-                    <div className="border-t border-emerald-200/80 bg-white/80 max-h-36 overflow-y-auto divide-y divide-emerald-100">
+                    <div className="border-t border-[#09359A]/15 bg-white/90 max-h-36 overflow-y-auto divide-y divide-slate-100">
                       {cronogramaCuotas.map((c) => (
                         <div
                           key={c.numero}
@@ -715,7 +723,7 @@ export function NuevaCobranzaModal({
                 </div>
               )}
 
-              {/* 7. Observación */}
+              {/* 7. Observacion */}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
                   Observacion (Opcional)
@@ -725,7 +733,7 @@ export function NuevaCobranzaModal({
                   value={observacion}
                   onChange={(e) => setObservacion(e.target.value)}
                   placeholder="Detalle adicional..."
-                  className="w-full px-3 py-2.5 text-sm sm:text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full px-3 py-2.5 text-sm sm:text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                 />
               </div>
 
@@ -741,7 +749,11 @@ export function NuevaCobranzaModal({
                 <button
                   type="submit"
                   disabled={guardando || creandoCliente}
-                  className="px-4 py-2.5 text-xs font-semibold bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 disabled:opacity-50 shadow-sm text-center"
+                  className="px-5 py-2.5 text-xs font-semibold text-white rounded-xl hover:opacity-95 disabled:opacity-50 shadow-sm text-center"
+                  style={{
+                    background:
+                      "linear-gradient(90deg, #09359A 0%, #269E68 65%, #5FD136 100%)",
+                  }}
                 >
                   {guardando ? "Registrando..." : "Guardar Venta"}
                 </button>

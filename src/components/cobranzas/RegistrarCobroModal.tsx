@@ -124,9 +124,13 @@ export function RegistrarCobroModal({
         onClick={abrirModal}
         className={
           triggerVariant === "card"
-            ? "inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 active:scale-[0.98] transition-all shadow-sm"
-            : "inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 active:scale-[0.98] transition-all shadow-sm"
+            ? "inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-white rounded-xl hover:opacity-95 active:scale-[0.98] transition-all shadow-sm"
+            : "inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white rounded-lg hover:opacity-95 active:scale-[0.98] transition-all shadow-sm"
         }
+        style={{
+          background:
+            "linear-gradient(90deg, #09359A 0%, #269E68 65%, #5FD136 100%)",
+        }}
       >
         <Banknote className="w-4 h-4" />
         Cobrar
@@ -135,18 +139,24 @@ export function RegistrarCobroModal({
       {abierto && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4">
           <div className="w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-2xl border border-slate-200 shadow-2xl overflow-hidden text-left max-h-[92dvh] flex flex-col">
-            {/* Cabecera fija */}
-            <div className="px-4 sm:px-5 py-3.5 sm:py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
+            {/* Cabecera fija con Degradado Oficial */}
+            <div
+              className="px-4 sm:px-5 py-3.5 sm:py-4 text-white flex items-center justify-between shrink-0"
+              style={{
+                background:
+                  "linear-gradient(90deg, #061B49 0%, #09359A 70%, #269E68 100%)",
+              }}
+            >
               <div className="min-w-0 pr-2">
                 <h3 className="text-base font-bold truncate">Registrar Cobro</h3>
-                <p className="text-xs text-slate-300 truncate">
+                <p className="text-xs text-blue-100/80 truncate">
                   {clienteNombre} • {concepto}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setAbierto(false)}
-                className="text-slate-400 hover:text-white p-1.5 rounded-lg"
+                className="text-blue-100 hover:text-white p-1.5 rounded-lg"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -170,7 +180,7 @@ export function RegistrarCobroModal({
                 <button
                   type="button"
                   onClick={() => setMonto(String(saldoPendiente))}
-                  className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold bg-emerald-100 text-emerald-800 rounded-lg hover:bg-emerald-200 transition-colors shrink-0"
+                  className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold bg-[#5FD136]/20 text-[#27851B] border border-[#5FD136]/40 rounded-lg hover:bg-[#5FD136]/30 transition-colors shrink-0"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   Liquidar total
@@ -191,7 +201,7 @@ export function RegistrarCobroModal({
                   autoFocus
                   value={monto}
                   onChange={(e) => setMonto(e.target.value)}
-                  className="w-full px-3.5 py-2.5 text-base font-bold text-slate-900 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full px-3.5 py-2.5 text-base font-bold text-slate-900 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                 />
                 {cuotaSugerida > 0 && cuotaSugerida !== saldoPendiente && (
                   <p className="text-[11px] text-slate-500 mt-1">
@@ -199,7 +209,7 @@ export function RegistrarCobroModal({
                     <button
                       type="button"
                       onClick={() => setMonto(String(cuotaSugerida))}
-                      className="font-semibold text-emerald-700 underline"
+                      className="font-semibold text-[#09359A] underline"
                     >
                       {gs(cuotaSugerida)}
                     </button>
@@ -220,7 +230,7 @@ export function RegistrarCobroModal({
                       required
                       value={fechaCobro}
                       onChange={(e) => setFechaCobro(e.target.value)}
-                      className="w-full pl-9 pr-2.5 py-2.5 text-sm sm:text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      className="w-full pl-9 pr-2.5 py-2.5 text-sm sm:text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                     />
                   </div>
                 </div>
@@ -236,7 +246,7 @@ export function RegistrarCobroModal({
                     step={1}
                     value={cargoExtra}
                     onChange={(e) => setCargoExtra(e.target.value)}
-                    className="w-full px-3 py-2.5 text-sm sm:text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full px-3 py-2.5 text-sm sm:text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                   />
                 </div>
               </div>
@@ -253,7 +263,7 @@ export function RegistrarCobroModal({
                     value={observacion}
                     onChange={(e) => setObservacion(e.target.value)}
                     placeholder="Ej: Transferencia, Recibo #045..."
-                    className="w-full pl-9 pr-3 py-2.5 text-sm sm:text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full pl-9 pr-3 py-2.5 text-sm sm:text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                   />
                 </div>
               </div>
@@ -270,7 +280,11 @@ export function RegistrarCobroModal({
                 <button
                   type="submit"
                   disabled={guardando}
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 disabled:opacity-50 shadow-sm"
+                  className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 text-xs font-semibold text-white rounded-xl hover:opacity-95 disabled:opacity-50 shadow-sm"
+                  style={{
+                    background:
+                      "linear-gradient(90deg, #09359A 0%, #269E68 65%, #5FD136 100%)",
+                  }}
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   {guardando ? "Guardando..." : "Confirmar Cobro"}

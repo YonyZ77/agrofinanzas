@@ -19,6 +19,10 @@ import { EliminarClienteButton } from "@/components/clientes/EliminarClienteButt
 import { NuevaCobranzaModal } from "@/components/cobranzas/NuevaCobranzaModal";
 import { RegistrarCobroModal } from "@/components/cobranzas/RegistrarCobroModal";
 import { CambiarModalidadModal } from "@/components/cobranzas/CambiarModalidadModal";
+import {
+  MontoPrivado,
+  BotonPrivacidadGlobal,
+} from "@/components/ui/MontoPrivado";
 
 export default async function ClienteDetallePage({
   params,
@@ -63,7 +67,6 @@ export default async function ClienteDetallePage({
     notFound();
   }
 
-  // Totales historicos del cliente
   let totalComprado = 0;
   let totalPagado = 0;
 
@@ -89,7 +92,6 @@ export default async function ClienteDetallePage({
 
   const saldoTotalCliente = Math.max(0, totalComprado - totalPagado);
 
-  // Limpiar primer numero de telefono para enlace directo a WhatsApp Paraguay (+595)
   const primerTelefono = cliente.telefono?.split("/")[0]?.replace(/[^\d]/g, "") || "";
   const whatsappUrl = primerTelefono
     ? `https://wa.me/${
@@ -105,13 +107,14 @@ export default async function ClienteDetallePage({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/clientes"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#09359A] hover:underline"
         >
           <ArrowLeft className="w-4 h-4" />
           Volver a Clientes
         </Link>
 
         <div className="flex flex-wrap items-center gap-2">
+          <BotonPrivacidadGlobal />
           <EditarClienteModal
             cliente={{
               id: cliente.id,
@@ -135,16 +138,23 @@ export default async function ClienteDetallePage({
         </div>
       </div>
 
-      {/* Tarjeta de Perfil del Cliente */}
-      <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      {/* Tarjeta de Perfil del Cliente con Cabecera Azul Cobalto -> Verde Lima */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div
+          className="h-2 w-full"
+          style={{
+            background:
+              "linear-gradient(90deg, #061B49 0%, #09359A 55%, #5FD136 100%)",
+          }}
+        />
+        <div className="p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-2">
             <div className="flex items-center gap-2.5 flex-wrap">
               <h1 className="text-2xl font-bold text-slate-900">{cliente.nombre}</h1>
               <span
                 className={`px-2.5 py-0.5 text-xs font-semibold rounded-full ${
                   cliente.activo
-                    ? "bg-emerald-100 text-emerald-800"
+                    ? "bg-[#5FD136]/20 text-[#27851B]"
                     : "bg-slate-200 text-slate-600"
                 }`}
               >
@@ -154,12 +164,12 @@ export default async function ClienteDetallePage({
 
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600">
               <span className="inline-flex items-center gap-1.5">
-                <CreditCard className="w-3.5 h-3.5 text-slate-400" />
+                <CreditCard className="w-3.5 h-3.5 text-[#09359A]" />
                 CI: <strong className="text-slate-800">{cliente.ci || "No registrada"}</strong>
               </span>
 
               <span className="inline-flex items-center gap-1.5">
-                <Phone className="w-3.5 h-3.5 text-slate-400" />
+                <Phone className="w-3.5 h-3.5 text-[#09359A]" />
                 <strong className="text-slate-800">
                   {cliente.telefono || "Sin telefono"}
                 </strong>
@@ -168,7 +178,7 @@ export default async function ClienteDetallePage({
                     href={whatsappUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 ml-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 font-semibold"
+                    className="inline-flex items-center gap-1 ml-1 px-2.5 py-0.5 rounded-lg bg-[#5FD136]/15 text-[#27851B] border border-[#5FD136]/40 hover:bg-[#5FD136]/25 font-semibold"
                   >
                     <MessageCircle className="w-3 h-3" />
                     WhatsApp
@@ -178,7 +188,7 @@ export default async function ClienteDetallePage({
 
               {cliente.direccion && (
                 <span className="inline-flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                  <MapPin className="w-3.5 h-3.5 text-[#09359A]" />
                   {cliente.direccion}
                 </span>
               )}
@@ -192,15 +202,21 @@ export default async function ClienteDetallePage({
                 Comprado
               </span>
               <span className="text-sm font-bold text-slate-900">
-                {formatGuaranies(totalComprado)}
+                <MontoPrivado
+                  valorFormateado={formatGuaranies(totalComprado)}
+                  mascara="Gs. ******"
+                />
               </span>
             </div>
             <div>
               <span className="text-[11px] font-semibold text-slate-500 uppercase block">
                 Pagado
               </span>
-              <span className="text-sm font-bold text-emerald-700">
-                {formatGuaranies(totalPagado)}
+              <span className="text-sm font-bold text-[#27851B]">
+                <MontoPrivado
+                  valorFormateado={formatGuaranies(totalPagado)}
+                  mascara="Gs. ******"
+                />
               </span>
             </div>
             <div>
@@ -212,7 +228,10 @@ export default async function ClienteDetallePage({
                   saldoTotalCliente > 0 ? "text-amber-700" : "text-slate-500"
                 }`}
               >
-                {formatGuaranies(saldoTotalCliente)}
+                <MontoPrivado
+                  valorFormateado={formatGuaranies(saldoTotalCliente)}
+                  mascara="Gs. ******"
+                />
               </span>
             </div>
           </div>
@@ -226,7 +245,7 @@ export default async function ClienteDetallePage({
         </h2>
 
         {operacionesConSaldo.length === 0 ? (
-          <div className="bg-white p-8 rounded-xl border border-slate-200 text-center text-sm text-slate-500">
+          <div className="bg-white p-8 rounded-2xl border border-slate-200 text-center text-sm text-slate-500">
             Este cliente aun no tiene creditos ni ventas registradas.
           </div>
         ) : (
@@ -238,7 +257,7 @@ export default async function ClienteDetallePage({
               return (
                 <div
                   key={cob.id}
-                  className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden"
+                  className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden"
                 >
                   {/* Cabecera de la Operacion */}
                   <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -248,12 +267,12 @@ export default async function ClienteDetallePage({
                           {cob.concepto}
                         </h3>
                         {estaPagado ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold bg-emerald-100 text-emerald-800 rounded-full">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-semibold bg-[#5FD136]/20 text-[#27851B] rounded-full">
                             <CheckCircle2 className="w-3 h-3" />
                             Liquidado
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold bg-amber-100 text-amber-800 rounded-full">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-semibold bg-amber-100 text-amber-800 rounded-full">
                             <Clock className="w-3 h-3" />
                             Activo
                           </span>
@@ -262,7 +281,7 @@ export default async function ClienteDetallePage({
 
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-500">
                         <span className="inline-flex items-center gap-1">
-                          <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                          <Calendar className="w-3.5 h-3.5 text-[#09359A]" />
                           Compra: {formatFecha(cob.fechaCompra)}
                         </span>
 
@@ -278,7 +297,7 @@ export default async function ClienteDetallePage({
                                 ultimoCambio.motivo ||
                                 `Antes era ${ultimoCambio.modalidadAnterior.nombre}`
                               }
-                              className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-200/80 rounded-full"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium bg-blue-50 text-[#09359A] border border-blue-200/80 rounded-full"
                             >
                               <History className="w-3 h-3" />
                               Antes: {ultimoCambio.modalidadAnterior.nombre}
@@ -300,9 +319,19 @@ export default async function ClienteDetallePage({
 
                         {cob.costo !== null && (
                           <span>
-                            Costo: <strong>{formatGuaranies(cob.costo)}</strong> • Ganancia:{" "}
-                            <strong className="text-emerald-700">
-                              {formatGuaranies(cob.precio - cob.costo)}
+                            Costo:{" "}
+                            <strong>
+                              <MontoPrivado
+                                valorFormateado={formatGuaranies(cob.costo)}
+                                mascara="Gs. ******"
+                              />
+                            </strong>{" "}
+                            • Ganancia:{" "}
+                            <strong className="text-[#27851B]">
+                              <MontoPrivado
+                                valorFormateado={formatGuaranies(cob.precio - cob.costo)}
+                                mascara="Gs. ******"
+                              />
                             </strong>
                           </span>
                         )}
@@ -324,7 +353,7 @@ export default async function ClienteDetallePage({
                         </span>
                         <span
                           className={`text-base font-bold ${
-                            cob.pendiente > 0 ? "text-amber-700" : "text-emerald-700"
+                            cob.pendiente > 0 ? "text-amber-700" : "text-[#27851B]"
                           }`}
                         >
                           Saldo: {formatGuaranies(cob.pendiente)}
@@ -344,20 +373,23 @@ export default async function ClienteDetallePage({
                     </div>
                   </div>
 
-                  {/* Barra de Progreso */}
+                  {/* Barra de Progreso con Degradado Oficial */}
                   <div className="w-full bg-slate-100 h-1.5">
                     <div
-                      className={`h-1.5 transition-all ${
-                        estaPagado ? "bg-emerald-500" : "bg-amber-500"
-                      }`}
-                      style={{ width: `${cob.porcentaje}%` }}
+                      className="h-1.5 transition-all"
+                      style={{
+                        width: `${cob.porcentaje}%`,
+                        background: estaPagado
+                          ? "linear-gradient(90deg, #09359A 0%, #5FD136 100%)"
+                          : "#f59e0b",
+                      }}
                     />
                   </div>
 
                   {/* Tabla de Recibos / Pagos Realizados */}
                   <div className="bg-slate-50/50 p-4">
                     <h4 className="text-xs font-semibold text-slate-600 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
-                      <Receipt className="w-3.5 h-3.5 text-slate-400" />
+                      <Receipt className="w-3.5 h-3.5 text-[#09359A]" />
                       Pagos Registrados ({cob.cobros.length})
                     </h4>
 
@@ -366,7 +398,7 @@ export default async function ClienteDetallePage({
                         Sin pagos registrados para esta operacion.
                       </p>
                     ) : (
-                      <div className="overflow-x-auto bg-white rounded-lg border border-slate-200/80">
+                      <div className="overflow-x-auto bg-white rounded-xl border border-slate-200/80">
                         <table className="w-full text-left border-collapse text-xs">
                           <thead>
                             <tr className="border-b border-slate-200 bg-slate-50 text-slate-500 uppercase">
@@ -378,7 +410,7 @@ export default async function ClienteDetallePage({
                           </thead>
                           <tbody className="divide-y divide-slate-100">
                             {cob.cobros.map((pago) => (
-                              <tr key={pago.id} className="hover:bg-slate-50/80">
+                              <tr key={pago.id} className="hover:bg-blue-50/30">
                                 <td className="py-2 px-3 text-slate-600 whitespace-nowrap">
                                   {formatFecha(pago.fechaCobro)}
                                 </td>
@@ -390,7 +422,7 @@ export default async function ClienteDetallePage({
                                     ? formatGuaranies(pago.cargoExtra)
                                     : "-"}
                                 </td>
-                                <td className="py-2 px-3 text-right font-semibold text-emerald-700 whitespace-nowrap">
+                                <td className="py-2 px-3 text-right font-semibold text-[#27851B] whitespace-nowrap">
                                   +{formatGuaranies(pago.monto)}
                                 </td>
                               </tr>

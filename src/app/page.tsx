@@ -85,7 +85,7 @@ export default async function DashboardPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <BotonPrivacidadGlobal className="!bg-white/15 !text-white !border-white/25 hover:!bg-white/25" />
+            
             <Link
               href="/clientes"
               className="px-4 py-2 text-xs font-semibold bg-white text-[#061B49] rounded-xl hover:bg-blue-50 transition-colors shadow-sm"

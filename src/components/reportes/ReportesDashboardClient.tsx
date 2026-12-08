@@ -119,30 +119,42 @@ export function ReportesDashboardClient({
 
   return (
     <div className="space-y-6">
-      {/* Encabezado */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      {/* Encabezado con Paleta Oficial FinanPy */}
+      <div
+        className="rounded-2xl p-5 text-white shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
+        style={{
+          background:
+            "linear-gradient(120deg, #061B49 0%, #093B9E 65%, #3EB844 100%)",
+        }}
+      >
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Reportes y Analytics</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="text-xl sm:text-2xl font-bold text-white">
+            Reportes y Analytics
+          </h1>
+          <p className="text-xs sm:text-sm text-blue-100/90">
             Visualiza ingresos, rentabilidad por articulo y cuadre diario de caja
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-          {tab === "analytics" && <BotonPrivacidadGlobal />}
+          
 
-          {/* Selector de Pestanas Intuitivo */}
-          <div className="inline-flex p-1 bg-slate-200/70 rounded-xl">
+          {/* Selector de Pestanas */}
+          <div className="inline-flex p-1 bg-white/15 backdrop-blur-xs border border-white/20 rounded-xl">
             <button
               type="button"
               onClick={() => handleCambiarTab("analytics")}
               className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
                 tab === "analytics"
-                  ? "bg-white text-slate-900 shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
+                  ? "bg-white text-[#061B49] shadow-sm"
+                  : "text-blue-100 hover:text-white"
               }`}
             >
-              <BarChart3 className="w-3.5 h-3.5 text-emerald-600" />
+              <BarChart3
+                className={`w-3.5 h-3.5 ${
+                  tab === "analytics" ? "text-[#27851B]" : "text-[#7CE84B]"
+                }`}
+              />
               Resumen Visual
             </button>
             <button
@@ -150,11 +162,15 @@ export function ReportesDashboardClient({
               onClick={() => handleCambiarTab("productos")}
               className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
                 tab === "productos"
-                  ? "bg-white text-slate-900 shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
+                  ? "bg-white text-[#061B49] shadow-sm"
+                  : "text-blue-100 hover:text-white"
               }`}
             >
-              <Award className="w-3.5 h-3.5 text-amber-500" />
+              <Award
+                className={`w-3.5 h-3.5 ${
+                  tab === "productos" ? "text-amber-600" : "text-amber-300"
+                }`}
+              />
               Productos
             </button>
             <button
@@ -162,11 +178,15 @@ export function ReportesDashboardClient({
               onClick={() => handleCambiarTab("caja")}
               className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
                 tab === "caja"
-                  ? "bg-white text-slate-900 shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
+                  ? "bg-white text-[#061B49] shadow-sm"
+                  : "text-blue-100 hover:text-white"
               }`}
             >
-              <Wallet className="w-3.5 h-3.5 text-blue-600" />
+              <Wallet
+                className={`w-3.5 h-3.5 ${
+                  tab === "caja" ? "text-[#09359A]" : "text-blue-200"
+                }`}
+              />
               Cierre de Caja
             </button>
           </div>
@@ -176,14 +196,13 @@ export function ReportesDashboardClient({
       {/* PESTANA 1: RESUMEN VISUAL Y GRAFICOS INTERACTIVOS */}
       {tab === "analytics" && (
         <div className="space-y-6">
-          {/* 4 KPIs Principales con Privacidad (Solo en Resumen Visual) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
               <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
                 <span>Ganancia Neta Total</span>
-                <TrendingUp className="w-4 h-4 text-emerald-600" />
+                <TrendingUp className="w-4 h-4 text-[#35A839]" />
               </div>
-              <p className="mt-2 text-2xl font-bold text-emerald-700">
+              <p className="mt-2 text-2xl font-bold text-[#27851B]">
                 <MontoPrivado
                   valorFormateado={gs(reporte.kpisGlobales.gananciaNetaHistorica)}
                 />
@@ -194,10 +213,10 @@ export function ReportesDashboardClient({
               </p>
             </div>
 
-            <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
               <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
                 <span>Recuperacion de Cartera</span>
-                <PieIcon className="w-4 h-4 text-indigo-600" />
+                <PieIcon className="w-4 h-4 text-[#09359A]" />
               </div>
               <p className="mt-2 text-2xl font-bold text-slate-900">
                 {reporte.kpisGlobales.tasaRecuperacionGlobal}%
@@ -211,10 +230,10 @@ export function ReportesDashboardClient({
               </p>
             </div>
 
-            <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
               <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
                 <span>Venta / Cuota Promedio</span>
-                <BarChart3 className="w-4 h-4 text-blue-600" />
+                <BarChart3 className="w-4 h-4 text-[#09359A]" />
               </div>
               <p className="mt-2 text-2xl font-bold text-slate-900">
                 <MontoPrivado
@@ -232,24 +251,28 @@ export function ReportesDashboardClient({
 
             <div
               onClick={() => handleCambiarTab("caja")}
-              className="bg-emerald-950 text-white p-5 rounded-xl border border-emerald-900 shadow-sm cursor-pointer hover:bg-emerald-900 transition-colors"
+              className="text-white p-5 rounded-2xl border border-[#0D2E73] shadow-sm cursor-pointer hover:opacity-95 transition-opacity"
+              style={{
+                background:
+                  "linear-gradient(135deg, #061B49 0%, #09359A 65%, #269E68 100%)",
+              }}
             >
-              <div className="flex items-center justify-between text-emerald-300 text-xs font-semibold uppercase">
+              <div className="flex items-center justify-between text-blue-100 text-xs font-semibold uppercase">
                 <span>Caja Periodo Seleccionado</span>
-                <Banknote className="w-4 h-4 text-emerald-400" />
+                <Banknote className="w-4 h-4 text-[#7CE84B]" />
               </div>
               <p className="mt-2 text-2xl font-bold">
                 <MontoPrivado
                   valorFormateado={gs(reporte.rango.totalCobradoRango)}
                 />
               </p>
-              <p className="mt-1 text-xs text-emerald-300">
+              <p className="mt-1 text-xs text-[#7CE84B] font-medium">
                 {reporte.rango.cantidadPagosRango} recibos • Clic para auditar
               </p>
             </div>
           </div>
 
-          <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div>
                 <h2 className="font-semibold text-slate-900">
@@ -261,11 +284,11 @@ export function ReportesDashboardClient({
               </div>
               <div className="flex items-center gap-4 text-xs">
                 <span className="flex items-center gap-1.5 text-slate-600">
-                  <span className="w-3 h-3 rounded bg-slate-800 inline-block" />
+                  <span className="w-3 h-3 rounded bg-[#061B49] inline-block" />
                   Vendido
                 </span>
                 <span className="flex items-center gap-1.5 text-slate-600">
-                  <span className="w-3 h-3 rounded bg-emerald-500 inline-block" />
+                  <span className="w-3 h-3 rounded bg-[#5FD136] inline-block" />
                   Cobrado
                 </span>
               </div>
@@ -291,20 +314,20 @@ export function ReportesDashboardClient({
                   <Tooltip
                     formatter={(value) => gs(Number(value ?? 0))}
                     contentStyle={{
-                      borderRadius: "10px",
+                      borderRadius: "12px",
                       border: "1px solid #e2e8f0",
                       fontSize: "12px",
                     }}
                   />
-                  <Bar dataKey="Vendido" fill="#1e293b" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="Cobrado" fill="#10b981" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="Vendido" fill="#061B49" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="Cobrado" fill="#5FD136" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
               <h2 className="font-semibold text-slate-900 mb-1">
                 Mejores Dias para Cobrar en la Calle
               </h2>
@@ -335,7 +358,7 @@ export function ReportesDashboardClient({
                         payload?.[0]?.payload?.diaCompleto || ""
                       }
                       contentStyle={{
-                        borderRadius: "10px",
+                        borderRadius: "12px",
                         border: "1px solid #e2e8f0",
                         fontSize: "12px",
                       }}
@@ -344,7 +367,7 @@ export function ReportesDashboardClient({
                       {dataDias.map((entry, idx) => (
                         <Cell
                           key={`cell-${idx}`}
-                          fill={entry.Recaudado === maxDia ? "#10b981" : "#3b82f6"}
+                          fill={entry.Recaudado === maxDia ? "#5FD136" : "#09359A"}
                         />
                       ))}
                     </Bar>
@@ -353,7 +376,7 @@ export function ReportesDashboardClient({
               </div>
             </div>
 
-            <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
+            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
               <div>
                 <h2 className="font-semibold text-slate-900 mb-1">
                   Planes de Pago Preferidos
@@ -382,8 +405,12 @@ export function ReportesDashboardClient({
                       </div>
                       <div className="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
                         <div
-                          className="bg-emerald-600 h-2.5 rounded-full"
-                          style={{ width: `${Math.max(3, mod.porcentajeCartera)}%` }}
+                          className="h-2.5 rounded-full"
+                          style={{
+                            width: `${Math.max(3, mod.porcentajeCartera)}%`,
+                            background:
+                              "linear-gradient(90deg, #09359A 0%, #269E68 55%, #5FD136 100%)",
+                          }}
                         />
                       </div>
                     </div>
@@ -391,9 +418,9 @@ export function ReportesDashboardClient({
                 </div>
               </div>
 
-              <div className="mt-6 p-3.5 bg-slate-50 rounded-lg border border-slate-100 text-xs text-slate-600 flex items-center justify-between">
+              <div className="mt-6 p-3.5 bg-slate-50 rounded-xl border border-slate-200/70 text-xs text-slate-600 flex items-center justify-between">
                 <span>Total colocado historico:</span>
-                <strong className="text-slate-900 text-sm">
+                <strong className="text-[#061B49] text-sm">
                   <MontoPrivado
                     valorFormateado={gs(reporte.kpisGlobales.totalVentasHistoricas)}
                   />
@@ -406,7 +433,7 @@ export function ReportesDashboardClient({
 
       {/* PESTANA 2: RANKING DE PRODUCTOS Y MARGENES */}
       {tab === "productos" && (
-        <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="font-semibold text-slate-900">
@@ -423,7 +450,7 @@ export function ReportesDashboardClient({
                 value={filtroProducto}
                 onChange={(e) => setFiltroProducto(e.target.value)}
                 placeholder="Filtrar articulo..."
-                className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
               />
             </div>
           </div>
@@ -442,7 +469,7 @@ export function ReportesDashboardClient({
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm">
                 {productosFiltrados.map((prod, idx) => (
-                  <tr key={prod.producto} className="hover:bg-slate-50/70">
+                  <tr key={prod.producto} className="hover:bg-blue-50/30">
                     <td className="py-3 px-4 text-xs font-bold text-slate-400">
                       {idx + 1}
                     </td>
@@ -450,7 +477,7 @@ export function ReportesDashboardClient({
                       {prod.producto}
                     </td>
                     <td className="py-3 px-4 text-center">
-                      <span className="px-2 py-0.5 text-xs font-semibold bg-slate-100 text-slate-700 rounded-full">
+                      <span className="px-2.5 py-0.5 text-xs font-semibold bg-blue-50 text-[#09359A] rounded-full">
                         {prod.cantidadVendida}
                       </span>
                     </td>
@@ -461,7 +488,7 @@ export function ReportesDashboardClient({
                       {gs(prod.costoTotal)}
                     </td>
                     <td className="py-3 px-4 text-right whitespace-nowrap">
-                      <span className="text-xs font-bold text-emerald-700 block">
+                      <span className="text-xs font-bold text-[#27851B] block">
                         {gs(prod.gananciaTotal)}
                       </span>
                       <span className="text-[11px] text-slate-400">
@@ -479,7 +506,7 @@ export function ReportesDashboardClient({
       {/* PESTANA 3: CIERRE DE CAJA DIARIO Y EXPORTACION EXCEL */}
       {tab === "caja" && (
         <div className="space-y-4">
-          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-end justify-between gap-4">
+          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-end justify-between gap-4">
             <form onSubmit={handleAplicarFiltro} className="flex flex-wrap items-end gap-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">
@@ -490,7 +517,7 @@ export function ReportesDashboardClient({
                   name="desde"
                   value={desde}
                   onChange={(e) => setDesde(e.target.value)}
-                  className="px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                 />
               </div>
 
@@ -503,14 +530,14 @@ export function ReportesDashboardClient({
                   name="hasta"
                   value={hasta}
                   onChange={(e) => setHasta(e.target.value)}
-                  className="px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={isPending}
-                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-colors disabled:opacity-60"
+                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold bg-[#061B49] text-white rounded-xl hover:bg-[#09359A] transition-colors disabled:opacity-60"
               >
                 <Filter className="w-4 h-4" />
                 {isPending ? "Filtrando..." : "Aplicar"}
@@ -522,7 +549,7 @@ export function ReportesDashboardClient({
                 type="button"
                 onClick={() => handleRangoRapido(hoyIso, hoyIso)}
                 disabled={isPending}
-                className="px-3 py-2 text-xs font-medium bg-slate-100 text-slate-700 rounded-lg hover:bg-slate-200 disabled:opacity-60"
+                className="px-3 py-2 text-xs font-semibold bg-slate-100 text-slate-700 rounded-xl hover:bg-blue-50 hover:text-[#09359A] disabled:opacity-60"
               >
                 Hoy
               </button>
@@ -530,7 +557,7 @@ export function ReportesDashboardClient({
                 type="button"
                 onClick={() => handleRangoRapido(primerDiaMesIso, hoyIso)}
                 disabled={isPending}
-                className="px-3 py-2 text-xs font-medium bg-slate-100 text-slate-700 rounded-lg hover:bg-slate-200 disabled:opacity-60"
+                className="px-3 py-2 text-xs font-semibold bg-slate-100 text-slate-700 rounded-xl hover:bg-blue-50 hover:text-[#09359A] disabled:opacity-60"
               >
                 Este Mes
               </button>
@@ -543,18 +570,18 @@ export function ReportesDashboardClient({
           </div>
 
           <div
-            className={`bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden transition-opacity ${
+            className={`bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden transition-opacity ${
               isPending ? "opacity-60" : "opacity-100"
             }`}
           >
             <div className="p-4 border-b border-slate-100 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Receipt className="w-4 h-4 text-emerald-600" />
+                <Receipt className="w-4 h-4 text-[#09359A]" />
                 <span className="font-semibold text-slate-900 text-sm">
                   Movimientos del {reporte.rango.desde} al {reporte.rango.hasta}
                 </span>
               </div>
-              <span className="text-sm font-bold text-emerald-700">
+              <span className="text-sm font-bold text-[#27851B]">
                 Total: {gs(reporte.rango.totalCobradoRango)}
               </span>
             </div>
@@ -579,14 +606,14 @@ export function ReportesDashboardClient({
                     </tr>
                   ) : (
                     reporte.rango.cobrosDetalle.map((cobro) => (
-                      <tr key={cobro.id} className="hover:bg-slate-50/70">
+                      <tr key={cobro.id} className="hover:bg-blue-50/30">
                         <td className="py-3 px-4 text-xs text-slate-600 whitespace-nowrap">
                           {new Date(cobro.fechaCobro).toLocaleDateString("es-PY")}
                         </td>
                         <td className="py-3 px-4">
                           <Link
                             href={`/clientes/${cobro.clienteId}`}
-                            className="font-medium text-slate-900 hover:text-emerald-700"
+                            className="font-medium text-slate-900 hover:text-[#09359A]"
                           >
                             {cobro.clienteNombre}
                           </Link>
@@ -597,7 +624,7 @@ export function ReportesDashboardClient({
                         <td className="py-3 px-4 text-xs text-slate-400">
                           {cobro.observacion || "-"}
                         </td>
-                        <td className="py-3 px-4 text-right font-semibold text-emerald-700 whitespace-nowrap">
+                        <td className="py-3 px-4 text-right font-semibold text-[#27851B] whitespace-nowrap">
                           +{gs(cobro.monto)}
                         </td>
                       </tr>

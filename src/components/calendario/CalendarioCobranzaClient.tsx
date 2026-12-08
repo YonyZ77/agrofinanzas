@@ -73,7 +73,6 @@ export function CalendarioCobranzaClient({
   );
   const [diaSeleccionado, setDiaSeleccionado] = useState<string>(resumen.hoyIso);
 
-  // Agrupar cuotas por fecha YYYY-MM-DD para pintar puntos en el calendario
   const mapaPorFecha = useMemo(() => {
     const map = new Map<string, CuotaProgramada[]>();
     for (const item of resumen.todasProgramadas) {
@@ -84,13 +83,11 @@ export function CalendarioCobranzaClient({
     return map;
   }, [resumen.todasProgramadas]);
 
-  // Construir celdas del mes (Lunes a Domingo)
   const celdasMes = useMemo(() => {
     const primerDia = new Date(Date.UTC(anioActual, mesActual, 1));
     const ultimoDia = new Date(Date.UTC(anioActual, mesActual + 1, 0));
     const totalDias = ultimoDia.getUTCDate();
 
-    // Convertir Sunday=0..Saturday=6 a Monday=0..Sunday=6
     const offsetInicio = (primerDia.getUTCDay() + 6) % 7;
 
     const celdas: Array<{ fechaIso: string | null; diaNumero: number | null }> = [];
@@ -122,28 +119,38 @@ export function CalendarioCobranzaClient({
 
   return (
     <div className="space-y-5">
-      {/* Encabezado + Switch de Vista */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      {/* Encabezado con Paleta Oficial FinanPy */}
+      <div
+        className="rounded-2xl p-5 text-white shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+        style={{
+          background:
+            "linear-gradient(120deg, #061B49 0%, #093B9E 65%, #3EB844 100%)",
+        }}
+      >
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
+          <h1 className="text-xl sm:text-2xl font-bold text-white">
             Calendario y Alertas de Cobro
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500">
+          <p className="text-xs sm:text-sm text-blue-100/90">
             Vencimientos de cuotas, clientes en mora y ruta diaria de cobranza
           </p>
         </div>
 
-        <div className="inline-flex p-1 bg-slate-200/70 rounded-xl self-start sm:self-auto">
+        <div className="inline-flex p-1 bg-white/15 backdrop-blur-xs border border-white/20 rounded-xl self-start sm:self-auto">
           <button
             type="button"
             onClick={() => setVista("agenda")}
             className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
               vista === "agenda"
-                ? "bg-white text-slate-900 shadow-sm"
-                : "text-slate-600 hover:text-slate-900"
+                ? "bg-white text-[#061B49] shadow-sm"
+                : "text-blue-100 hover:text-white"
             }`}
           >
-            <ListFilter className="w-3.5 h-3.5 text-emerald-600" />
+            <ListFilter
+              className={`w-3.5 h-3.5 ${
+                vista === "agenda" ? "text-[#27851B]" : "text-[#7CE84B]"
+              }`}
+            />
             Alertas y Ruta
           </button>
           <button
@@ -151,11 +158,15 @@ export function CalendarioCobranzaClient({
             onClick={() => setVista("calendario")}
             className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
               vista === "calendario"
-                ? "bg-white text-slate-900 shadow-sm"
-                : "text-slate-600 hover:text-slate-900"
+                ? "bg-white text-[#061B49] shadow-sm"
+                : "text-blue-100 hover:text-white"
             }`}
           >
-            <CalendarIcon className="w-3.5 h-3.5 text-blue-600" />
+            <CalendarIcon
+              className={`w-3.5 h-3.5 ${
+                vista === "calendario" ? "text-[#09359A]" : "text-blue-200"
+              }`}
+            />
             Calendario Mensual
           </button>
         </div>
@@ -169,9 +180,9 @@ export function CalendarioCobranzaClient({
             setVista("agenda");
             setFiltroAgenda("ATRASADO");
           }}
-          className={`p-4 rounded-xl border text-left transition-all ${
+          className={`p-4 rounded-2xl border text-left transition-all ${
             vista === "agenda" && filtroAgenda === "ATRASADO"
-              ? "bg-rose-50/90 border-rose-400 ring-2 ring-rose-500/20"
+              ? "bg-rose-50/90 border-rose-400 ring-2 ring-rose-500/20 shadow-sm"
               : "bg-white border-slate-200 hover:border-rose-300"
           }`}
         >
@@ -193,20 +204,20 @@ export function CalendarioCobranzaClient({
             setVista("agenda");
             setFiltroAgenda("HOY");
           }}
-          className={`p-4 rounded-xl border text-left transition-all ${
+          className={`p-4 rounded-2xl border text-left transition-all ${
             vista === "agenda" && filtroAgenda === "HOY"
-              ? "bg-emerald-50/90 border-emerald-500 ring-2 ring-emerald-500/20"
-              : "bg-white border-slate-200 hover:border-emerald-300"
+              ? "bg-[#5FD136]/15 border-[#35A839] ring-2 ring-[#5FD136]/30 shadow-sm"
+              : "bg-white border-slate-200 hover:border-[#35A839]/50"
           }`}
         >
-          <div className="flex items-center justify-between text-xs font-semibold uppercase text-emerald-700">
+          <div className="flex items-center justify-between text-xs font-semibold uppercase text-[#27851B]">
             <span>Vencen Hoy</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+            <CheckCircle2 className="w-4 h-4 text-[#27851B]" />
           </div>
-          <p className="mt-1.5 text-xl sm:text-2xl font-bold text-emerald-800">
+          <p className="mt-1.5 text-xl sm:text-2xl font-bold text-[#1E6B14]">
             {gs(resumen.totales.montoHoy)}
           </p>
-          <p className="mt-0.5 text-xs text-emerald-700 font-medium">
+          <p className="mt-0.5 text-xs text-[#27851B] font-medium">
             {resumen.hoy.length} cobro(s) programados hoy
           </p>
         </button>
@@ -217,15 +228,15 @@ export function CalendarioCobranzaClient({
             setVista("agenda");
             setFiltroAgenda("PROXIMO");
           }}
-          className={`p-4 rounded-xl border text-left transition-all ${
+          className={`p-4 rounded-2xl border text-left transition-all ${
             vista === "agenda" && filtroAgenda === "PROXIMO"
-              ? "bg-blue-50/90 border-blue-400 ring-2 ring-blue-500/20"
-              : "bg-white border-slate-200 hover:border-blue-300"
+              ? "bg-blue-50/90 border-[#09359A] ring-2 ring-[#09359A]/20 shadow-sm"
+              : "bg-white border-slate-200 hover:border-[#09359A]/40"
           }`}
         >
-          <div className="flex items-center justify-between text-xs font-semibold uppercase text-blue-700">
+          <div className="flex items-center justify-between text-xs font-semibold uppercase text-[#09359A]">
             <span>Proximos 7 Dias</span>
-            <Clock className="w-4 h-4 text-blue-600" />
+            <Clock className="w-4 h-4 text-[#09359A]" />
           </div>
           <p className="mt-1.5 text-xl sm:text-2xl font-bold text-slate-900">
             {gs(resumen.totales.montoProximos7Dias)}
@@ -236,9 +247,7 @@ export function CalendarioCobranzaClient({
         </button>
       </div>
 
-      {/* ========================================================= */}
-      {/* VISTA 1: AGENDA DE ALERTAS Y RUTA DE COBRO                */}
-      {/* ========================================================= */}
+      {/* VISTA 1: AGENDA DE ALERTAS Y RUTA DE COBRO */}
       {vista === "agenda" && (
         <div className="space-y-3">
           <div className="flex items-center justify-between px-1">
@@ -270,13 +279,13 @@ export function CalendarioCobranzaClient({
                 return (
                   <div
                     key={`${item.cobranzaId}-${item.cuotaNumero}`}
-                    className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between gap-3"
+                    className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between gap-3 hover:border-[#09359A]/30 transition-colors"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <Link
                           href={`/clientes/${item.clienteId}`}
-                          className="font-bold text-slate-900 text-sm hover:text-emerald-700 block truncate"
+                          className="font-bold text-slate-900 text-sm hover:text-[#09359A] block truncate"
                         >
                           {item.clienteNombre}
                         </Link>
@@ -288,7 +297,7 @@ export function CalendarioCobranzaClient({
                         </p>
                         {item.clienteDireccion && (
                           <p className="text-[11px] text-slate-400 mt-1 flex items-center gap-1 truncate">
-                            <MapPin className="w-3 h-3 shrink-0" />
+                            <MapPin className="w-3 h-3 shrink-0 text-[#09359A]" />
                             <span className="truncate">{item.clienteDireccion}</span>
                           </p>
                         )}
@@ -299,11 +308,11 @@ export function CalendarioCobranzaClient({
                           Atraso {atrasoDias}d
                         </span>
                       ) : item.diasDiferencia === 0 ? (
-                        <span className="px-2 py-0.5 text-[11px] font-bold bg-emerald-100 text-emerald-800 rounded-full shrink-0">
+                        <span className="px-2 py-0.5 text-[11px] font-bold bg-[#5FD136]/20 text-[#27851B] rounded-full shrink-0">
                           Hoy
                         </span>
                       ) : (
-                        <span className="px-2 py-0.5 text-[11px] font-semibold bg-blue-100 text-blue-800 rounded-full shrink-0">
+                        <span className="px-2 py-0.5 text-[11px] font-semibold bg-blue-50 text-[#09359A] border border-blue-200 rounded-full shrink-0">
                           En {item.diasDiferencia}d
                         </span>
                       )}
@@ -326,7 +335,7 @@ export function CalendarioCobranzaClient({
                             target="_blank"
                             rel="noopener noreferrer"
                             title="Enviar recordatorio por WhatsApp"
-                            className="inline-flex items-center gap-1 px-2.5 py-2 text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg hover:bg-emerald-100"
+                            className="inline-flex items-center gap-1 px-2.5 py-2 text-xs font-semibold bg-[#5FD136]/15 text-[#27851B] border border-[#5FD136]/40 rounded-lg hover:bg-[#5FD136]/25"
                           >
                             <MessageCircle className="w-3.5 h-3.5" />
                             <span className="hidden sm:inline">Avisar</span>
@@ -350,12 +359,9 @@ export function CalendarioCobranzaClient({
         </div>
       )}
 
-      {/* ========================================================= */}
-      {/* VISTA 2: CALENDARIO MENSUAL INTERACTIVO                   */}
-      {/* ========================================================= */}
+      {/* VISTA 2: CALENDARIO MENSUAL INTERACTIVO */}
       {vista === "calendario" && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          {/* Cuadricula del Mes */}
           <div className="lg:col-span-2 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-base sm:text-lg font-bold text-slate-900">
@@ -377,7 +383,7 @@ export function CalendarioCobranzaClient({
                     setMesActual(m - 1);
                     setDiaSeleccionado(resumen.hoyIso);
                   }}
-                  className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700"
+                  className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 hover:bg-slate-50 text-[#09359A]"
                 >
                   Hoy
                 </button>
@@ -391,7 +397,6 @@ export function CalendarioCobranzaClient({
               </div>
             </div>
 
-            {/* Cabecera Dias */}
             <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-slate-400 uppercase mb-2">
               {DIAS_CORTOS.map((d) => (
                 <div key={d} className="py-1">
@@ -400,7 +405,6 @@ export function CalendarioCobranzaClient({
               ))}
             </div>
 
-            {/* Dias del Mes */}
             <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
               {celdasMes.map((celda, idx) => {
                 if (!celda.fechaIso || !celda.diaNumero) {
@@ -419,10 +423,10 @@ export function CalendarioCobranzaClient({
                     onClick={() => setDiaSeleccionado(celda.fechaIso!)}
                     className={`h-12 sm:h-16 rounded-xl border p-1.5 flex flex-col items-center justify-between transition-all ${
                       esSeleccionado
-                        ? "bg-slate-900 text-white border-slate-900 shadow-sm"
+                        ? "bg-[#061B49] text-white border-[#061B49] shadow-sm"
                         : esHoy
-                        ? "bg-emerald-50 border-emerald-400 text-emerald-900"
-                        : "bg-white border-slate-100 hover:border-slate-300 text-slate-700"
+                        ? "bg-[#5FD136]/15 border-[#35A839] text-[#1E6B14]"
+                        : "bg-white border-slate-100 hover:border-[#09359A]/40 text-slate-700"
                     }`}
                   >
                     <span className="text-xs font-bold">{celda.diaNumero}</span>
@@ -431,10 +435,10 @@ export function CalendarioCobranzaClient({
                       <span
                         className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold leading-tight ${
                           esSeleccionado
-                            ? "bg-emerald-500 text-white"
+                            ? "bg-[#5FD136] text-[#061B49]"
                             : tieneAtrasados
                             ? "bg-rose-100 text-rose-700"
-                            : "bg-blue-100 text-blue-700"
+                            : "bg-blue-100 text-[#09359A]"
                         }`}
                       >
                         {itemsDia.length}
@@ -446,7 +450,6 @@ export function CalendarioCobranzaClient({
             </div>
           </div>
 
-          {/* Detalle del Dia Seleccionado */}
           <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
             <div className="border-b border-slate-100 pb-3">
               <span className="text-[11px] font-semibold text-slate-400 uppercase block">
@@ -473,7 +476,7 @@ export function CalendarioCobranzaClient({
                       <div className="min-w-0">
                         <Link
                           href={`/clientes/${item.clienteId}`}
-                          className="text-xs font-bold text-slate-900 hover:text-emerald-700 block truncate"
+                          className="text-xs font-bold text-slate-900 hover:text-[#09359A] block truncate"
                         >
                           {item.clienteNombre}
                         </Link>
@@ -483,7 +486,7 @@ export function CalendarioCobranzaClient({
                       </div>
 
                       <div className="flex items-center justify-between gap-2 pt-1">
-                        <span className="text-xs font-bold text-emerald-700">
+                        <span className="text-xs font-bold text-[#27851B]">
                           {gs(item.montoCuota)}
                         </span>
 
@@ -493,7 +496,7 @@ export function CalendarioCobranzaClient({
                               href={waUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="p-1.5 rounded-lg bg-white text-emerald-700 border border-emerald-200 hover:bg-emerald-50"
+                              className="p-1.5 rounded-lg bg-white text-[#27851B] border border-[#5FD136]/40 hover:bg-[#5FD136]/15"
                             >
                               <MessageCircle className="w-3.5 h-3.5" />
                             </a>

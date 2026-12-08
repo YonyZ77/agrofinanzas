@@ -77,13 +77,19 @@ export default async function CobranzasPage({
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      {/* Encabezado */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      {/* Encabezado con Paleta Oficial FinanPy */}
+      <div
+        className="rounded-2xl p-5 text-white shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+        style={{
+          background:
+            "linear-gradient(120deg, #061B49 0%, #093B9E 65%, #3EB844 100%)",
+        }}
+      >
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
+          <h1 className="text-xl sm:text-2xl font-bold text-white">
             Gestion de Cobranzas
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500">
+          <p className="text-xs sm:text-sm text-blue-100/90">
             Creditos activos, registro rapido de cuotas y nuevas ventas
           </p>
         </div>
@@ -101,7 +107,7 @@ export default async function CobranzasPage({
       <form
         action="/cobranzas"
         method="GET"
-        className="bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5"
+        className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5"
       >
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -110,7 +116,7 @@ export default async function CobranzasPage({
             name="q"
             defaultValue={query}
             placeholder="Buscar cliente, CI o producto..."
-            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
           />
         </div>
 
@@ -128,7 +134,7 @@ export default async function CobranzasPage({
 
           <button
             type="submit"
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-medium bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-colors shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-semibold bg-[#061B49] text-white rounded-xl hover:bg-[#09359A] transition-colors shrink-0"
           >
             <Filter className="w-4 h-4" />
             <span>Filtrar</span>
@@ -139,23 +145,23 @@ export default async function CobranzasPage({
       {/* Contador */}
       <div className="flex items-center justify-between px-1">
         <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-700">
-          <Wallet className="w-4 h-4 text-emerald-600" />
+          <Wallet className="w-4 h-4 text-[#09359A]" />
           <span>{filas.length} operaciones encontradas</span>
         </div>
         {query && (
           <Link
             href="/cobranzas"
-            className="text-xs font-medium text-emerald-700 hover:underline"
+            className="text-xs font-semibold text-[#09359A] hover:underline"
           >
             Limpiar filtros
           </Link>
         )}
       </div>
 
-      {/* VISTA MOVIL: Tarjetas Táctiles */}
+      {/* VISTA MOVIL: Tarjetas Tactiles */}
       <div className="md:hidden space-y-3">
         {filas.length === 0 ? (
-          <div className="bg-white p-8 rounded-xl border border-slate-200 text-center text-sm text-slate-500">
+          <div className="bg-white p-8 rounded-2xl border border-slate-200 text-center text-sm text-slate-500">
             No se encontraron cobranzas con estos filtros.
           </div>
         ) : (
@@ -164,13 +170,13 @@ export default async function CobranzasPage({
             return (
               <div
                 key={cob.id}
-                className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-3"
+                className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <Link
                       href={`/clientes/${cob.cliente.id}`}
-                      className="font-bold text-slate-900 text-sm hover:text-emerald-700 block truncate"
+                      className="font-bold text-slate-900 text-sm hover:text-[#09359A] block truncate"
                     >
                       {cob.cliente.nombre}
                     </Link>
@@ -184,12 +190,12 @@ export default async function CobranzasPage({
                   </div>
 
                   {estaPagado ? (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold bg-emerald-100 text-emerald-800 rounded-full shrink-0">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-semibold bg-[#5FD136]/20 text-[#27851B] rounded-full shrink-0">
                       <CheckCircle2 className="w-3 h-3" />
                       Liquidado
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold bg-amber-100 text-amber-800 rounded-full shrink-0">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-semibold bg-amber-100 text-amber-800 rounded-full shrink-0">
                       <Clock className="w-3 h-3" />
                       Activo
                     </span>
@@ -203,7 +209,7 @@ export default async function CobranzasPage({
                     </span>
                     <span
                       className={`text-base font-bold ${
-                        cob.saldoPendiente > 0 ? "text-amber-700" : "text-emerald-700"
+                        cob.saldoPendiente > 0 ? "text-amber-700" : "text-[#27851B]"
                       }`}
                     >
                       {formatGuaranies(cob.saldoPendiente)}
@@ -227,7 +233,7 @@ export default async function CobranzasPage({
       </div>
 
       {/* VISTA ESCRITORIO: Tabla Completa */}
-      <div className="hidden md:block bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="hidden md:block bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
@@ -253,11 +259,11 @@ export default async function CobranzasPage({
                     cob.estado === "PAGADO" || cob.saldoPendiente === 0;
 
                   return (
-                    <tr key={cob.id} className="hover:bg-slate-50/70">
+                    <tr key={cob.id} className="hover:bg-blue-50/30">
                       <td className="py-3 px-4">
                         <Link
                           href={`/clientes/${cob.cliente.id}`}
-                          className="font-semibold text-slate-900 hover:text-emerald-700 block"
+                          className="font-semibold text-slate-900 hover:text-[#09359A] block"
                         >
                           {cob.cliente.nombre}
                         </Link>
@@ -281,7 +287,7 @@ export default async function CobranzasPage({
                         <span className="text-xs font-semibold text-slate-800 block">
                           {formatGuaranies(cob.precio)}
                         </span>
-                        <span className="text-[11px] text-emerald-700">
+                        <span className="text-[11px] text-[#27851B] font-medium">
                           Pagado: {formatGuaranies(cob.totalPagado)}
                         </span>
                       </td>
@@ -300,7 +306,7 @@ export default async function CobranzasPage({
 
                       <td className="py-3 px-4 text-center whitespace-nowrap">
                         {estaPagado ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-800 rounded-full">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-semibold bg-[#5FD136]/20 text-[#27851B] rounded-full">
                             <CheckCircle2 className="w-3 h-3" />
                             Liquidado
                           </span>

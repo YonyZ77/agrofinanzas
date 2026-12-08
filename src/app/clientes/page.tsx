@@ -8,7 +8,6 @@ import {
   ChevronRight,
   ChevronLeft,
   MessageCircle,
-  Filter,
   CheckCircle2,
   Clock,
 } from "lucide-react";
@@ -34,20 +33,17 @@ export default async function ClientesPage({
   const pageParsed = parseInt(params.page || "1", 10);
   const paginaActual = Number.isFinite(pageParsed) && pageParsed > 0 ? pageParsed : 1;
 
-  // Filtro de búsqueda textual
   const whereBusqueda: any = query
     ? {
-      OR: [
-        { nombre: { contains: query, mode: "insensitive" } },
-        { ci: { contains: query, mode: "insensitive" } },
-        { telefono: { contains: query, mode: "insensitive" } },
-        { direccion: { contains: query, mode: "insensitive" } },
-      ],
-    }
+        OR: [
+          { nombre: { contains: query, mode: "insensitive" } },
+          { ci: { contains: query, mode: "insensitive" } },
+          { telefono: { contains: query, mode: "insensitive" } },
+          { direccion: { contains: query, mode: "insensitive" } },
+        ],
+      }
     : {};
 
-  // Traemos los clientes que coinciden con la búsqueda + resumen ligero de cobranzas
-  // para calcular conteos exactos (Total / Con deuda / Al día) y paginar de a 100
   const clientesBase = await prisma.cliente.findMany({
     where: whereBusqueda,
     orderBy: [{ nombre: "asc" }],
@@ -70,7 +66,6 @@ export default async function ClientesPage({
     },
   });
 
-  // Procesar saldos y clasificar cada cliente
   const clientesClasificados = clientesBase.map((c) => {
     let totalComprado = 0;
     let totalPagado = 0;
@@ -91,10 +86,11 @@ export default async function ClientesPage({
     const primerTelefono =
       c.telefono?.split("/")[0]?.replace(/[^\d]/g, "") || "";
     const whatsappUrl = primerTelefono
-      ? `https://wa.me/${primerTelefono.startsWith("0")
-        ? `595${primerTelefono.slice(1)}`
-        : primerTelefono
-      }`
+      ? `https://wa.me/${
+          primerTelefono.startsWith("0")
+            ? `595${primerTelefono.slice(1)}`
+            : primerTelefono
+        }`
       : null;
 
     return {
@@ -112,19 +108,16 @@ export default async function ClientesPage({
     };
   });
 
-  // Conteos globales (respetando búsqueda si existe)
   const totalCount = clientesClasificados.length;
   const activosCount = clientesClasificados.filter((c) => c.tieneDeuda).length;
   const alDiaCount = clientesClasificados.filter((c) => !c.tieneDeuda).length;
 
-  // Aplicar filtro de pestaña
   const filtrados = clientesClasificados.filter((c) => {
     if (estadoFiltro === "ACTIVOS") return c.tieneDeuda;
     if (estadoFiltro === "AL_DIA") return !c.tieneDeuda;
-    return true; // TODOS
+    return true;
   });
 
-  // Paginación de a 100
   const totalFiltrados = filtrados.length;
   const totalPaginas = Math.max(1, Math.ceil(totalFiltrados / POR_PAGINA));
   const paginaSegura = Math.min(paginaActual, totalPaginas);
@@ -132,7 +125,6 @@ export default async function ClientesPage({
   const fin = inicio + POR_PAGINA;
   const filas = filtrados.slice(inicio, fin);
 
-  // Helper para construir URLs conservando filtros
   const buildUrl = (nuevaPagina: number, nuevoEstado: FiltroEstado = estadoFiltro) => {
     const sp = new URLSearchParams();
     if (query) sp.set("q", query);
@@ -143,13 +135,19 @@ export default async function ClientesPage({
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      {/* Encabezado */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      {/* Encabezado con Paleta FinanPy */}
+      <div
+        className="rounded-2xl p-5 text-white shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+        style={{
+          background:
+            "linear-gradient(120deg, #061B49 0%, #093B9E 65%, #3EB844 100%)",
+        }}
+      >
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
+          <h1 className="text-xl sm:text-2xl font-bold text-white">
             Cartera de Clientes
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500">
+          <p className="text-xs sm:text-sm text-blue-100/90">
             Consulta fichas, saldos pendientes y contacto rapido por WhatsApp
           </p>
         </div>
@@ -159,14 +157,15 @@ export default async function ClientesPage({
         </div>
       </div>
 
-      {/* Pestañas de Resumen: Activos (Con saldo) / Al día / Total */}
+      {/* Pestanas de Resumen: Activos / Al dia / Total */}
       <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
         <Link
           href={buildUrl(1, "ACTIVOS")}
-          className={`p-3 sm:p-4 rounded-xl border transition-all ${estadoFiltro === "ACTIVOS"
+          className={`p-3 sm:p-4 rounded-2xl border transition-all ${
+            estadoFiltro === "ACTIVOS"
               ? "bg-amber-50/90 border-amber-400 ring-2 ring-amber-400/30 shadow-sm"
-              : "bg-white border-slate-200 hover:border-slate-300"
-            }`}
+              : "bg-white border-slate-200 hover:border-[#09359A]/40"
+          }`}
         >
           <div className="flex items-center justify-between">
             <span className="text-xs sm:text-sm font-semibold text-slate-600">
@@ -181,51 +180,54 @@ export default async function ClientesPage({
 
         <Link
           href={buildUrl(1, "AL_DIA")}
-          className={`p-3 sm:p-4 rounded-xl border transition-all ${estadoFiltro === "AL_DIA"
-              ? "bg-emerald-50/90 border-emerald-500 ring-2 ring-emerald-500/30 shadow-sm"
-              : "bg-white border-slate-200 hover:border-slate-300"
-            }`}
+          className={`p-3 sm:p-4 rounded-2xl border transition-all ${
+            estadoFiltro === "AL_DIA"
+              ? "bg-[#5FD136]/15 border-[#35A839] ring-2 ring-[#5FD136]/30 shadow-sm"
+              : "bg-white border-slate-200 hover:border-[#09359A]/40"
+          }`}
         >
           <div className="flex items-center justify-between">
             <span className="text-xs sm:text-sm font-semibold text-slate-600">
               Al dia
             </span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 hidden sm:block" />
+            <CheckCircle2 className="w-4 h-4 text-[#27851B] hidden sm:block" />
           </div>
-          <p className="text-lg sm:text-2xl font-bold text-emerald-700 mt-1">
+          <p className="text-lg sm:text-2xl font-bold text-[#27851B] mt-1">
             {alDiaCount}
           </p>
         </Link>
 
         <Link
           href={buildUrl(1, "TODOS")}
-          className={`p-3 sm:p-4 rounded-xl border transition-all ${estadoFiltro === "TODOS"
-              ? "bg-slate-900 text-white border-slate-900 shadow-sm"
-              : "bg-white border-slate-200 hover:border-slate-300 text-slate-900"
-            }`}
+          className={`p-3 sm:p-4 rounded-2xl border transition-all ${
+            estadoFiltro === "TODOS"
+              ? "bg-[#061B49] text-white border-[#061B49] shadow-sm"
+              : "bg-white border-slate-200 hover:border-[#09359A]/40 text-slate-900"
+          }`}
         >
           <div className="flex items-center justify-between">
             <span
-              className={`text-xs sm:text-sm font-semibold ${estadoFiltro === "TODOS" ? "text-slate-300" : "text-slate-600"
-                }`}
+              className={`text-xs sm:text-sm font-semibold ${
+                estadoFiltro === "TODOS" ? "text-blue-200" : "text-slate-600"
+              }`}
             >
               Total clientes
             </span>
             <Users
-              className={`w-4 h-4 hidden sm:block ${estadoFiltro === "TODOS" ? "text-slate-300" : "text-slate-500"
-                }`}
+              className={`w-4 h-4 hidden sm:block ${
+                estadoFiltro === "TODOS" ? "text-[#5FD136]" : "text-[#09359A]"
+              }`}
             />
           </div>
           <p className="text-lg sm:text-2xl font-bold mt-1">{totalCount}</p>
         </Link>
       </div>
 
-      {/* Buscador y Filtro */}
       {/* Buscador */}
       <form
         action="/clientes"
         method="GET"
-        className="bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5"
+        className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5"
       >
         <input type="hidden" name="estado" value={estadoFiltro} />
 
@@ -236,23 +238,23 @@ export default async function ClientesPage({
             name="q"
             defaultValue={query}
             placeholder="Buscar por nombre, CI, telefono o barrio..."
-            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
           />
         </div>
 
         <button
           type="submit"
-          className="inline-flex items-center justify-center gap-1.5 px-5 py-2 text-sm font-medium bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-colors shrink-0"
+          className="inline-flex items-center justify-center gap-1.5 px-5 py-2 text-sm font-semibold bg-[#061B49] text-white rounded-xl hover:bg-[#09359A] transition-colors shrink-0"
         >
           <Search className="w-4 h-4" />
           <span>Buscar</span>
         </button>
       </form>
 
-      {/* Contador de rango y paginación */}
+      {/* Contador de rango y paginacion */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-1">
         <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-700">
-          <Users className="w-4 h-4 text-emerald-600" />
+          <Users className="w-4 h-4 text-[#09359A]" />
           <span>
             {totalFiltrados === 0
               ? "Mostrando 0 clientes"
@@ -268,8 +270,11 @@ export default async function ClientesPage({
           )}
           {query && (
             <Link
-              href={buildUrl(1, estadoFiltro).replace(`q=${encodeURIComponent(query)}&`, "")}
-              className="text-xs font-medium text-emerald-700 hover:underline"
+              href={buildUrl(1, estadoFiltro).replace(
+                `q=${encodeURIComponent(query)}&`,
+                ""
+              )}
+              className="text-xs font-semibold text-[#09359A] hover:underline"
             >
               Limpiar busqueda
             </Link>
@@ -277,23 +282,23 @@ export default async function ClientesPage({
         </div>
       </div>
 
-      {/* VISTA MOVIL: Tarjetas Táctiles */}
+      {/* VISTA MOVIL: Tarjetas Tactiles */}
       <div className="md:hidden space-y-3">
         {filas.length === 0 ? (
-          <div className="bg-white p-8 rounded-xl border border-slate-200 text-center text-sm text-slate-500">
+          <div className="bg-white p-8 rounded-2xl border border-slate-200 text-center text-sm text-slate-500">
             No se encontraron clientes con estos criterios.
           </div>
         ) : (
           filas.map((c) => (
             <div
               key={c.id}
-              className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-3"
+              className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <Link
                     href={`/clientes/${c.id}`}
-                    className="font-bold text-slate-900 text-sm hover:text-emerald-700 block truncate"
+                    className="font-bold text-slate-900 text-sm hover:text-[#09359A] block truncate"
                   >
                     {c.nombre}
                   </Link>
@@ -326,7 +331,7 @@ export default async function ClientesPage({
                     {c.creditosActivos} activo{c.creditosActivos > 1 ? "s" : ""}
                   </span>
                 ) : (
-                  <span className="px-2 py-0.5 text-[11px] font-semibold bg-emerald-100 text-emerald-700 rounded-full shrink-0">
+                  <span className="px-2 py-0.5 text-[11px] font-semibold bg-[#5FD136]/20 text-[#27851B] rounded-full shrink-0">
                     Al dia
                   </span>
                 )}
@@ -338,8 +343,9 @@ export default async function ClientesPage({
                     Saldo pendiente
                   </span>
                   <span
-                    className={`text-sm font-bold ${c.saldoPendiente > 0 ? "text-amber-700" : "text-emerald-700"
-                      }`}
+                    className={`text-sm font-bold ${
+                      c.saldoPendiente > 0 ? "text-amber-700" : "text-[#27851B]"
+                    }`}
                   >
                     {formatGuaranies(c.saldoPendiente)}
                   </span>
@@ -352,7 +358,7 @@ export default async function ClientesPage({
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={`WhatsApp de ${c.nombre}`}
-                      className="p-2 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
+                      className="p-2 rounded-xl bg-[#5FD136]/15 text-[#27851B] border border-[#5FD136]/40 hover:bg-[#5FD136]/25"
                     >
                       <MessageCircle className="w-4 h-4" />
                     </a>
@@ -360,7 +366,7 @@ export default async function ClientesPage({
 
                   <Link
                     href={`/clientes/${c.id}`}
-                    className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold bg-slate-900 text-white rounded-lg hover:bg-slate-800"
+                    className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold bg-[#061B49] text-white rounded-xl hover:bg-[#09359A]"
                   >
                     Ver Ficha
                     <ChevronRight className="w-3.5 h-3.5" />
@@ -373,7 +379,7 @@ export default async function ClientesPage({
       </div>
 
       {/* VISTA ESCRITORIO: Tabla Completa */}
-      <div className="hidden md:block bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="hidden md:block bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
@@ -396,7 +402,7 @@ export default async function ClientesPage({
                 </tr>
               ) : (
                 filas.map((c, idx) => (
-                  <tr key={c.id} className="hover:bg-slate-50/70">
+                  <tr key={c.id} className="hover:bg-blue-50/30">
                     <td className="py-3 px-4 text-xs text-slate-400 font-mono">
                       {inicio + idx + 1}
                     </td>
@@ -404,7 +410,7 @@ export default async function ClientesPage({
                     <td className="py-3 px-4">
                       <Link
                         href={`/clientes/${c.id}`}
-                        className="font-semibold text-slate-900 hover:text-emerald-700 block"
+                        className="font-semibold text-slate-900 hover:text-[#09359A] block"
                       >
                         {c.nombre}
                       </Link>
@@ -429,7 +435,7 @@ export default async function ClientesPage({
                           {c.creditosActivos} activo{c.creditosActivos > 1 ? "s" : ""}
                         </span>
                       ) : (
-                        <span className="px-2.5 py-0.5 text-xs font-semibold bg-emerald-50 text-emerald-700 rounded-full">
+                        <span className="px-2.5 py-0.5 text-xs font-semibold bg-[#5FD136]/20 text-[#27851B] rounded-full">
                           {c.totalCreditos > 0 ? "Al dia" : "Sin compras"}
                         </span>
                       )}
@@ -437,10 +443,9 @@ export default async function ClientesPage({
 
                     <td className="py-3 px-4 text-right whitespace-nowrap">
                       <span
-                        className={`text-sm font-bold ${c.saldoPendiente > 0
-                            ? "text-amber-700"
-                            : "text-emerald-700"
-                          }`}
+                        className={`text-sm font-bold ${
+                          c.saldoPendiente > 0 ? "text-amber-700" : "text-[#27851B]"
+                        }`}
                       >
                         {formatGuaranies(c.saldoPendiente)}
                       </span>
@@ -454,14 +459,14 @@ export default async function ClientesPage({
                             target="_blank"
                             rel="noopener noreferrer"
                             title="Abrir WhatsApp"
-                            className="p-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
+                            className="p-1.5 rounded-lg bg-[#5FD136]/15 text-[#27851B] border border-[#5FD136]/40 hover:bg-[#5FD136]/25"
                           >
                             <MessageCircle className="w-4 h-4" />
                           </a>
                         )}
                         <Link
                           href={`/clientes/${c.id}`}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-[#061B49] bg-white border border-slate-300 rounded-lg hover:bg-blue-50/50 hover:border-[#09359A]"
                         >
                           Ficha
                           <ChevronRight className="w-3.5 h-3.5" />
@@ -476,9 +481,9 @@ export default async function ClientesPage({
         </div>
       </div>
 
-      {/* Controles de Paginación (Bloques de 100) */}
+      {/* Controles de Paginacion (Bloques de 100) */}
       {totalPaginas > 1 && (
-        <div className="bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
           <p className="text-xs text-slate-500">
             Bloque <span className="font-semibold text-slate-800">{paginaSegura}</span> de{" "}
             <span className="font-semibold text-slate-800">{totalPaginas}</span> ({POR_PAGINA} por pagina)
@@ -504,10 +509,11 @@ export default async function ClientesPage({
               <Link
                 key={numPag}
                 href={buildUrl(numPag)}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${numPag === paginaSegura
-                    ? "bg-slate-900 text-white border-slate-900"
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${
+                  numPag === paginaSegura
+                    ? "bg-[#061B49] text-white border-[#061B49]"
                     : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
-                  }`}
+                }`}
               >
                 {numPag}
               </Link>

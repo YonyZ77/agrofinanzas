@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Lock, User, AlertCircle, CircleDollarSign } from "lucide-react";
+import { Lock, User, AlertCircle } from "lucide-react";
+import { FinanpyBrand } from "@/components/ui/FinanpyBrand";
 
 export default function LoginPage() {
   const [usuario, setUsuario] = useState("");
@@ -31,27 +32,36 @@ export default function LoginPage() {
 
       window.location.href = "/";
     } catch {
-      setError("No se pudo conectar con el servidor local");
+      setError("No se pudo conectar con el servidor");
       setCargando(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950 flex items-center justify-center p-4">
-      <div className="w-full max-w-sm bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
-        <div className="bg-slate-900 p-6 text-center">
-          <div className="w-12 h-12 rounded-xl bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 flex items-center justify-center mx-auto mb-3">
-            <CircleDollarSign className="w-7 h-7" />
-          </div>
-          <h1 className="text-xl font-bold text-white">FinanPy</h1>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Cobranza Digital • Acceso Autorizado
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      style={{
+        background:
+          "radial-gradient(circle at top right, #1953B8 0%, #061B49 55%, #030D26 100%)",
+      }}
+    >
+      <div className="w-full max-w-sm bg-white rounded-2xl shadow-2xl border border-white/15 overflow-hidden">
+        <div
+          className="p-6 text-center flex flex-col items-center"
+          style={{
+            background:
+              "linear-gradient(125deg, #061B49 0%, #093B9E 62%, #3EB844 100%)",
+          }}
+        >
+          <FinanpyBrand size="lg" showSubtitle darkBg />
+          <p className="text-xs text-blue-100/90 mt-3 font-medium">
+            Acceso Autorizado al Sistema
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {error && (
-            <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{error}</span>
             </div>
@@ -71,7 +81,7 @@ export default function LoginPage() {
                 value={usuario}
                 onChange={(e) => setUsuario(e.target.value)}
                 placeholder="Ingresa tu usuario"
-                className="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
               />
             </div>
           </div>
@@ -88,7 +98,7 @@ export default function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
               />
             </div>
           </div>
@@ -96,7 +106,11 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={cargando}
-            className="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold text-sm rounded-lg transition-colors shadow-sm"
+            className="w-full py-2.5 px-4 disabled:opacity-50 text-white font-semibold text-sm rounded-xl transition-opacity hover:opacity-95 shadow-md"
+            style={{
+              background:
+                "linear-gradient(90deg, #09359A 0%, #269E68 65%, #5FD136 100%)",
+            }}
           >
             {cargando ? "Verificando..." : "Ingresar al Sistema"}
           </button>
