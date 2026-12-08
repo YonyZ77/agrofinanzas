@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/MontoPrivado";
 import { TarjetaSaldoDeudores } from "@/components/dashboard/TarjetaSaldoDeudores";
 import { FinanpyBrand } from "@/components/ui/FinanpyBrand";
+export const dynamic = "force-dynamic";
 
 function generarLinkWhatsapp(
   telefono: string | null,
