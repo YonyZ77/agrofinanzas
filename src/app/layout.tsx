@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0f172a",
+  themeColor: "#061B49",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
@@ -36,7 +36,7 @@ export default function RootLayout({
   return (
     <html lang="es">
       <body
-        className={`${inter.className} bg-slate-50 text-slate-900 antialiased min-h-screen flex flex-col`}
+        className={`${inter.className} bg-[#F4F7FC] text-slate-900 antialiased min-h-screen flex flex-col`}
       >
         <UIProvider>
           <PrivacidadProvider>
