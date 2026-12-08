@@ -22,6 +22,9 @@ export interface DatosTicket {
   fecha: string;
   modalidad?: string;
   cantidadPagos?: number;
+  esContado?: boolean;
+  fechaPrimerPago?: string | null;
+  siguienteFechaCobro?: string | null;
   montoTotalVenta: number;
   montoAbonado: number;
   cargoExtra?: number;
@@ -43,10 +46,16 @@ function formatearTelefonoPy(telefono?: string | null): string | null {
 }
 
 export function construirTextoTicketWhatsapp(datos: DatosTicket): string {
+  const esVentaContado =
+    datos.tipo === "VENTA" &&
+    (datos.esContado ||
+      datos.modalidad?.toLowerCase() === "contado" ||
+      datos.saldoRestante === 0);
+
   const titulo =
     datos.tipo === "COBRO"
       ? "*COMPROBANTE DE PAGO - FINANPY*"
-      : datos.saldoRestante === 0
+      : esVentaContado
       ? "*COMPROBANTE DE COMPRA AL CONTADO - FINANPY*"
       : "*COMPROBANTE DE CREDITO - FINANPY*";
 
@@ -75,12 +84,17 @@ export function construirTextoTicketWhatsapp(datos: DatosTicket): string {
 
   if (datos.tipo === "VENTA") {
     lineas.push(`*Total Venta:* ${gs(datos.montoTotalVenta)}`);
-    if (datos.montoAbonado > 0) {
-      lineas.push(
-        `*${datos.saldoRestante === 0 ? "Pagado" : "Entrega Inicial"}:* ${gs(
-          datos.montoAbonado
-        )}`
-      );
+
+    if (esVentaContado) {
+      lineas.push(`*Pagado al Contado:* ${gs(datos.montoAbonado)}`);
+    } else {
+      lineas.push(`*Entrega Inicial:* ${gs(datos.montoAbonado)}`);
+      if (datos.fechaPrimerPago) {
+        lineas.push(`*Fecha 1er Pago:* ${datos.fechaPrimerPago}`);
+      }
+      if (datos.siguienteFechaCobro) {
+        lineas.push(`*Siguiente Cobro:* ${datos.siguienteFechaCobro}`);
+      }
     }
   } else {
     lineas.push(`*Monto Abonado:* ${gs(datos.montoAbonado)}`);
@@ -106,8 +120,16 @@ export function construirTextoTicketWhatsapp(datos: DatosTicket): string {
 }
 
 function generarImagenTicketPng(datos: DatosTicket): string {
+  const esVentaContado =
+    datos.tipo === "VENTA" &&
+    (datos.esContado ||
+      datos.modalidad?.toLowerCase() === "contado" ||
+      datos.saldoRestante === 0);
+
+  const esCredito = datos.tipo === "VENTA" && !esVentaContado;
   const width = 560;
-  const height = 740;
+  const height = esCredito ? 810 : 740;
+
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -138,7 +160,11 @@ function generarImagenTicketPng(datos: DatosTicket): string {
   ctx.fillStyle = "#7CE84B";
   ctx.font = "bold 13px sans-serif";
   ctx.fillText(
-    datos.tipo === "COBRO" ? "RECIBO DE PAGO" : "COMPROBANTE DE VENTA",
+    datos.tipo === "COBRO"
+      ? "RECIBO DE PAGO"
+      : esVentaContado
+      ? "COMPROBANTE DE VENTA CONTADO"
+      : "COMPROBANTE DE VENTA A CREDITO",
     36,
     108
   );
@@ -163,7 +189,13 @@ function generarImagenTicketPng(datos: DatosTicket): string {
   if (datos.clienteCi) dibujarFila("Cedula (CI):", datos.clienteCi);
   dibujarFila("Fecha:", datos.fecha);
   dibujarFila("Concepto:", datos.concepto);
-  if (datos.modalidad) dibujarFila("Modalidad:", datos.modalidad);
+  if (datos.modalidad) {
+    const planLabel =
+      datos.cantidadPagos && datos.cantidadPagos > 1
+        ? `${datos.modalidad} (${datos.cantidadPagos} cuotas)`
+        : datos.modalidad;
+    dibujarFila("Modalidad:", planLabel);
+  }
 
   // Linea punteada
   y += 8;
@@ -200,12 +232,20 @@ function generarImagenTicketPng(datos: DatosTicket): string {
 
   y += 104;
 
-  if (datos.tipo === "VENTA" && datos.montoAbonado > 0) {
-    dibujarFila(
-      datos.saldoRestante === 0 ? "Pagado al contado:" : "Entrega inicial:",
-      gs(datos.montoAbonado)
-    );
+  if (datos.tipo === "VENTA") {
+    if (esVentaContado) {
+      dibujarFila("Pagado al contado:", gs(datos.montoAbonado));
+    } else {
+      dibujarFila("Entrega inicial:", gs(datos.montoAbonado), true);
+      if (datos.fechaPrimerPago) {
+        dibujarFila("Fecha 1er pago:", datos.fechaPrimerPago, true);
+      }
+      if (datos.siguienteFechaCobro) {
+        dibujarFila("Siguiente cobro:", datos.siguienteFechaCobro, true);
+      }
+    }
   }
+
   if (datos.cargoExtra && datos.cargoExtra > 0) {
     dibujarFila("Cargo / Mora:", gs(datos.cargoExtra));
   }
@@ -225,7 +265,7 @@ function generarImagenTicketPng(datos: DatosTicket): string {
   ctx.font = "13px sans-serif";
   ctx.textAlign = "center";
   ctx.fillText(
-    "Gracias por su pago - Generado por FinanPy",
+    "Gracias por su preferencia - Generado por FinanPy",
     width / 2,
     height - 34
   );
@@ -244,6 +284,12 @@ export function TicketComprobanteModal({
   const [copiado, setCopiado] = useState(false);
   const [compartiendo, setCompartiendo] = useState(false);
   const [avisoPc, setAvisoPc] = useState(false);
+
+  const esVentaContado =
+    datos.tipo === "VENTA" &&
+    (datos.esContado ||
+      datos.modalidad?.toLowerCase() === "contado" ||
+      datos.saldoRestante === 0);
 
   const textoWhatsapp = construirTextoTicketWhatsapp(datos);
   const numeroWa = formatearTelefonoPy(datos.clienteTelefono);
@@ -266,7 +312,6 @@ export function TicketComprobanteModal({
         { type: "image/png" }
       );
 
-      // 1. Movil (Android / iOS): abre hoja nativa para elegir WhatsApp con la imagen adjunta
       if (
         typeof navigator !== "undefined" &&
         navigator.canShare &&
@@ -280,7 +325,6 @@ export function TicketComprobanteModal({
         return;
       }
 
-      // 2. PC / Desktop: copia imagen PNG al portapapeles y abre el chat en WhatsApp Web para pegar (Ctrl+V)
       if (
         typeof navigator !== "undefined" &&
         navigator.clipboard &&
@@ -297,10 +341,8 @@ export function TicketComprobanteModal({
         return;
       }
 
-      // 3. Fallback si el navegador bloquea share/clipboard: descarga el PNG
       handleDescargarImagen();
     } catch (err: unknown) {
-      // Si el usuario cancela la ventana de compartir en el celular, no hacer nada
       if (err instanceof Error && err.name === "AbortError") return;
       handleDescargarImagen();
     } finally {
@@ -367,7 +409,9 @@ export function TicketComprobanteModal({
                 <span className="text-[11px] text-slate-400">
                   {datos.tipo === "COBRO"
                     ? "Comprobante de Pago"
-                    : "Comprobante de Venta"}
+                    : esVentaContado
+                    ? "Comprobante de Venta Contado"
+                    : "Comprobante de Venta a Credito"}
                 </span>
               </div>
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#5FD136]/20 text-[#27851B]">
@@ -405,7 +449,9 @@ export function TicketComprobanteModal({
                 <div className="flex justify-between gap-2">
                   <span className="text-slate-500">Plan:</span>
                   <span className="font-medium text-slate-800">
-                    {datos.modalidad}
+                    {datos.cantidadPagos && datos.cantidadPagos > 1
+                      ? `${datos.modalidad} (${datos.cantidadPagos} cuotas)`
+                      : datos.modalidad}
                   </span>
                 </div>
               )}
@@ -424,19 +470,49 @@ export function TicketComprobanteModal({
               </span>
             </div>
 
-            <div className="space-y-1 text-xs pt-1 border-t border-slate-100">
-              {datos.tipo === "VENTA" && datos.montoAbonado > 0 && (
-                <div className="flex justify-between">
-                  <span className="text-slate-500">
-                    {datos.saldoRestante === 0
-                      ? "Pagado al contado:"
-                      : "Entrega inicial:"}
-                  </span>
-                  <span className="font-semibold text-slate-800">
-                    {gs(datos.montoAbonado)}
-                  </span>
-                </div>
+            <div className="space-y-1.5 text-xs pt-1 border-t border-slate-100">
+              {datos.tipo === "VENTA" && (
+                <>
+                  {esVentaContado ? (
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Pagado al contado:</span>
+                      <span className="font-semibold text-slate-800">
+                        {gs(datos.montoAbonado)}
+                      </span>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="flex justify-between">
+                        <span className="text-slate-500">Entrega inicial:</span>
+                        <span className="font-semibold text-slate-900">
+                          {gs(datos.montoAbonado)}
+                        </span>
+                      </div>
+                      {datos.fechaPrimerPago && (
+                        <div className="flex justify-between">
+                          <span className="text-slate-500">
+                            Fecha 1er pago:
+                          </span>
+                          <span className="font-semibold text-[#061B49]">
+                            {datos.fechaPrimerPago}
+                          </span>
+                        </div>
+                      )}
+                      {datos.siguienteFechaCobro && (
+                        <div className="flex justify-between">
+                          <span className="text-slate-500">
+                            Siguiente cobro:
+                          </span>
+                          <span className="font-semibold text-[#09359A]">
+                            {datos.siguienteFechaCobro}
+                          </span>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </>
               )}
+
               {datos.cargoExtra && datos.cargoExtra > 0 ? (
                 <div className="flex justify-between">
                   <span className="text-slate-500">Cargo / Mora:</span>
@@ -445,7 +521,8 @@ export function TicketComprobanteModal({
                   </span>
                 </div>
               ) : null}
-              <div className="flex justify-between">
+
+              <div className="flex justify-between pt-0.5">
                 <span className="text-slate-600 font-semibold">
                   Saldo pendiente:
                 </span>
@@ -474,7 +551,6 @@ export function TicketComprobanteModal({
 
           {/* Botones de Accion */}
           <div className="space-y-2">
-            {/* Boton principal: Web Share API con imagen PNG */}
             <button
               type="button"
               onClick={handleCompartirImagenWhatsapp}
@@ -491,7 +567,6 @@ export function TicketComprobanteModal({
                 : "Compartir Imagen en WhatsApp"}
             </button>
 
-            {/* Boton secundario: Texto directo al numero del cliente */}
             <a
               href={urlWhatsappTexto}
               target="_blank"

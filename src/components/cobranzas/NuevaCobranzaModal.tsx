@@ -338,6 +338,9 @@ export function NuevaCobranzaModal({
     setGuardando(true);
     try {
       const abonadoInicial = esContado ? precioNum : entregaNum;
+      const fechaBaseInicio = esContado
+        ? fechaCompra
+        : fechaInicio || fechaCompra;
 
       const res = await fetch("/api/cobranzas", {
         method: "POST",
@@ -351,7 +354,7 @@ export function NuevaCobranzaModal({
           cantidadPagos: esContado ? 1 : cuotasNum,
           entregaInicial: abonadoInicial,
           fechaCompra,
-          fechaInicio: esContado ? fechaCompra : fechaInicio || fechaCompra,
+          fechaInicio: fechaBaseInicio,
           observacion: observacion.trim() || null,
         }),
       });
@@ -367,6 +370,28 @@ export function NuevaCobranzaModal({
       }
 
       const clienteSel = listaClientes.find((c) => c.id === Number(clienteId));
+      const saldoRestante = Math.max(0, precioNum - abonadoInicial);
+
+      const fechaPrimerPagoStr = !esContado
+        ? cronogramaCuotas[0]?.fechaStr ||
+          calcularFechaCuota(
+            fechaBaseInicio,
+            0,
+            modalidadActual.id,
+            modalidadActual.diasCiclo
+          )
+        : null;
+
+      const siguienteFechaCobroStr =
+        !esContado && saldoRestante > 0
+          ? cronogramaCuotas[1]?.fechaStr ||
+            calcularFechaCuota(
+              fechaBaseInicio,
+              1,
+              modalidadActual.id,
+              modalidadActual.diasCiclo
+            )
+          : null;
 
       toast.success(
         esContado ? "Venta al contado registrada" : "Venta / Credito creado",
@@ -383,9 +408,12 @@ export function NuevaCobranzaModal({
         fecha: fechaCompra,
         modalidad: modalidadActual.nombre,
         cantidadPagos: esContado ? 1 : cuotasNum,
+        esContado,
+        fechaPrimerPago: fechaPrimerPagoStr,
+        siguienteFechaCobro: siguienteFechaCobroStr,
         montoTotalVenta: precioNum,
         montoAbonado: abonadoInicial,
-        saldoRestante: Math.max(0, precioNum - abonadoInicial),
+        saldoRestante,
         observacion: observacion.trim() || null,
       });
 
