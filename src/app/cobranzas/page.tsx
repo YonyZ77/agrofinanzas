@@ -1,20 +1,39 @@
 import Link from "next/link";
-import { Search, Filter, CheckCircle2, Clock, Wallet } from "lucide-react";
+import {
+  Search,
+  Filter,
+  CheckCircle2,
+  Clock,
+  Wallet,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { formatFecha, formatGuaranies } from "@/lib/formatters";
 import { NuevaCobranzaModal } from "@/components/cobranzas/NuevaCobranzaModal";
 import { RegistrarCobroModal } from "@/components/cobranzas/RegistrarCobroModal";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 
+const POR_PAGINA = 100;
+
 export default async function CobranzasPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; estado?: string; clienteId?: string }>;
+  searchParams: Promise<{
+    q?: string;
+    estado?: string;
+    clienteId?: string;
+    page?: string;
+  }>;
 }) {
   const params = await searchParams;
   const query = (params.q || "").trim();
   const estadoFiltro = params.estado || "ACTIVO";
   const clienteIdFiltro = params.clienteId ? Number(params.clienteId) : undefined;
+
+  const pageParsed = parseInt(params.page || "1", 10);
+  const paginaActual =
+    Number.isFinite(pageParsed) && pageParsed > 0 ? pageParsed : 1;
 
   const whereClause: any = {};
 
@@ -34,11 +53,21 @@ export default async function CobranzasPage({
     ];
   }
 
+  // Contar total de operaciones que coinciden para calcular las paginas
+  const totalOperaciones = await prisma.cobranza.count({
+    where: whereClause,
+  });
+
+  const totalPaginas = Math.max(1, Math.ceil(totalOperaciones / POR_PAGINA));
+  const paginaSegura = Math.min(paginaActual, totalPaginas);
+  const inicio = (paginaSegura - 1) * POR_PAGINA;
+
   const [cobranzas, clientes, modalidades] = await Promise.all([
     prisma.cobranza.findMany({
       where: whereClause,
       orderBy: [{ estado: "asc" }, { fechaCompra: "desc" }, { id: "desc" }],
-      take: 100,
+      skip: inicio,
+      take: POR_PAGINA,
       include: {
         cliente: {
           select: { id: true, nombre: true, ci: true, telefono: true },
@@ -75,6 +104,19 @@ export default async function CobranzasPage({
     };
   });
 
+  // Helper para conservar filtros al cambiar de bloque de 100
+  const buildUrl = (nuevaPagina: number) => {
+    const sp = new URLSearchParams();
+    if (query) sp.set("q", query);
+    if (estadoFiltro) sp.set("estado", estadoFiltro);
+    if (clienteIdFiltro && Number.isInteger(clienteIdFiltro)) {
+      sp.set("clienteId", String(clienteIdFiltro));
+    }
+    if (nuevaPagina > 1) sp.set("page", String(nuevaPagina));
+    const qs = sp.toString();
+    return qs ? `/cobranzas?${qs}` : "/cobranzas";
+  };
+
   return (
     <div className="space-y-4 sm:space-y-6">
       {/* Encabezado con Paleta Oficial FinanPy */}
@@ -109,6 +151,10 @@ export default async function CobranzasPage({
         method="GET"
         className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5"
       >
+        {clienteIdFiltro && Number.isInteger(clienteIdFiltro) && (
+          <input type="hidden" name="clienteId" value={clienteIdFiltro} />
+        )}
+
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
@@ -142,20 +188,35 @@ export default async function CobranzasPage({
         </div>
       </form>
 
-      {/* Contador */}
-      <div className="flex items-center justify-between px-1">
+      {/* Contador de rango y paginacion */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1">
         <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-700">
           <Wallet className="w-4 h-4 text-[#09359A]" />
-          <span>{filas.length} operaciones encontradas</span>
+          <span>
+            {totalOperaciones === 0
+              ? "Mostrando 0 operaciones"
+              : `Mostrando ${inicio + 1}–${Math.min(
+                  inicio + filas.length,
+                  totalOperaciones
+                )} de ${totalOperaciones} operaciones`}
+          </span>
         </div>
-        {query && (
-          <Link
-            href="/cobranzas"
-            className="text-xs font-semibold text-[#09359A] hover:underline"
-          >
-            Limpiar filtros
-          </Link>
-        )}
+
+        <div className="flex items-center gap-3">
+          {totalPaginas > 1 && (
+            <span className="text-xs text-slate-500 font-medium">
+              Pagina {paginaSegura} de {totalPaginas}
+            </span>
+          )}
+          {(query || clienteIdFiltro) && (
+            <Link
+              href={`/cobranzas?estado=${estadoFiltro}`}
+              className="text-xs font-semibold text-[#09359A] hover:underline"
+            >
+              Limpiar filtros
+            </Link>
+          )}
+        </div>
       </div>
 
       {/* VISTA MOVIL: Tarjetas Tactiles */}
@@ -209,7 +270,9 @@ export default async function CobranzasPage({
                     </span>
                     <span
                       className={`text-base font-bold ${
-                        cob.saldoPendiente > 0 ? "text-amber-700" : "text-[#27851B]"
+                        cob.saldoPendiente > 0
+                          ? "text-amber-700"
+                          : "text-[#27851B]"
                       }`}
                     >
                       {formatGuaranies(cob.saldoPendiente)}
@@ -238,6 +301,7 @@ export default async function CobranzasPage({
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                <th className="py-3 px-4 w-12">#</th>
                 <th className="py-3 px-4">Cliente</th>
                 <th className="py-3 px-4">Producto / Plan</th>
                 <th className="py-3 px-4 text-right">Total / Pagado</th>
@@ -249,17 +313,21 @@ export default async function CobranzasPage({
             <tbody className="divide-y divide-slate-100 text-sm">
               {filas.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-500">
+                  <td colSpan={7} className="py-12 text-center text-slate-500">
                     No se encontraron cobranzas con los criterios seleccionados.
                   </td>
                 </tr>
               ) : (
-                filas.map((cob) => {
+                filas.map((cob, idx) => {
                   const estaPagado =
                     cob.estado === "PAGADO" || cob.saldoPendiente === 0;
 
                   return (
                     <tr key={cob.id} className="hover:bg-blue-50/30">
+                      <td className="py-3 px-4 text-xs text-slate-400 font-mono">
+                        {inicio + idx + 1}
+                      </td>
+
                       <td className="py-3 px-4">
                         <Link
                           href={`/clientes/${cob.cliente.id}`}
@@ -269,7 +337,9 @@ export default async function CobranzasPage({
                         </Link>
                         <span className="text-xs text-slate-400">
                           {cob.cliente.ci ? `CI: ${cob.cliente.ci}` : "Sin CI"}{" "}
-                          {cob.cliente.telefono ? `• ${cob.cliente.telefono}` : ""}
+                          {cob.cliente.telefono
+                            ? `• ${cob.cliente.telefono}`
+                            : ""}
                         </span>
                       </td>
 
@@ -278,8 +348,8 @@ export default async function CobranzasPage({
                           {cob.concepto}
                         </span>
                         <span className="text-xs text-slate-500">
-                          {cob.modalidadPago.nombre} ({cob.cantidadPagos} cuotas) •{" "}
-                          {formatFecha(cob.fechaCompra)}
+                          {cob.modalidadPago.nombre} ({cob.cantidadPagos}{" "}
+                          cuotas) • {formatFecha(cob.fechaCompra)}
                         </span>
                       </td>
 
@@ -328,7 +398,9 @@ export default async function CobranzasPage({
                             cuotaSugerida={cob.cuotaSugerida}
                           />
                         ) : (
-                          <span className="text-xs text-slate-400">Completado</span>
+                          <span className="text-xs text-slate-400">
+                            Completado
+                          </span>
                         )}
                       </td>
                     </tr>
@@ -339,6 +411,67 @@ export default async function CobranzasPage({
           </table>
         </div>
       </div>
+
+      {/* Controles de Paginacion (Bloques de 100) */}
+      {totalPaginas > 1 && (
+        <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
+          <p className="text-xs text-slate-500">
+            Bloque{" "}
+            <span className="font-semibold text-slate-800">{paginaSegura}</span>{" "}
+            de{" "}
+            <span className="font-semibold text-slate-800">{totalPaginas}</span>{" "}
+            ({POR_PAGINA} por pagina)
+          </p>
+
+          <div className="flex flex-wrap items-center justify-center gap-1.5">
+            {paginaSegura > 1 ? (
+              <Link
+                href={buildUrl(paginaSegura - 1)}
+                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                Anterior
+              </Link>
+            ) : (
+              <span className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-slate-300 bg-slate-50 border border-slate-200 rounded-lg cursor-not-allowed">
+                <ChevronLeft className="w-4 h-4" />
+                Anterior
+              </span>
+            )}
+
+            {Array.from({ length: totalPaginas }, (_, i) => i + 1).map(
+              (numPag) => (
+                <Link
+                  key={numPag}
+                  href={buildUrl(numPag)}
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${
+                    numPag === paginaSegura
+                      ? "bg-[#061B49] text-white border-[#061B49]"
+                      : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+                  }`}
+                >
+                  {numPag}
+                </Link>
+              )
+            )}
+
+            {paginaSegura < totalPaginas ? (
+              <Link
+                href={buildUrl(paginaSegura + 1)}
+                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
+              >
+                Siguiente
+                <ChevronRight className="w-4 h-4" />
+              </Link>
+            ) : (
+              <span className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-slate-300 bg-slate-50 border border-slate-200 rounded-lg cursor-not-allowed">
+                Siguiente
+                <ChevronRight className="w-4 h-4" />
+              </span>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
