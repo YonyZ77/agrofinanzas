@@ -1,15 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import {
-  Banknote,
-  X,
-  Calendar,
-  FileText,
-  CheckCircle2,
-  Sparkles,
-} from "lucide-react";
+import { Banknote, X, CheckCircle2, Calendar, AlertCircle } from "lucide-react";
 import { useUI } from "@/components/ui/UIProvider";
 import {
   TicketComprobanteModal,
@@ -19,6 +13,7 @@ import {
 interface RegistrarCobroModalProps {
   cobranzaId: number;
   clienteNombre: string;
+  clienteCi?: string | null;
   clienteTelefono?: string | null;
   concepto: string;
   saldoPendiente: number;
@@ -30,9 +25,22 @@ function gs(valor: number) {
   return `Gs. ${Math.round(valor).toLocaleString("es-PY")}`;
 }
 
+function formatearMilesInput(valor: string): string {
+  const soloDigitos = valor.replace(/\D/g, "");
+  if (!soloDigitos) return "";
+  const limpio = soloDigitos.replace(/^0+(?=\d)/, "");
+  return limpio.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+}
+
+function parsearMiles(valorFormateado: string): number {
+  const soloDigitos = valorFormateado.replace(/\D/g, "");
+  return soloDigitos ? parseInt(soloDigitos, 10) : 0;
+}
+
 export function RegistrarCobroModal({
   cobranzaId,
   clienteNombre,
+  clienteCi,
   clienteTelefono,
   concepto,
   saldoPendiente,
@@ -40,55 +48,68 @@ export function RegistrarCobroModal({
   triggerVariant = "table",
 }: RegistrarCobroModalProps) {
   const router = useRouter();
-  const { toast, confirm } = useUI();
+  const { toast } = useUI();
 
-  const hoyIso = new Date().toISOString().split("T")[0];
-  const montoInicial = Math.min(saldoPendiente, Math.max(1, cuotaSugerida));
+  const montoInicial = Math.min(cuotaSugerida || saldoPendiente, saldoPendiente);
 
+  const [mounted, setMounted] = useState(false);
   const [abierto, setAbierto] = useState(false);
-  const [monto, setMonto] = useState<string>(String(montoInicial));
-  const [cargoExtra, setCargoExtra] = useState<string>("0");
-  const [fechaCobro, setFechaCobro] = useState<string>(hoyIso);
-  const [observacion, setObservacion] = useState<string>("");
+  const [monto, setMonto] = useState(
+    montoInicial > 0 ? formatearMilesInput(String(montoInicial)) : ""
+  );
+  const [cargoExtra, setCargoExtra] = useState("");
+  const [fechaCobro, setFechaCobro] = useState(
+    () => new Date().toISOString().split("T")[0]
+  );
+  const [observacion, setObservacion] = useState("");
   const [guardando, setGuardando] = useState(false);
-  const [ticketGenerado, setTicketGenerado] = useState<DatosTicket | null>(null);
+  const [ticketCobro, setTicketCobro] = useState<DatosTicket | null>(null);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const abrirModal = () => {
-    setMonto(String(Math.min(saldoPendiente, Math.max(1, cuotaSugerida))));
-    setCargoExtra("0");
+    const sugerido = Math.min(cuotaSugerida || saldoPendiente, saldoPendiente);
+    setMonto(sugerido > 0 ? formatearMilesInput(String(sugerido)) : "");
+    setCargoExtra("");
     setFechaCobro(new Date().toISOString().split("T")[0]);
     setObservacion("");
     setAbierto(true);
   };
 
+  const handleCerrarTicket = () => {
+    setTicketCobro(null);
+    // Recien al cerrar el ticket refrescamos la lista/agenda para que no desmonte el modal antes de tiempo
+    router.refresh();
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    const montoNum = Math.round(Number(monto.replace(/\./g, "")));
-    const cargoNum = Math.round(Number(cargoExtra.replace(/\./g, "") || 0));
+    const montoNum = parsearMiles(monto);
+    const cargoNum = parsearMiles(cargoExtra);
 
-    if (!Number.isFinite(montoNum) || montoNum <= 0) {
-      toast.warning("Monto invalido", "Ingresa un monto mayor a Gs. 0.");
+    if (montoNum <= 0) {
+      toast.warning("Monto invalido", "El monto a cobrar debe ser mayor a Gs. 0.");
       return;
     }
 
     if (montoNum > saldoPendiente) {
-      const continuarExceso = await confirm({
-        title: "El monto supera el saldo pendiente",
-        message: `Vas a registrar ${gs(montoNum)} sobre un saldo de ${gs(saldoPendiente)}. Deseas continuar igualmente?`,
-        confirmText: "Si, registrar cobro",
-        cancelText: "Corregir monto",
-        variant: "warning",
-      });
-      if (!continuarExceso) return;
+      toast.warning(
+        "Monto excede el saldo",
+        `El saldo pendiente maximo es ${gs(saldoPendiente)}.`
+      );
+      return;
     }
 
     setGuardando(true);
     try {
-      const res = await fetch(`/api/cobranzas/${cobranzaId}/cobros`, {
+      const res = await fetch("/api/cobros", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          cobranzaId,
           monto: montoNum,
           cargoExtra: cargoNum,
           fechaCobro,
@@ -97,26 +118,30 @@ export function RegistrarCobroModal({
       });
 
       const data = await res.json();
+
       if (!res.ok) {
         toast.error(
-          "No se pudo registrar el cobro",
-          data.error || "Verifica los datos e intenta nuevamente."
+          "Error al registrar cobro",
+          data.error || "No se pudo guardar el pago."
         );
         setGuardando(false);
         return;
       }
 
       const nuevoSaldo = Math.max(0, saldoPendiente - montoNum);
+
       toast.success(
-        nuevoSaldo === 0 ? "Credito liquidado por completo" : "Cobro registrado",
+        "Cobro registrado",
         `${clienteNombre} • ${gs(montoNum)}`
       );
 
-      setAbierto(false);
-      setTicketGenerado({
+      // Abrimos el ticket ANTES de ejecutar router.refresh()
+      setTicketCobro({
         tipo: "COBRO",
+        numeroOperacion: data?.id,
         clienteNombre,
-        clienteTelefono,
+        clienteCi: clienteCi ?? null,
+        clienteTelefono: clienteTelefono ?? null,
         concepto,
         fecha: fechaCobro,
         montoTotalVenta: saldoPendiente,
@@ -125,12 +150,10 @@ export function RegistrarCobroModal({
         saldoRestante: nuevoSaldo,
         observacion: observacion.trim() || null,
       });
-      router.refresh();
+
+      setAbierto(false);
     } catch {
-      toast.error(
-        "Error de red",
-        "No se pudo conectar con el servidor para guardar el pago."
-      );
+      toast.error("Error de conexion", "No se pudo procesar el cobro.");
     } finally {
       setGuardando(false);
     }
@@ -138,181 +161,187 @@ export function RegistrarCobroModal({
 
   return (
     <>
-      <button
-        type="button"
-        onClick={abrirModal}
-        className={
-          triggerVariant === "card"
-            ? "inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-white rounded-xl hover:opacity-95 active:scale-[0.98] transition-all shadow-sm"
-            : "inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white rounded-lg hover:opacity-95 active:scale-[0.98] transition-all shadow-sm"
-        }
-        style={{
-          background:
-            "linear-gradient(90deg, #09359A 0%, #269E68 65%, #5FD136 100%)",
-        }}
-      >
-        <Banknote className="w-4 h-4" />
-        Cobrar
-      </button>
+      {triggerVariant === "card" ? (
+        <button
+          type="button"
+          onClick={abrirModal}
+          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#09359A] hover:bg-[#061B49] rounded-xl shadow-xs transition-colors"
+        >
+          <Banknote className="w-3.5 h-3.5" />
+          Cobrar
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={abrirModal}
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-white bg-[#09359A] hover:bg-[#061B49] rounded-lg transition-colors"
+        >
+          <Banknote className="w-3.5 h-3.5" />
+          Cobrar
+        </button>
+      )}
 
-      {abierto && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-2xl border border-slate-200 shadow-2xl overflow-hidden text-left max-h-[92dvh] flex flex-col">
-            <div
-              className="px-4 sm:px-5 py-3.5 sm:py-4 text-white flex items-center justify-between shrink-0"
-              style={{
-                background:
-                  "linear-gradient(90deg, #061B49 0%, #09359A 70%, #269E68 100%)",
-              }}
-            >
-              <div className="min-w-0 pr-2">
-                <h3 className="text-base font-bold truncate">Registrar Cobro</h3>
-                <p className="text-xs text-blue-100/80 truncate">
-                  {clienteNombre} • {concepto}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setAbierto(false)}
-                className="text-blue-100 hover:text-white p-1.5 rounded-lg"
+      {mounted &&
+        abierto &&
+        createPortal(
+          <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4">
+            <div className="w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-2xl border border-slate-200 shadow-2xl overflow-hidden text-left">
+              <div
+                className="px-5 py-4 text-white flex items-center justify-between"
+                style={{
+                  background:
+                    "linear-gradient(90deg, #061B49 0%, #09359A 70%, #269E68 100%)",
+                }}
               >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form
-              onSubmit={handleSubmit}
-              className="p-4 sm:p-5 space-y-4 overflow-y-auto"
-            >
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
-                <div>
-                  <span className="text-[11px] font-semibold text-slate-500 uppercase block">
-                    Saldo Pendiente Actual
-                  </span>
-                  <span className="text-lg font-bold text-slate-900">
-                    {gs(saldoPendiente)}
-                  </span>
+                <div className="flex items-center gap-2">
+                  <Banknote className="w-5 h-5 text-[#7CE84B]" />
+                  <div>
+                    <h3 className="text-base font-bold">Registrar Cobro</h3>
+                    <p className="text-xs text-blue-100/85 truncate max-w-[260px]">
+                      {clienteNombre}
+                    </p>
+                  </div>
                 </div>
                 <button
                   type="button"
-                  onClick={() => setMonto(String(saldoPendiente))}
-                  className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold bg-[#5FD136]/20 text-[#27851B] border border-[#5FD136]/40 rounded-lg hover:bg-[#5FD136]/30 transition-colors shrink-0"
+                  onClick={() => setAbierto(false)}
+                  className="text-blue-100 hover:text-white p-1.5 rounded-lg"
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  Liquidar total
+                  <X className="w-5 h-5" />
                 </button>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                  Monto a Cobrar (Gs.) *
-                </label>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  required
-                  min={1}
-                  step={1}
-                  autoFocus
-                  value={monto}
-                  onChange={(e) => setMonto(e.target.value)}
-                  className="w-full px-3.5 py-2.5 text-base font-bold text-slate-900 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                />
-                {cuotaSugerida > 0 && cuotaSugerida !== saldoPendiente && (
-                  <p className="text-[11px] text-slate-500 mt-1">
-                    Cuota sugerida del plan:{" "}
+              <form onSubmit={handleSubmit} className="p-5 space-y-4">
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Concepto:</span>
+                    <span className="font-semibold text-slate-800 text-right">
+                      {concepto}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Saldo pendiente:</span>
+                    <span className="font-bold text-amber-700">
+                      {gs(saldoPendiente)}
+                    </span>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-semibold text-slate-700 uppercase">
+                      Monto a Cobrar (Gs.) *
+                    </label>
                     <button
                       type="button"
-                      onClick={() => setMonto(String(cuotaSugerida))}
-                      className="font-semibold text-[#09359A] underline"
+                      onClick={() =>
+                        setMonto(formatearMilesInput(String(saldoPendiente)))
+                      }
+                      className="text-[11px] font-semibold text-[#09359A] hover:underline"
                     >
-                      {gs(cuotaSugerida)}
+                      Liquidar total ({gs(saldoPendiente)})
                     </button>
-                  </p>
-                )}
-              </div>
+                  </div>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    required
+                    autoFocus
+                    value={monto}
+                    onChange={(e) =>
+                      setMonto(formatearMilesInput(e.target.value))
+                    }
+                    placeholder="0"
+                    className="w-full px-3.5 py-2.5 text-base font-bold text-[#27851B] border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                  />
+                </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                    Fecha de Cobro
-                  </label>
-                  <div className="relative">
-                    <Calendar className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type="date"
-                      required
-                      value={fechaCobro}
-                      onChange={(e) => setFechaCobro(e.target.value)}
-                      className="w-full pl-9 pr-2.5 py-2.5 text-sm sm:text-xs text-slate-900 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                    />
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                      Fecha de Cobro *
+                    </label>
+                    <div className="relative">
+                      <Calendar className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="date"
+                        required
+                        value={fechaCobro}
+                        onChange={(e) => setFechaCobro(e.target.value)}
+                        className="w-full pl-8 pr-2.5 py-2 text-xs text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                      Cargo / Mora (Gs.)
+                    </label>
+                    <div className="relative">
+                      <AlertCircle className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={cargoExtra}
+                        onChange={(e) =>
+                          setCargoExtra(formatearMilesInput(e.target.value))
+                        }
+                        placeholder="0"
+                        className="w-full pl-8 pr-2.5 py-2 text-xs text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                      />
+                    </div>
                   </div>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                    Cargo / Mora (Gs.)
+                    Observacion (Opcional)
                   </label>
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
-                    step={1}
-                    value={cargoExtra}
-                    onChange={(e) => setCargoExtra(e.target.value)}
-                    className="w-full px-3 py-2.5 text-sm sm:text-xs text-slate-900 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                  Nota / Comprobante (Opcional)
-                </label>
-                <div className="relative">
-                  <FileText className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
                   <input
                     type="text"
                     value={observacion}
                     onChange={(e) => setObservacion(e.target.value)}
-                    placeholder="Ej: Transferencia, Recibo #045..."
-                    className="w-full pl-9 pr-3 py-2.5 text-sm sm:text-xs text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                    placeholder="Ej: Pago por transferencia, recibo #..."
+                    className="w-full px-3 py-2 text-xs text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                   />
                 </div>
-              </div>
 
-              <div className="pt-3 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setAbierto(false)}
-                  className="px-4 py-2.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-50 text-center"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={guardando}
-                  className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 text-xs font-semibold text-white rounded-xl hover:opacity-95 disabled:opacity-50 shadow-sm"
-                  style={{
-                    background:
-                      "linear-gradient(90deg, #09359A 0%, #269E68 65%, #5FD136 100%)",
-                  }}
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  {guardando ? "Guardando..." : "Confirmar Cobro"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+                <div className="pt-2 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setAbierto(false)}
+                    className="px-4 py-2.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-50"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={guardando}
+                    className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 text-xs font-semibold text-white rounded-xl hover:opacity-95 disabled:opacity-50 shadow-sm"
+                    style={{
+                      background:
+                        "linear-gradient(90deg, #09359A 0%, #269E68 65%, #5FD136 100%)",
+                    }}
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    {guardando ? "Registrando..." : "Confirmar Cobro"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body
+        )}
 
-      {ticketGenerado && (
-        <TicketComprobanteModal
-          datos={ticketGenerado}
-          onClose={() => setTicketGenerado(null)}
-        />
-      )}
+      {mounted &&
+        ticketCobro &&
+        createPortal(
+          <TicketComprobanteModal
+            datos={ticketCobro}
+            onClose={handleCerrarTicket}
+          />,
+          document.body
+        )}
     </>
   );
 }
