@@ -16,11 +16,16 @@ import {
 } from "lucide-react";
 import { useUI } from "@/components/ui/UIProvider";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import {
+  TicketComprobanteModal,
+  type DatosTicket,
+} from "@/components/ui/TicketComprobanteModal";
 
 interface ClienteOption {
   id: number;
   nombre: string;
   ci: string | null;
+  telefono?: string | null;
 }
 
 interface ModalidadOption {
@@ -131,6 +136,7 @@ export function NuevaCobranzaModal({
   const [fechaInicioEditada, setFechaInicioEditada] = useState(false);
   const [observacion, setObservacion] = useState("");
   const [guardando, setGuardando] = useState(false);
+  const [ticketVenta, setTicketVenta] = useState<DatosTicket | null>(null);
 
   const modalidadActual = useMemo(
     () =>
@@ -280,6 +286,7 @@ export function NuevaCobranzaModal({
         id: data.id,
         nombre: data.nombre,
         ci: data.ci ?? null,
+        telefono: data.telefono ?? (nuevoTelefono.trim() || null),
       };
 
       setListaClientes((prev) => [...prev, clienteCreado]);
@@ -330,6 +337,8 @@ export function NuevaCobranzaModal({
 
     setGuardando(true);
     try {
+      const abonadoInicial = esContado ? precioNum : entregaNum;
+
       const res = await fetch("/api/cobranzas", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -340,7 +349,7 @@ export function NuevaCobranzaModal({
           precio: precioNum,
           costo: costo.trim() !== "" ? costoNum : null,
           cantidadPagos: esContado ? 1 : cuotasNum,
-          entregaInicial: esContado ? precioNum : entregaNum,
+          entregaInicial: abonadoInicial,
           fechaCompra,
           fechaInicio: esContado ? fechaCompra : fechaInicio || fechaCompra,
           observacion: observacion.trim() || null,
@@ -357,10 +366,29 @@ export function NuevaCobranzaModal({
         return;
       }
 
+      const clienteSel = listaClientes.find((c) => c.id === Number(clienteId));
+
       toast.success(
         esContado ? "Venta al contado registrada" : "Venta / Credito creado",
         `${concepto.trim()} por ${gs(precioNum)} registrado correctamente.`
       );
+
+      setTicketVenta({
+        tipo: "VENTA",
+        numeroOperacion: data?.id,
+        clienteNombre: clienteSel?.nombre || "Cliente",
+        clienteCi: clienteSel?.ci ?? null,
+        clienteTelefono: clienteSel?.telefono ?? null,
+        concepto: concepto.trim(),
+        fecha: fechaCompra,
+        modalidad: modalidadActual.nombre,
+        cantidadPagos: esContado ? 1 : cuotasNum,
+        montoTotalVenta: precioNum,
+        montoAbonado: abonadoInicial,
+        saldoRestante: Math.max(0, precioNum - abonadoInicial),
+        observacion: observacion.trim() || null,
+      });
+
       setAbierto(false);
       resetForm();
       router.refresh();
@@ -401,7 +429,9 @@ export function NuevaCobranzaModal({
                 <ShoppingBag className="w-5 h-5 text-[#7CE84B] shrink-0" />
                 <div className="min-w-0">
                   <h3 className="text-base font-bold truncate">
-                    {esContado ? "Nueva Venta al Contado" : "Nueva Venta / Credito"}
+                    {esContado
+                      ? "Nueva Venta al Contado"
+                      : "Nueva Venta / Credito"}
                   </h3>
                   <p className="text-xs text-blue-100/80 truncate">
                     {esContado
@@ -661,7 +691,9 @@ export function NuevaCobranzaModal({
               >
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                    {esContado ? "Fecha de Venta / Cobro *" : "Fecha de Venta *"}
+                    {esContado
+                      ? "Fecha de Venta / Cobro *"
+                      : "Fecha de Venta *"}
                   </label>
                   <input
                     type="date"
@@ -705,8 +737,9 @@ export function NuevaCobranzaModal({
                       <div className="flex items-center gap-2 text-[#1E6B14]">
                         <CheckCircle2 className="w-4 h-4 text-[#27851B] shrink-0" />
                         <span>
-                          <strong>Venta al Contado:</strong> Se cobrara la totalidad (
-                          <strong>{gs(precioNum)}</strong>) en la fecha de venta.
+                          <strong>Venta al Contado:</strong> Se cobrara la
+                          totalidad (<strong>{gs(precioNum)}</strong>) en la
+                          fecha de venta.
                         </span>
                       </div>
                     ) : (
@@ -741,7 +774,9 @@ export function NuevaCobranzaModal({
                           className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white hover:bg-blue-50 text-[#09359A] font-semibold border border-[#09359A]/20"
                         >
                           <CalendarDays className="w-3.5 h-3.5" />
-                          <span>{verCronograma ? "Ocultar" : "Ver fechas"}</span>
+                          <span>
+                            {verCronograma ? "Ocultar" : "Ver fechas"}
+                          </span>
                           {verCronograma ? (
                             <ChevronUp className="w-3.5 h-3.5" />
                           ) : (
@@ -752,24 +787,26 @@ export function NuevaCobranzaModal({
                     </div>
                   </div>
 
-                  {!esContado && verCronograma && cronogramaCuotas.length > 0 && (
-                    <div className="border-t border-[#09359A]/15 bg-white/90 max-h-36 overflow-y-auto divide-y divide-slate-100">
-                      {cronogramaCuotas.map((c) => (
-                        <div
-                          key={c.numero}
-                          className="px-3 py-1.5 text-xs flex items-center justify-between text-slate-700"
-                        >
-                          <span className="font-medium text-slate-500">
-                            Cuota {c.numero}/{cuotasNum}
-                          </span>
-                          <span className="text-slate-600">{c.fechaStr}</span>
-                          <span className="font-semibold text-slate-900">
-                            {gs(c.monto)}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                  {!esContado &&
+                    verCronograma &&
+                    cronogramaCuotas.length > 0 && (
+                      <div className="border-t border-[#09359A]/15 bg-white/90 max-h-36 overflow-y-auto divide-y divide-slate-100">
+                        {cronogramaCuotas.map((c) => (
+                          <div
+                            key={c.numero}
+                            className="px-3 py-1.5 text-xs flex items-center justify-between text-slate-700"
+                          >
+                            <span className="font-medium text-slate-500">
+                              Cuota {c.numero}/{cuotasNum}
+                            </span>
+                            <span className="text-slate-600">{c.fechaStr}</span>
+                            <span className="font-semibold text-slate-900">
+                              {gs(c.monto)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                 </div>
               )}
 
@@ -815,6 +852,13 @@ export function NuevaCobranzaModal({
             </form>
           </div>
         </div>
+      )}
+
+      {ticketVenta && (
+        <TicketComprobanteModal
+          datos={ticketVenta}
+          onClose={() => setTicketVenta(null)}
+        />
       )}
     </>
   );

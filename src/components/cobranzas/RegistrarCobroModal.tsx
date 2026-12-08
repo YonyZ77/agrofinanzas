@@ -11,10 +11,15 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useUI } from "@/components/ui/UIProvider";
+import {
+  TicketComprobanteModal,
+  type DatosTicket,
+} from "@/components/ui/TicketComprobanteModal";
 
 interface RegistrarCobroModalProps {
   cobranzaId: number;
   clienteNombre: string;
+  clienteTelefono?: string | null;
   concepto: string;
   saldoPendiente: number;
   cuotaSugerida: number;
@@ -28,6 +33,7 @@ function gs(valor: number) {
 export function RegistrarCobroModal({
   cobranzaId,
   clienteNombre,
+  clienteTelefono,
   concepto,
   saldoPendiente,
   cuotaSugerida,
@@ -45,6 +51,7 @@ export function RegistrarCobroModal({
   const [fechaCobro, setFechaCobro] = useState<string>(hoyIso);
   const [observacion, setObservacion] = useState<string>("");
   const [guardando, setGuardando] = useState(false);
+  const [ticketGenerado, setTicketGenerado] = useState<DatosTicket | null>(null);
 
   const abrirModal = () => {
     setMonto(String(Math.min(saldoPendiente, Math.max(1, cuotaSugerida))));
@@ -102,10 +109,22 @@ export function RegistrarCobroModal({
       const nuevoSaldo = Math.max(0, saldoPendiente - montoNum);
       toast.success(
         nuevoSaldo === 0 ? "Credito liquidado por completo" : "Cobro registrado",
-        `${clienteNombre} • ${gs(montoNum)} (Saldo restante: ${gs(nuevoSaldo)})`
+        `${clienteNombre} • ${gs(montoNum)}`
       );
 
       setAbierto(false);
+      setTicketGenerado({
+        tipo: "COBRO",
+        clienteNombre,
+        clienteTelefono,
+        concepto,
+        fecha: fechaCobro,
+        montoTotalVenta: saldoPendiente,
+        montoAbonado: montoNum,
+        cargoExtra: cargoNum,
+        saldoRestante: nuevoSaldo,
+        observacion: observacion.trim() || null,
+      });
       router.refresh();
     } catch {
       toast.error(
@@ -139,7 +158,6 @@ export function RegistrarCobroModal({
       {abierto && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4">
           <div className="w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-2xl border border-slate-200 shadow-2xl overflow-hidden text-left max-h-[92dvh] flex flex-col">
-            {/* Cabecera fija con Degradado Oficial */}
             <div
               className="px-4 sm:px-5 py-3.5 sm:py-4 text-white flex items-center justify-between shrink-0"
               style={{
@@ -162,12 +180,10 @@ export function RegistrarCobroModal({
               </button>
             </div>
 
-            {/* Formulario con scroll interno */}
             <form
               onSubmit={handleSubmit}
               className="p-4 sm:p-5 space-y-4 overflow-y-auto"
             >
-              {/* Resumen de Saldo */}
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
                 <div>
                   <span className="text-[11px] font-semibold text-slate-500 uppercase block">
@@ -187,7 +203,6 @@ export function RegistrarCobroModal({
                 </button>
               </div>
 
-              {/* Monto a cobrar */}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
                   Monto a Cobrar (Gs.) *
@@ -217,7 +232,6 @@ export function RegistrarCobroModal({
                 )}
               </div>
 
-              {/* Fecha y Cargo Extra */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
@@ -230,7 +244,7 @@ export function RegistrarCobroModal({
                       required
                       value={fechaCobro}
                       onChange={(e) => setFechaCobro(e.target.value)}
-                      className="w-full pl-9 pr-2.5 py-2.5 text-sm sm:text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                      className="w-full pl-9 pr-2.5 py-2.5 text-sm sm:text-xs text-slate-900 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                     />
                   </div>
                 </div>
@@ -246,12 +260,11 @@ export function RegistrarCobroModal({
                     step={1}
                     value={cargoExtra}
                     onChange={(e) => setCargoExtra(e.target.value)}
-                    className="w-full px-3 py-2.5 text-sm sm:text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                    className="w-full px-3 py-2.5 text-sm sm:text-xs text-slate-900 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                   />
                 </div>
               </div>
 
-              {/* Observacion */}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
                   Nota / Comprobante (Opcional)
@@ -263,12 +276,11 @@ export function RegistrarCobroModal({
                     value={observacion}
                     onChange={(e) => setObservacion(e.target.value)}
                     placeholder="Ej: Transferencia, Recibo #045..."
-                    className="w-full pl-9 pr-3 py-2.5 text-sm sm:text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                    className="w-full pl-9 pr-3 py-2.5 text-sm sm:text-xs text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                   />
                 </div>
               </div>
 
-              {/* Acciones */}
               <div className="pt-3 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 border-t border-slate-100">
                 <button
                   type="button"
@@ -293,6 +305,13 @@ export function RegistrarCobroModal({
             </form>
           </div>
         </div>
+      )}
+
+      {ticketGenerado && (
+        <TicketComprobanteModal
+          datos={ticketGenerado}
+          onClose={() => setTicketGenerado(null)}
+        />
       )}
     </>
   );
