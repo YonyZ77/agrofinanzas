@@ -45,62 +45,62 @@ function formatearTelefonoPy(telefono?: string | null): string | null {
 export function construirTextoTicketWhatsapp(datos: DatosTicket): string {
   const titulo =
     datos.tipo === "COBRO"
-      ? "✅ *COMPROBANTE DE PAGO - FINANPY*"
+      ? "*COMPROBANTE DE PAGO - FINANPY*"
       : datos.saldoRestante === 0
-      ? "✅ *COMPROBANTE DE COMPRA AL CONTADO - FINANPY*"
-      : "🧾 *COMPROBANTE DE CRÉDITO - FINANPY*";
+      ? "*COMPROBANTE DE COMPRA AL CONTADO - FINANPY*"
+      : "*COMPROBANTE DE CREDITO - FINANPY*";
 
   const lineas: string[] = [
     titulo,
     "--------------------------------",
-    `👤 *Cliente:* ${datos.clienteNombre}`,
+    `*Cliente:* ${datos.clienteNombre}`,
   ];
 
   if (datos.clienteCi) {
-    lineas.push(`🪪 *CI:* ${datos.clienteCi}`);
+    lineas.push(`*CI:* ${datos.clienteCi}`);
   }
 
-  lineas.push(`📅 *Fecha:* ${datos.fecha}`);
-  lineas.push(`📦 *Concepto:* ${datos.concepto}`);
+  lineas.push(`*Fecha:* ${datos.fecha}`);
+  lineas.push(`*Concepto:* ${datos.concepto}`);
 
   if (datos.modalidad) {
     const planTexto =
       datos.cantidadPagos && datos.cantidadPagos > 1
         ? `${datos.modalidad} (${datos.cantidadPagos} cuotas)`
         : datos.modalidad;
-    lineas.push(`🗓️ *Plan:* ${planTexto}`);
+    lineas.push(`*Plan:* ${planTexto}`);
   }
 
   lineas.push("--------------------------------");
 
   if (datos.tipo === "VENTA") {
-    lineas.push(`💰 *Total Venta:* ${gs(datos.montoTotalVenta)}`);
+    lineas.push(`*Total Venta:* ${gs(datos.montoTotalVenta)}`);
     if (datos.montoAbonado > 0) {
       lineas.push(
-        `💵 *${datos.saldoRestante === 0 ? "Pagado" : "Entrega Inicial"}:* ${gs(
+        `*${datos.saldoRestante === 0 ? "Pagado" : "Entrega Inicial"}:* ${gs(
           datos.montoAbonado
         )}`
       );
     }
   } else {
-    lineas.push(`💵 *Monto Abonado:* ${gs(datos.montoAbonado)}`);
+    lineas.push(`*Monto Abonado:* ${gs(datos.montoAbonado)}`);
     if (datos.cargoExtra && datos.cargoExtra > 0) {
-      lineas.push(`⚠️ *Cargo / Mora:* ${gs(datos.cargoExtra)}`);
+      lineas.push(`*Cargo / Mora:* ${gs(datos.cargoExtra)}`);
     }
   }
 
   lineas.push(
     datos.saldoRestante === 0
-      ? "🎉 *Saldo Pendiente:* Gs. 0 (LIQUIDADO)"
-      : `📌 *Saldo Pendiente:* ${gs(datos.saldoRestante)}`
+      ? "*Saldo Pendiente:* Gs. 0 (LIQUIDADO)"
+      : `*Saldo Pendiente:* ${gs(datos.saldoRestante)}`
   );
 
   if (datos.observacion) {
-    lineas.push(`📝 *Nota:* ${datos.observacion}`);
+    lineas.push(`*Nota:* ${datos.observacion}`);
   }
 
   lineas.push("--------------------------------");
-  lineas.push("¡Muchas gracias por su preferencia! 🙌");
+  lineas.push("Muchas gracias por su preferencia.");
 
   return lineas.join("\n");
 }
@@ -132,7 +132,7 @@ function generarImagenTicketPng(datos: DatosTicket): string {
 
   ctx.fillStyle = "#dbeafe";
   ctx.font = "14px sans-serif";
-  ctx.fillText("COBRANZA DIGITAL • COMPROBANTE OFICIAL", 36, 80);
+  ctx.fillText("COBRANZA DIGITAL - COMPROBANTE OFICIAL", 36, 80);
 
   // Badge tipo
   ctx.fillStyle = "#7CE84B";
@@ -160,7 +160,7 @@ function generarImagenTicketPng(datos: DatosTicket): string {
   };
 
   dibujarFila("Cliente:", datos.clienteNombre, true);
-  if (datos.clienteCi) dibujarFila("Cédula (CI):", datos.clienteCi);
+  if (datos.clienteCi) dibujarFila("Cedula (CI):", datos.clienteCi);
   dibujarFila("Fecha:", datos.fecha);
   dibujarFila("Concepto:", datos.concepto);
   if (datos.modalidad) dibujarFila("Modalidad:", datos.modalidad);
@@ -185,7 +185,7 @@ function generarImagenTicketPng(datos: DatosTicket): string {
   ctx.fillStyle = "#475569";
   ctx.font = "bold 13px sans-serif";
   ctx.fillText(
-    datos.tipo === "COBRO" ? "MONTO ABONADO" : "TOTAL OPERACIÓN",
+    datos.tipo === "COBRO" ? "MONTO ABONADO" : "TOTAL OPERACION",
     54,
     y + 4
   );
@@ -225,7 +225,7 @@ function generarImagenTicketPng(datos: DatosTicket): string {
   ctx.font = "13px sans-serif";
   ctx.textAlign = "center";
   ctx.fillText(
-    "Gracias por su pago • Generado por FinanPy",
+    "Gracias por su pago - Generado por FinanPy",
     width / 2,
     height - 34
   );
