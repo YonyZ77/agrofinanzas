@@ -81,6 +81,21 @@ export interface ResumenDashboard {
   rankingDeudoresCliente: DeudorAgrupado[];
 }
 
+function obtenerFechaParaguayPartes(fecha: Date = new Date()): {
+  year: number;
+  month: number;
+  day: number;
+} {
+  const formatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Asuncion",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  const [y, m, d] = formatter.format(fecha).split("-").map(Number);
+  return { year: y, month: m - 1, day: d };
+}
+
 function sumarCicloUTC(
   fechaInicio: Date,
   indiceCuota: number,
@@ -108,17 +123,12 @@ function sumarCicloUTC(
 }
 
 export async function obtenerResumenFinanciero(): Promise<ResumenDashboard> {
-  const ahora = new Date();
-  const inicioHoy = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate());
-  const inicioMes = new Date(ahora.getFullYear(), ahora.getMonth(), 1);
-  const hoyUtcMediodia = Date.UTC(
-    ahora.getFullYear(),
-    ahora.getMonth(),
-    ahora.getDate(),
-    12,
-    0,
-    0
-  );
+  const { year, month, day } = obtenerFechaParaguayPartes(new Date());
+
+  // Medianoche en Paraguay (UTC-3 => 03:00 UTC) para consultas SQL de cobros de hoy y del mes
+  const inicioHoy = new Date(Date.UTC(year, month, day, 3, 0, 0));
+  const inicioMes = new Date(Date.UTC(year, month, 1, 3, 0, 0));
+  const hoyUtcMediodia = Date.UTC(year, month, day, 12, 0, 0);
 
   const [
     kpisRaw,

@@ -96,6 +96,15 @@ const DIAS_SEMANA = [
   "Sábado",
 ];
 
+function obtenerFechaHoyParaguayIso(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Asuncion",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
 export async function obtenerReporteFinanciero({
   desde,
   hasta,
@@ -103,12 +112,14 @@ export async function obtenerReporteFinanciero({
   desde?: string;
   hasta?: string;
 }): Promise<ReporteFinanciero> {
-  const hoyIso = new Date().toISOString().split("T")[0];
-  const fechaDesdeStr = desde && /^\d{4}-\d{2}-\d{2}$/.test(desde) ? desde : hoyIso;
-  const fechaHastaStr = hasta && /^\d{4}-\d{2}-\d{2}$/.test(hasta) ? hasta : hoyIso;
+  const hoyIso = obtenerFechaHoyParaguayIso();
+  const fechaDesdeStr =
+    desde && /^\d{4}-\d{2}-\d{2}$/.test(desde) ? desde : hoyIso;
+  const fechaHastaStr =
+    hasta && /^\d{4}-\d{2}-\d{2}$/.test(hasta) ? hasta : hoyIso;
 
-  const inicioRango = new Date(`${fechaDesdeStr}T00:00:00.000Z`);
-  const finRango = new Date(`${fechaHastaStr}T23:59:59.999Z`);
+  // Rango exacto en hora Paraguay (UTC-3)
+  const inicioRango = new Date(`${fechaDesdeStr}T00:00:00.000-03:00`); const finRango = new Date(`${fechaHastaStr}T23:59:59.999-03:00`);
 
   const [
     kpisGlobalesRaw,
@@ -174,7 +185,7 @@ export async function obtenerReporteFinanciero({
       LIMIT 300
     `,
 
-    // 3. Cobros por Mes (ultimos 12 meses)
+    // 3. Cobros por Mes en hora Paraguay (ultimos 12 meses)
     prisma.$queryRaw<
       Array<{
         mes: string;
@@ -183,16 +194,16 @@ export async function obtenerReporteFinanciero({
       }>
     >`
       SELECT
-        TO_CHAR(DATE_TRUNC('month', "fechaCobro"), 'YYYY-MM') AS mes,
+        TO_CHAR(DATE_TRUNC('month', "fechaCobro" AT TIME ZONE 'UTC' AT TIME ZONE 'America/Asuncion'), 'YYYY-MM') AS mes,
         COUNT(id) AS "cantidadCobros",
         COALESCE(SUM(monto), 0) AS "totalCobrado"
       FROM "Cobro"
-      GROUP BY DATE_TRUNC('month', "fechaCobro")
-      ORDER BY DATE_TRUNC('month', "fechaCobro") DESC
+      GROUP BY DATE_TRUNC('month', "fechaCobro" AT TIME ZONE 'UTC' AT TIME ZONE 'America/Asuncion')
+      ORDER BY DATE_TRUNC('month', "fechaCobro" AT TIME ZONE 'UTC' AT TIME ZONE 'America/Asuncion') DESC
       LIMIT 12
     `,
 
-    // 4. Ventas y Ganancia por Mes (ultimos 12 meses)
+    // 4. Ventas y Ganancia por Mes en hora Paraguay (ultimos 12 meses)
     prisma.$queryRaw<
       Array<{
         mes: string;
@@ -201,12 +212,12 @@ export async function obtenerReporteFinanciero({
       }>
     >`
       SELECT
-        TO_CHAR(DATE_TRUNC('month', "fechaCompra"), 'YYYY-MM') AS mes,
+        TO_CHAR(DATE_TRUNC('month', "fechaCompra" AT TIME ZONE 'UTC' AT TIME ZONE 'America/Asuncion'), 'YYYY-MM') AS mes,
         COALESCE(SUM(precio), 0) AS "totalVendido",
         COALESCE(SUM(CASE WHEN costo IS NOT NULL THEN (precio - costo) ELSE 0 END), 0) AS "gananciaNetaMes"
       FROM "Cobranza"
-      GROUP BY DATE_TRUNC('month', "fechaCompra")
-      ORDER BY DATE_TRUNC('month', "fechaCompra") DESC
+      GROUP BY DATE_TRUNC('month', "fechaCompra" AT TIME ZONE 'UTC' AT TIME ZONE 'America/Asuncion')
+      ORDER BY DATE_TRUNC('month', "fechaCompra" AT TIME ZONE 'UTC' AT TIME ZONE 'America/Asuncion') DESC
       LIMIT 12
     `,
 
@@ -250,7 +261,7 @@ export async function obtenerReporteFinanciero({
       ORDER BY "montoTotal" DESC
     `,
 
-    // 7. Rendimiento de Cobranza por Dia de la Semana (0 = Domingo ... 6 = Sabado)
+    // 7. Rendimiento de Cobranza por Dia de la Semana en Paraguay (0 = Domingo ... 6 = Sabado)
     prisma.$queryRaw<
       Array<{
         diaNumero: number;
@@ -259,11 +270,11 @@ export async function obtenerReporteFinanciero({
       }>
     >`
       SELECT
-        EXTRACT(DOW FROM "fechaCobro")::int AS "diaNumero",
+        EXTRACT(DOW FROM ("fechaCobro" AT TIME ZONE 'UTC' AT TIME ZONE 'America/Asuncion'))::int AS "diaNumero",
         COUNT(id) AS "cantidadCobros",
         COALESCE(SUM(monto), 0) AS "totalCobrado"
       FROM "Cobro"
-      GROUP BY EXTRACT(DOW FROM "fechaCobro")
+      GROUP BY EXTRACT(DOW FROM ("fechaCobro" AT TIME ZONE 'UTC' AT TIME ZONE 'America/Asuncion'))
       ORDER BY "diaNumero" ASC
     `,
 

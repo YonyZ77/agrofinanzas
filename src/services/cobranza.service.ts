@@ -153,9 +153,11 @@ export async function obtenerCatalogosCobranza() {
 }
 
 export async function crearCobranza(data: CrearCobranzaInput) {
-  const fechaCompra = data.fechaCompra ? new Date(`${data.fechaCompra}T12:00:00`) : new Date();
+  const fechaCompra = data.fechaCompra
+    ? new Date(`${data.fechaCompra}T12:00:00-03:00`)
+    : new Date();
   const fechaInicio = data.fechaInicio
-    ? new Date(`${data.fechaInicio}T12:00:00`)
+    ? new Date(`${data.fechaInicio}T12:00:00-03:00`)
     : fechaCompra;
   const entrega = data.entregaInicial ?? 0;
   const estadoInicial = entrega >= data.precio ? "PAGADO" : "ACTIVO";
@@ -192,8 +194,13 @@ export async function crearCobranza(data: CrearCobranzaInput) {
   });
 }
 
-export async function registrarCobro(cobranzaId: number, data: RegistrarCobroInput) {
-  const fechaCobro = data.fechaCobro ? new Date(`${data.fechaCobro}T12:00:00`) : new Date();
+export async function registrarCobro(
+  cobranzaId: number,
+  data: RegistrarCobroInput
+) {
+  const fechaCobro = data.fechaCobro
+    ? new Date(`${data.fechaCobro}T12:00:00-03:00`)
+    : new Date();
 
   return prisma.$transaction(async (tx) => {
     const cobranza = await tx.cobranza.findUnique({
