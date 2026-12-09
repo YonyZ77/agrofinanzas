@@ -86,3 +86,19 @@ model HistorialModalidad {
 
   @@index([cobranzaId])
 }
+
+model Auditoria {
+  id          Int      @id @default(autoincrement())
+  usuario     String
+  accion      String   // Ej: "CREAR_VENTA", "REGISTRAR_COBRO", "APLICAR_DESCUENTO", "ELIMINAR_CLIENTE", "EDITAR_CLIENTE", "CAMBIAR_MODALIDAD"
+  entidad     String   // Ej: "CLIENTE", "COBRANZA", "COBRO"
+  entidadId   Int?
+  descripcion String
+  detalleJson Json?
+  ip          String?
+  creadoEn    DateTime @default(now())
+
+  @@index([creadoEn(sort: Desc)])
+  @@index([accion])
+  @@index([entidad, entidadId])
+}

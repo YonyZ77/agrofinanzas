@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { exigirSesion } from "@/lib/session-server";
+import { registrarAuditoria } from "@/lib/auditoria";
 
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  let sesion: { usuario: string };
   try {
-    await exigirSesion();
+    sesion = await exigirSesion();
   } catch {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
@@ -17,10 +19,7 @@ export async function POST(
     const cobranzaId = Number(id);
 
     if (!Number.isInteger(cobranzaId) || cobranzaId <= 0) {
-      return NextResponse.json(
-        { error: "ID de cobranza invalido." },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "ID de cobranza invalido." }, { status: 400 });
     }
 
     const body = await req.json();
@@ -28,24 +27,19 @@ export async function POST(
     const motivo = body?.motivo ? String(body.motivo).trim() : "";
 
     if (!Number.isFinite(descuento) || descuento <= 0) {
-      return NextResponse.json(
-        { error: "El descuento debe ser mayor a Gs. 0." },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "El descuento debe ser mayor a Gs. 0." }, { status: 400 });
     }
 
     const cobranza = await prisma.cobranza.findUnique({
       where: { id: cobranzaId },
       include: {
+        cliente: { select: { nombre: true } },
         cobros: { select: { monto: true } },
       },
     });
 
     if (!cobranza) {
-      return NextResponse.json(
-        { error: "La venta o credito no existe." },
-        { status: 404 }
-      );
+      return NextResponse.json({ error: "La venta o credito no existe." }, { status: 404 });
     }
 
     const totalPagado = cobranza.cobros.reduce((acc, c) => acc + c.monto, 0);
@@ -55,25 +49,20 @@ export async function POST(
       const maxDescuento = Math.max(0, cobranza.precio - totalPagado);
       return NextResponse.json(
         {
-          error: `El descuento supera el saldo pendiente. El descuento maximo permitido es Gs. ${maxDescuento.toLocaleString(
-            "es-PY"
-          )}.`,
+          error: `El descuento supera el saldo pendiente. El descuento maximo permitido es Gs. ${maxDescuento.toLocaleString("es-PY")}.`,
         },
         { status: 400 }
       );
     }
 
     const fechaHoy = new Date().toLocaleDateString("es-PY", {
+      timeZone: "America/Asuncion",
       day: "2-digit",
       month: "2-digit",
       year: "numeric",
     });
 
-    const registroNota = `Descuento aplicado (${fechaHoy}): -Gs. ${descuento.toLocaleString(
-      "es-PY"
-    )} (Total anterior: Gs. ${cobranza.precio.toLocaleString("es-PY")})${
-      motivo ? ` - Motivo: ${motivo}` : ""
-    }`;
+    const registroNota = `Descuento aplicado (${fechaHoy}): -Gs. ${descuento.toLocaleString("es-PY")} (Total anterior: Gs. ${cobranza.precio.toLocaleString("es-PY")})${motivo ? ` - Motivo: ${motivo}` : ""}`;
 
     const nuevaObservacion = cobranza.observacion
       ? `${cobranza.observacion} | ${registroNota}`
@@ -81,21 +70,40 @@ export async function POST(
 
     const nuevoEstado = nuevoPrecio <= totalPagado ? "PAGADO" : "ACTIVO";
 
-    const actualizada = await prisma.cobranza.update({
-      where: { id: cobranzaId },
-      data: {
-        precio: nuevoPrecio,
-        estado: nuevoEstado,
-        observacion: nuevaObservacion,
-      },
+    const actualizada = await prisma.$transaction(async (tx) => {
+      const updated = await tx.cobranza.update({
+        where: { id: cobranzaId },
+        data: {
+          precio: nuevoPrecio,
+          estado: nuevoEstado,
+          observacion: nuevaObservacion,
+        },
+      });
+
+      await registrarAuditoria({
+        usuario: sesion.usuario,
+        accion: "APLICAR_DESCUENTO",
+        entidad: "COBRANZA",
+        entidadId: cobranzaId,
+        descripcion: `Descuento de -Gs. ${descuento.toLocaleString("es-PY")} aplicado a ${cobranza.cliente.nombre} (${cobranza.concepto}). Total paso de Gs. ${cobranza.precio.toLocaleString("es-PY")} a Gs. ${nuevoPrecio.toLocaleString("es-PY")}.`,
+        detalle: {
+          clienteNombre: cobranza.cliente.nombre,
+          concepto: cobranza.concepto,
+          precioAnterior: cobranza.precio,
+          descuentoAplicado: descuento,
+          precioNuevo: nuevoPrecio,
+          motivo: motivo || null,
+        },
+        req,
+        tx,
+      });
+
+      return updated;
     });
 
     return NextResponse.json(actualizada);
   } catch (error) {
     console.error("Error aplicando descuento:", error);
-    return NextResponse.json(
-      { error: "No se pudo aplicar el descuento." },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "No se pudo aplicar el descuento." }, { status: 500 });
   }
 }

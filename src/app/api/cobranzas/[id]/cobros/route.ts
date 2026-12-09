@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { exigirSesion } from "@/lib/session-server";
+import { registrarAuditoria } from "@/lib/auditoria";
 
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  let sesion: { usuario: string };
   try {
-    await exigirSesion();
+    sesion = await exigirSesion();
   } catch {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
@@ -37,7 +39,10 @@ export async function POST(
     const resultado = await prisma.$transaction(async (tx) => {
       const cobranza = await tx.cobranza.findUnique({
         where: { id: cobranzaId },
-        include: { cobros: { select: { monto: true } } },
+        include: {
+          cliente: { select: { nombre: true } },
+          cobros: { select: { monto: true } },
+        },
       });
 
       if (!cobranza) {
@@ -54,8 +59,9 @@ export async function POST(
         },
       });
 
-      const totalPagadoActualizado =
-        cobranza.cobros.reduce((acc, p) => acc + p.monto, 0) + monto;
+      const totalPagadoAnterior = cobranza.cobros.reduce((acc, p) => acc + p.monto, 0);
+      const totalPagadoActualizado = totalPagadoAnterior + monto;
+      const saldoRestante = Math.max(0, cobranza.precio - totalPagadoActualizado);
 
       if (totalPagadoActualizado >= cobranza.precio && cobranza.estado !== "PAGADO") {
         await tx.cobranza.update({
@@ -63,6 +69,24 @@ export async function POST(
           data: { estado: "PAGADO" },
         });
       }
+
+      await registrarAuditoria({
+        usuario: sesion.usuario,
+        accion: "REGISTRAR_COBRO",
+        entidad: "COBRO",
+        entidadId: cobro.id,
+        descripcion: `Cobro de Gs. ${monto.toLocaleString("es-PY")} registrado a ${cobranza.cliente.nombre} (${cobranza.concepto}). Saldo restante: Gs. ${saldoRestante.toLocaleString("es-PY")}.`,
+        detalle: {
+          cobranzaId,
+          clienteNombre: cobranza.cliente.nombre,
+          concepto: cobranza.concepto,
+          montoAbonado: monto,
+          cargoExtra,
+          saldoRestante,
+        },
+        req,
+        tx,
+      });
 
       return cobro;
     });

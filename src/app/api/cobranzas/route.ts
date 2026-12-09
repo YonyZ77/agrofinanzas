@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { exigirSesion } from "@/lib/session-server";
+import { registrarAuditoria } from "@/lib/auditoria";
 
 export async function POST(req: NextRequest) {
+  let sesion: { usuario: string };
   try {
-    await exigirSesion();
+    sesion = await exigirSesion();
   } catch {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
@@ -64,6 +66,11 @@ export async function POST(req: NextRequest) {
     const estadoInicial = entregaInicial >= precio ? "PAGADO" : "ACTIVO";
 
     const nuevaCobranza = await prisma.$transaction(async (tx) => {
+      const cliente = await tx.cliente.findUnique({
+        where: { id: clienteId },
+        select: { nombre: true },
+      });
+
       const cobranza = await tx.cobranza.create({
         data: {
           clienteId,
@@ -90,6 +97,26 @@ export async function POST(req: NextRequest) {
           },
         });
       }
+
+      await registrarAuditoria({
+        usuario: sesion.usuario,
+        accion: "CREAR_VENTA",
+        entidad: "COBRANZA",
+        entidadId: cobranza.id,
+        descripcion: `Venta registrada a ${cliente?.nombre || `Cliente #${clienteId}`}: "${concepto}" por Gs. ${precio.toLocaleString("es-PY")} (${cantidadPagos} cuotas, entrega: Gs. ${entregaInicial.toLocaleString("es-PY")}).`,
+        detalle: {
+          clienteId,
+          clienteNombre: cliente?.nombre,
+          concepto,
+          precio,
+          costo,
+          cantidadPagos,
+          entregaInicial,
+          estadoInicial,
+        },
+        req,
+        tx,
+      });
 
       return cobranza;
     });
