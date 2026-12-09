@@ -11,13 +11,13 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: "#061B49",
     icons: [
       {
-        src: "/logo-finanpy.png",
+        src: "/logo-finanpy.png?v=3",
         sizes: "500x500",
         type: "image/png",
         purpose: "any",
       },
       {
-        src: "/logo-finanpy.png",
+        src: "/logo-finanpy.png?v=3",
         sizes: "500x500",
         type: "image/png",
         purpose: "maskable",

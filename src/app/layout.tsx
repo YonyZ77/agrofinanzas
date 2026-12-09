@@ -4,6 +4,7 @@ import "./globals.css";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { UIProvider } from "@/components/ui/UIProvider";
 import { PrivacidadProvider } from "@/components/ui/MontoPrivado";
+import { SplashScreen } from "@/components/ui/SplashScreen";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -12,10 +13,10 @@ export const metadata: Metadata = {
   description: "Sistema de gestion de creditos, ventas y cobranzas",
   manifest: "/manifest.webmanifest",
   icons: {
-    icon: [{ url: "/logo-finanpy.png", type: "image/png" }],
-    shortcut: ["/logo-finanpy.png"],
+    icon: [{ url: "/logo-finanpy.png?v=3", type: "image/png" }],
+    shortcut: ["/logo-finanpy.png?v=3"],
     apple: [
-      { url: "/logo-finanpy.png", sizes: "500x500", type: "image/png" },
+      { url: "/logo-finanpy.png?v=3", sizes: "500x500", type: "image/png" },
     ],
   },
   appleWebApp: {
@@ -45,6 +46,7 @@ export default function RootLayout({
       <body
         className={`${inter.className} bg-[#F4F7FC] text-slate-900 antialiased min-h-screen flex flex-col`}
       >
+        <SplashScreen />
         <UIProvider>
           <PrivacidadProvider>
             <Sidebar />
