@@ -57,12 +57,28 @@ export function Sidebar() {
 
   const auditoriaActiva = pathname.startsWith("/auditoria");
 
+  const manejarSalidaAuditoria = (destinoHref: string) => {
+    if (
+      pathname.startsWith("/auditoria") &&
+      !destinoHref.startsWith("/auditoria")
+    ) {
+      fetch("/api/auditoria/acceso", {
+        method: "DELETE",
+        keepalive: true,
+      }).catch(() => {});
+    }
+  };
+
   return (
     <>
       {/* Sidebar fijo para Escritorio (Azul Cobalto Profundo) */}
       <aside className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 bg-[#061B49] text-slate-100 border-r border-[#0D2E73] z-30">
         <div className="flex items-center px-5 h-18 py-4 border-b border-white/10">
-          <Link href="/" className="block">
+          <Link
+            href="/"
+            onClick={() => manejarSalidaAuditoria("/")}
+            className="block"
+          >
             <FinanpyBrand size="md" darkBg />
           </Link>
         </div>
@@ -79,6 +95,7 @@ export function Sidebar() {
               <Link
                 key={item.href}
                 href={item.href}
+                onClick={() => manejarSalidaAuditoria(item.href)}
                 className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all ${
                   activo
                     ? "text-white shadow-md"
@@ -119,7 +136,7 @@ export function Sidebar() {
 
       {/* Barra superior compacta en Movil */}
       <header className="md:hidden sticky top-0 z-30 bg-[#061B49] text-white px-4 h-14 flex items-center justify-between border-b border-white/10 shadow-sm">
-        <Link href="/">
+        <Link href="/" onClick={() => manejarSalidaAuditoria("/")}>
           <FinanpyBrand size="sm" showSubtitle={false} darkBg />
         </Link>
 
@@ -156,6 +173,7 @@ export function Sidebar() {
             <Link
               key={item.href}
               href={item.href}
+              onClick={() => manejarSalidaAuditoria(item.href)}
               className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${
                 activo
                   ? "text-[#09359A]"

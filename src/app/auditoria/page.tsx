@@ -13,6 +13,7 @@ import { prisma } from "@/lib/prisma";
 import { AUDITORIA_COOKIE_NAME } from "@/lib/auditoria";
 import { AuditoriaGate } from "@/components/auditoria/AuditoriaGate";
 import { RevertirMovimientoModal } from "@/components/auditoria/RevertirMovimientoModal";
+import { AuditoriaAutoLock } from "@/components/auditoria/AuditoriaAutoLock";
 
 export const dynamic = "force-dynamic";
 
@@ -125,13 +126,17 @@ export default async function AuditoriaPage({
           </div>
         </div>
 
-        <Link
-          href="/"
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-white/15 hover:bg-white/25 text-white rounded-xl transition-colors self-start sm:self-auto"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          Volver al Inicio
-        </Link>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <AuditoriaAutoLock />
+
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-white/15 hover:bg-white/25 text-white rounded-xl transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            Volver al Inicio
+          </Link>
+        </div>
       </div>
 
       {/* Filtros y Busqueda */}
@@ -206,7 +211,9 @@ export default async function AuditoriaPage({
                 <div
                   key={reg.id}
                   className={`p-4 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                    yaRevertido ? "bg-slate-50/80 opacity-75" : "hover:bg-slate-50/70"
+                    yaRevertido
+                      ? "bg-slate-50/80 opacity-75"
+                      : "hover:bg-slate-50/70"
                   }`}
                 >
                   <div className="space-y-1.5 min-w-0">
