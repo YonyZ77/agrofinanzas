@@ -10,6 +10,8 @@ export type AccionAuditoria =
   | "REGISTRAR_COBRO"
   | "APLICAR_DESCUENTO"
   | "CAMBIAR_MODALIDAD"
+  | "REVERTIR_COBRO"
+  | "REVERTIR_DESCUENTO"
   | "LOGIN";
 
 export type EntidadAuditoria = "CLIENTE" | "COBRANZA" | "COBRO" | "SISTEMA";
@@ -59,7 +61,6 @@ export async function registrarAuditoria({
       },
     });
   } catch (error) {
-    // Nunca interrumpir la operacion principal si falla el log
     console.error("Error registrando auditoria:", error);
   }
 }

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import {
   ShieldCheck,
   Search,
@@ -6,8 +7,12 @@ import {
   User,
   ArrowLeft,
   Filter,
+  CheckCircle2,
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import { AUDITORIA_COOKIE_NAME } from "@/app/api/auditoria/acceso/route";
+import { AuditoriaGate } from "@/components/auditoria/AuditoriaGate";
+import { RevertirMovimientoModal } from "@/components/auditoria/RevertirMovimientoModal";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +31,14 @@ const ETIQUETAS_ACCION: Record<
   APLICAR_DESCUENTO: {
     label: "Descuento Aplicado",
     badgeClass: "bg-amber-100 text-amber-800 border-amber-200",
+  },
+  REVERTIR_COBRO: {
+    label: "Cobro Anulado",
+    badgeClass: "bg-rose-100 text-rose-800 border-rose-200",
+  },
+  REVERTIR_DESCUENTO: {
+    label: "Descuento Revertido",
+    badgeClass: "bg-orange-100 text-orange-800 border-orange-200",
   },
   EDITAR_CLIENTE: {
     label: "Cliente Editado",
@@ -62,6 +75,13 @@ export default async function AuditoriaPage({
 }: {
   searchParams: Promise<{ q?: string; accion?: string }>;
 }) {
+  const cookieStore = await cookies();
+  const desbloqueado = cookieStore.get(AUDITORIA_COOKIE_NAME)?.value === "1";
+
+  if (!desbloqueado) {
+    return <AuditoriaGate />;
+  }
+
   const params = await searchParams;
   const query = (params.q || "").trim();
   const accionFiltro = (params.accion || "TODAS").toUpperCase();
@@ -100,8 +120,7 @@ export default async function AuditoriaPage({
               Registro de Auditoria
             </h1>
             <p className="text-xs sm:text-sm text-blue-100/90">
-              Historial completo de movimientos, cobros, descuentos y cambios
-              del sistema
+              Historial de movimientos y correccion de cobros o descuentos
             </p>
           </div>
         </div>
@@ -143,6 +162,8 @@ export default async function AuditoriaPage({
             <option value="REGISTRAR_COBRO">Cobros</option>
             <option value="CREAR_VENTA">Nuevas Ventas</option>
             <option value="APLICAR_DESCUENTO">Descuentos</option>
+            <option value="REVERTIR_COBRO">Cobros Anulados</option>
+            <option value="REVERTIR_DESCUENTO">Descuentos Revertidos</option>
             <option value="EDITAR_CLIENTE">Edicion de Clientes</option>
             <option value="ELIMINAR_CLIENTE">Eliminacion de Clientes</option>
           </select>
@@ -170,10 +191,23 @@ export default async function AuditoriaPage({
                 badgeClass: "bg-slate-100 text-slate-700 border-slate-200",
               };
 
+              const detalle =
+                reg.detalleJson && typeof reg.detalleJson === "object"
+                  ? (reg.detalleJson as Record<string, any>)
+                  : {};
+
+              const yaRevertido = Boolean(detalle.revertido);
+              const esRevertible =
+                (reg.accion === "REGISTRAR_COBRO" ||
+                  reg.accion === "APLICAR_DESCUENTO") &&
+                !yaRevertido;
+
               return (
                 <div
                   key={reg.id}
-                  className="p-4 hover:bg-slate-50/70 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className={`p-4 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                    yaRevertido ? "bg-slate-50/80 opacity-75" : "hover:bg-slate-50/70"
+                  }`}
                 >
                   <div className="space-y-1.5 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -182,6 +216,13 @@ export default async function AuditoriaPage({
                       >
                         {meta.label}
                       </span>
+
+                      {yaRevertido && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold bg-slate-200 text-slate-700 rounded-full">
+                          <CheckCircle2 className="w-3 h-3" />
+                          Revertido
+                        </span>
+                      )}
 
                       <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700">
                         <User className="w-3.5 h-3.5 text-[#09359A]" />
@@ -195,14 +236,30 @@ export default async function AuditoriaPage({
                       )}
                     </div>
 
-                    <p className="text-sm text-slate-800 leading-relaxed">
+                    <p
+                      className={`text-sm leading-relaxed ${
+                        yaRevertido
+                          ? "line-through text-slate-500"
+                          : "text-slate-800"
+                      }`}
+                    >
                       {reg.descripcion}
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-1.5 text-xs text-slate-500 whitespace-nowrap shrink-0">
-                    <Clock className="w-3.5 h-3.5 text-slate-400" />
-                    <span>{formatearFechaHoraPy(reg.creadoEn)}</span>
+                  <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                    {esRevertible && (
+                      <RevertirMovimientoModal
+                        auditoriaId={reg.id}
+                        accion={reg.accion}
+                        descripcion={reg.descripcion}
+                      />
+                    )}
+
+                    <div className="flex items-center gap-1.5 text-xs text-slate-500 whitespace-nowrap">
+                      <Clock className="w-3.5 h-3.5 text-slate-400" />
+                      <span>{formatearFechaHoraPy(reg.creadoEn)}</span>
+                    </div>
                   </div>
                 </div>
               );
