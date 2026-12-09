@@ -8,6 +8,7 @@ import {
   Wallet,
   CalendarClock,
   BarChart3,
+  ShieldCheck,
 } from "lucide-react";
 import { LogoutButton } from "./LogoutButton";
 import { FinanpyBrand } from "@/components/ui/FinanpyBrand";
@@ -38,7 +39,14 @@ const navItems = [
     label: "Reportes",
     icon: BarChart3,
   },
+  {
+    href: "/auditoria",
+    label: "Auditoria",
+    icon: ShieldCheck,
+  },
 ];
+
+const mobileBottomItems = navItems.slice(0, 5);
 
 export function Sidebar() {
   const pathname = usePathname();
@@ -46,6 +54,8 @@ export function Sidebar() {
   if (pathname.startsWith("/login")) {
     return null;
   }
+
+  const auditoriaActiva = pathname.startsWith("/auditoria");
 
   return (
     <>
@@ -112,14 +122,30 @@ export function Sidebar() {
         <Link href="/">
           <FinanpyBrand size="sm" showSubtitle={false} darkBg />
         </Link>
-        <div className="w-36">
-          <LogoutButton />
+
+        <div className="flex items-center gap-2">
+          <Link
+            href="/auditoria"
+            aria-label="Registro de Auditoria"
+            title="Auditoria"
+            className={`p-2 rounded-xl border transition-colors ${
+              auditoriaActiva
+                ? "bg-[#5FD136] text-[#061B49] border-[#5FD136]"
+                : "bg-white/10 text-[#7CE84B] border-white/15 hover:bg-white/20"
+            }`}
+          >
+            <ShieldCheck className="w-4 h-4" />
+          </Link>
+
+          <div className="w-32">
+            <LogoutButton />
+          </div>
         </div>
       </header>
 
       {/* Navegacion inferior fija en Movil (5 pestanas) */}
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 grid grid-cols-5 h-16 shadow-lg">
-        {navItems.map((item) => {
+        {mobileBottomItems.map((item) => {
           const Icon = item.icon;
           const activo =
             item.href === "/"
