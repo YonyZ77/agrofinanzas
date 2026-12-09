@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   Filter,
   CheckCircle2,
+  Download,
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { AUDITORIA_COOKIE_NAME } from "@/lib/auditoria";
@@ -127,6 +128,14 @@ export default async function AuditoriaPage({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <a
+            href="/api/auditoria/backup"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#5FD136] hover:bg-[#52ba2d] text-[#061B49] rounded-xl transition-colors shadow-sm"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Descargar Backup (.json)</span>
+          </a>
+
           <AuditoriaAutoLock />
 
           <Link
