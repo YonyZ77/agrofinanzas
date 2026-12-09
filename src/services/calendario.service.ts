@@ -30,6 +30,26 @@ export interface ResumenCalendario {
   };
 }
 
+const ZONA_HORARIA_PY = "America/Asuncion";
+
+function obtenerHoyParaguayUtc(): { hoyUtc: Date; hoyIso: string } {
+  const partes = new Intl.DateTimeFormat("en-CA", {
+    timeZone: ZONA_HORARIA_PY,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+
+  const year = Number(partes.find((p) => p.type === "year")?.value);
+  const month = Number(partes.find((p) => p.type === "month")?.value);
+  const day = Number(partes.find((p) => p.type === "day")?.value);
+
+  const hoyUtc = new Date(Date.UTC(year, month - 1, day));
+  const hoyIso = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+
+  return { hoyUtc, hoyIso };
+}
+
 function sumarCicloFecha(base: Date, numeroCuota: number, diasCiclo: number): Date {
   const resultado = new Date(
     Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate())
@@ -46,11 +66,7 @@ function sumarCicloFecha(base: Date, numeroCuota: number, diasCiclo: number): Da
 }
 
 export async function obtenerCalendarioCobranzas(): Promise<ResumenCalendario> {
-  const ahora = new Date();
-  const hoyUtc = new Date(
-    Date.UTC(ahora.getFullYear(), ahora.getMonth(), ahora.getDate())
-  );
-  const hoyIso = hoyUtc.toISOString().split("T")[0];
+  const { hoyUtc, hoyIso } = obtenerHoyParaguayUtc();
 
   const cobranzasActivas = await prisma.cobranza.findMany({
     where: {
