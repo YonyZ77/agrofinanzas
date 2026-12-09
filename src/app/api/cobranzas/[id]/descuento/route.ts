@@ -1,0 +1,101 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { exigirSesion } from "@/lib/session-server";
+
+export async function POST(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    await exigirSesion();
+  } catch {
+    return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  }
+
+  try {
+    const { id } = await params;
+    const cobranzaId = Number(id);
+
+    if (!Number.isInteger(cobranzaId) || cobranzaId <= 0) {
+      return NextResponse.json(
+        { error: "ID de cobranza invalido." },
+        { status: 400 }
+      );
+    }
+
+    const body = await req.json();
+    const descuento = Math.round(Number(body?.descuento ?? 0));
+    const motivo = body?.motivo ? String(body.motivo).trim() : "";
+
+    if (!Number.isFinite(descuento) || descuento <= 0) {
+      return NextResponse.json(
+        { error: "El descuento debe ser mayor a Gs. 0." },
+        { status: 400 }
+      );
+    }
+
+    const cobranza = await prisma.cobranza.findUnique({
+      where: { id: cobranzaId },
+      include: {
+        cobros: { select: { monto: true } },
+      },
+    });
+
+    if (!cobranza) {
+      return NextResponse.json(
+        { error: "La venta o credito no existe." },
+        { status: 404 }
+      );
+    }
+
+    const totalPagado = cobranza.cobros.reduce((acc, c) => acc + c.monto, 0);
+    const nuevoPrecio = cobranza.precio - descuento;
+
+    if (nuevoPrecio < totalPagado) {
+      const maxDescuento = Math.max(0, cobranza.precio - totalPagado);
+      return NextResponse.json(
+        {
+          error: `El descuento supera el saldo pendiente. El descuento maximo permitido es Gs. ${maxDescuento.toLocaleString(
+            "es-PY"
+          )}.`,
+        },
+        { status: 400 }
+      );
+    }
+
+    const fechaHoy = new Date().toLocaleDateString("es-PY", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    });
+
+    const registroNota = `Descuento aplicado (${fechaHoy}): -Gs. ${descuento.toLocaleString(
+      "es-PY"
+    )} (Total anterior: Gs. ${cobranza.precio.toLocaleString("es-PY")})${
+      motivo ? ` - Motivo: ${motivo}` : ""
+    }`;
+
+    const nuevaObservacion = cobranza.observacion
+      ? `${cobranza.observacion} | ${registroNota}`
+      : registroNota;
+
+    const nuevoEstado = nuevoPrecio <= totalPagado ? "PAGADO" : "ACTIVO";
+
+    const actualizada = await prisma.cobranza.update({
+      where: { id: cobranzaId },
+      data: {
+        precio: nuevoPrecio,
+        estado: nuevoEstado,
+        observacion: nuevaObservacion,
+      },
+    });
+
+    return NextResponse.json(actualizada);
+  } catch (error) {
+    console.error("Error aplicando descuento:", error);
+    return NextResponse.json(
+      { error: "No se pudo aplicar el descuento." },
+      { status: 500 }
+    );
+  }
+}

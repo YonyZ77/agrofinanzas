@@ -19,6 +19,7 @@ import { EliminarClienteButton } from "@/components/clientes/EliminarClienteButt
 import { NuevaCobranzaModal } from "@/components/cobranzas/NuevaCobranzaModal";
 import { RegistrarCobroModal } from "@/components/cobranzas/RegistrarCobroModal";
 import { CambiarModalidadModal } from "@/components/cobranzas/CambiarModalidadModal";
+import { AplicarDescuentoModal } from "@/components/cobranzas/AplicarDescuentoModal";
 import {
   MontoPrivado,
   BotonPrivacidadGlobal,
@@ -363,8 +364,8 @@ export default async function ClienteDetallePage({
                       )}
                     </div>
 
-                    {/* Montos + Boton Cobrar */}
-                    <div className="flex items-center justify-between sm:justify-end gap-4 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+                    {/* Montos + Botones Descuento y Cobrar */}
+                    <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
                       <div className="text-left sm:text-right">
                         <span className="text-xs text-slate-500 block">
                           Pagado {formatGuaranies(cob.pagado)} de{" "}
@@ -382,15 +383,27 @@ export default async function ClienteDetallePage({
                       </div>
 
                       {!estaPagado && cob.pendiente > 0 && (
-                        <RegistrarCobroModal
-                          cobranzaId={cob.id}
-                          clienteNombre={cliente.nombre}
-                          clienteTelefono={cliente.telefono}
-                          concepto={cob.concepto}
-                          saldoPendiente={cob.pendiente}
-                          cuotaSugerida={cob.cuotaSugerida}
-                          triggerVariant="card"
-                        />
+                        <div className="flex items-center gap-2">
+                          <AplicarDescuentoModal
+                            cobranzaId={cob.id}
+                            clienteNombre={cliente.nombre}
+                            concepto={cob.concepto}
+                            precioActual={cob.precio}
+                            pagadoActual={cob.pagado}
+                            saldoPendiente={cob.pendiente}
+                          />
+
+                          <RegistrarCobroModal
+                            cobranzaId={cob.id}
+                            clienteNombre={cliente.nombre}
+                            clienteCi={cliente.ci}
+                            clienteTelefono={cliente.telefono}
+                            concepto={cob.concepto}
+                            saldoPendiente={cob.pendiente}
+                            cuotaSugerida={cob.cuotaSugerida}
+                            triggerVariant="card"
+                          />
+                        </div>
                       )}
                     </div>
                   </div>
