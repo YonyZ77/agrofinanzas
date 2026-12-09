@@ -2,6 +2,8 @@ import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 
+export const AUDITORIA_COOKIE_NAME = "finanpy_auditoria_unlock";
+
 export type AccionAuditoria =
   | "CREAR_CLIENTE"
   | "EDITAR_CLIENTE"

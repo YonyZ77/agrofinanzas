@@ -10,7 +10,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { AUDITORIA_COOKIE_NAME } from "@/app/api/auditoria/acceso/route";
+import { AUDITORIA_COOKIE_NAME } from "@/lib/auditoria";
 import { AuditoriaGate } from "@/components/auditoria/AuditoriaGate";
 import { RevertirMovimientoModal } from "@/components/auditoria/RevertirMovimientoModal";
 

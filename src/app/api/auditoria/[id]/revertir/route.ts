@@ -2,8 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { exigirSesion } from "@/lib/session-server";
-import { registrarAuditoria } from "@/lib/auditoria";
-import { AUDITORIA_COOKIE_NAME } from "@/app/api/auditoria/acceso/route";
+import { registrarAuditoria, AUDITORIA_COOKIE_NAME } from "@/lib/auditoria";
 
 export async function POST(
   req: NextRequest,
@@ -93,7 +92,6 @@ export async function POST(
           where: { id: cobroId },
         });
 
-        // Recalcular si la cobranza vuelve a tener saldo pendiente
         const pagadoSinEsteCobro = cobro.cobranza.cobros
           .filter((c) => c.id !== cobroId)
           .reduce((acc, c) => acc + c.monto, 0);
@@ -107,7 +105,6 @@ export async function POST(
           });
         }
 
-        // Marcar registro original como revertido
         await tx.auditoria.update({
           where: { id: auditoriaId },
           data: {
@@ -120,7 +117,6 @@ export async function POST(
           },
         });
 
-        // Guardar log de la reversion
         await registrarAuditoria({
           usuario: sesion.usuario,
           accion: "REVERTIR_COBRO",
