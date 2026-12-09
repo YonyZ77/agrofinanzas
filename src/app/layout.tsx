@@ -11,6 +11,13 @@ export const metadata: Metadata = {
   title: "FinanPy - Cobranza Digital",
   description: "Sistema de gestion de creditos, ventas y cobranzas",
   manifest: "/manifest.webmanifest",
+  icons: {
+    icon: [{ url: "/logo-finanpy.png", type: "image/png" }],
+    shortcut: ["/logo-finanpy.png"],
+    apple: [
+      { url: "/logo-finanpy.png", sizes: "500x500", type: "image/png" },
+    ],
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
