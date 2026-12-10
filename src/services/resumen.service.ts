@@ -96,16 +96,15 @@ function obtenerFechaParaguayPartes(fecha: Date = new Date()): {
   return { year: y, month: m - 1, day: d };
 }
 
-function sumarCicloUTC(
+function sumarCicloParaguay(
   fechaInicio: Date,
   indiceCuota: number,
   modalidadId: number,
   diasCiclo: number
 ): Date {
-  const y = fechaInicio.getUTCFullYear();
-  const m = fechaInicio.getUTCMonth();
-  const d = fechaInicio.getUTCDate();
-  const base = new Date(Date.UTC(y, m, d, 12, 0, 0));
+  const { year: y, month: m, day: d } = obtenerFechaParaguayPartes(fechaInicio);
+  // 15:00 UTC equivale a 12:00 en Paraguay (UTC-3)
+  const base = new Date(Date.UTC(y, m, d, 15, 0, 0));
 
   if (modalidadId === 7) {
     const targetMonth = m + indiceCuota;
@@ -125,10 +124,11 @@ function sumarCicloUTC(
 export async function obtenerResumenFinanciero(): Promise<ResumenDashboard> {
   const { year, month, day } = obtenerFechaParaguayPartes(new Date());
 
-  // Medianoche en Paraguay (UTC-3 => 03:00 UTC) para consultas SQL de cobros de hoy y del mes
+  // 00:00:00 en Paraguay (UTC-3) = 03:00:00 UTC
   const inicioHoy = new Date(Date.UTC(year, month, day, 3, 0, 0));
+  const finHoy = new Date(Date.UTC(year, month, day + 1, 3, 0, 0));
   const inicioMes = new Date(Date.UTC(year, month, 1, 3, 0, 0));
-  const hoyUtcMediodia = Date.UTC(year, month, day, 12, 0, 0);
+  const hoyParaguayMediodia = Date.UTC(year, month, day, 15, 0, 0);
 
   const [
     kpisRaw,
@@ -162,8 +162,8 @@ export async function obtenerResumenFinanciero(): Promise<ResumenDashboard> {
         (SELECT COALESCE(SUM(monto), 0) FROM "Cobro") AS "totalCobrado",
         (SELECT COALESCE(SUM(monto), 0) FROM "Cobro" WHERE "fechaCobro" >= ${inicioMes}) AS "cobradoMes",
         (SELECT COUNT(*) FROM "Cobro" WHERE "fechaCobro" >= ${inicioMes}) AS "cantidadCobrosMes",
-        (SELECT COALESCE(SUM(monto), 0) FROM "Cobro" WHERE "fechaCobro" >= ${inicioHoy}) AS "cobradoHoy",
-        (SELECT COUNT(*) FROM "Cobro" WHERE "fechaCobro" >= ${inicioHoy}) AS "cantidadCobrosHoy"
+        (SELECT COALESCE(SUM(monto), 0) FROM "Cobro" WHERE "fechaCobro" >= ${inicioHoy} AND "fechaCobro" < ${finHoy}) AS "cobradoHoy",
+        (SELECT COUNT(*) FROM "Cobro" WHERE "fechaCobro" >= ${inicioHoy} AND "fechaCobro" < ${finHoy}) AS "cantidadCobrosHoy"
     `,
     prisma.cobro.findMany({
       take: 6,
@@ -308,14 +308,14 @@ export async function obtenerResumenFinanciero(): Promise<ResumenDashboard> {
       valorCuotaBase > 0 ? Math.floor(pagado / valorCuotaBase) : 0;
     const indiceProximaCuota = Math.min(cuotasTotales - 1, cuotasCubiertas);
 
-    const fechaProximaCuota = sumarCicloUTC(
+    const fechaProximaCuota = sumarCicloParaguay(
       cob.fechaInicio,
       indiceProximaCuota,
       cob.modalidadPagoId,
       cob.modalidadPago.diasCiclo
     );
 
-    const diffMs = hoyUtcMediodia - fechaProximaCuota.getTime();
+    const diffMs = hoyParaguayMediodia - fechaProximaCuota.getTime();
     const diasAtraso = Math.floor(diffMs / (1000 * 60 * 60 * 24));
 
     if (diasAtraso >= 0) {

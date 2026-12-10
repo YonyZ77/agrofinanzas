@@ -41,6 +41,12 @@ function gsCorto(valor: number) {
   return String(valor);
 }
 
+function formatearFechaParaguay(fecha: Date | string) {
+  return new Date(fecha).toLocaleDateString("es-PY", {
+    timeZone: "America/Asuncion",
+  });
+}
+
 export function ReportesDashboardClient({
   reporte,
   hoyIso,
@@ -137,8 +143,6 @@ export function ReportesDashboardClient({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-          
-
           {/* Selector de Pestanas */}
           <div className="inline-flex p-1 bg-white/15 backdrop-blur-xs border border-white/20 rounded-xl">
             <button
@@ -608,7 +612,7 @@ export function ReportesDashboardClient({
                     reporte.rango.cobrosDetalle.map((cobro) => (
                       <tr key={cobro.id} className="hover:bg-blue-50/30">
                         <td className="py-3 px-4 text-xs text-slate-600 whitespace-nowrap">
-                          {new Date(cobro.fechaCobro).toLocaleDateString("es-PY")}
+                          {formatearFechaParaguay(cobro.fechaCobro)}
                         </td>
                         <td className="py-3 px-4">
                           <Link

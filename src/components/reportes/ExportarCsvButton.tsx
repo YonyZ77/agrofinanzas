@@ -17,7 +17,9 @@ export function ExportarCsvButton({
 
     const encabezados = ["Fecha", "Cliente", "CI", "Producto", "Monto Gs", "Cargo Extra Gs", "Nota"];
     const filas = cobros.map((c) => [
-      new Date(c.fechaCobro).toLocaleDateString("es-PY"),
+      new Date(c.fechaCobro).toLocaleDateString("es-PY", {
+        timeZone: "America/Asuncion",
+      }),
       `"${c.clienteNombre.replace(/"/g, '""')}"`,
       c.clienteCi || "",
       `"${c.concepto.replace(/"/g, '""')}"`,

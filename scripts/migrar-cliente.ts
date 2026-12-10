@@ -176,6 +176,21 @@ function procesarObservacionYCosto(
 function parseFecha(fecha?: string | null): Date {
   if (!fecha) return new Date();
   const normalizada = String(fecha).trim().replace(/\//g, "-");
+
+  // Si viene solo como "YYYY-MM-DD", fijar mediodía UTC (09:00 AM Paraguay)
+  // igual que en los endpoints POST para evitar retroceder de día en UTC-3
+  if (/^\d{4}-\d{2}-\d{2}$/.test(normalizada)) {
+    const parsed = new Date(`${normalizada}T12:00:00.000Z`);
+    return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+  }
+
+  // Si viene con hora pero sin zona horaria (ej. "2026-12-09 14:30:00"), asumir hora Paraguay (-03:00)
+  if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?$/.test(normalizada)) {
+    const isoParaguay = `${normalizada.replace(" ", "T")}-03:00`;
+    const parsed = new Date(isoParaguay);
+    return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+  }
+
   const parsed = new Date(normalizada);
   return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
 }

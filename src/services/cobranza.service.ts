@@ -24,6 +24,22 @@ export interface CobranzaListadoItem {
   fechaCompra: Date;
 }
 
+function parsearFechaParaguay(fechaInput?: string | Date | null): Date {
+  if (!fechaInput) {
+    return new Date();
+  }
+  if (fechaInput instanceof Date) {
+    return fechaInput;
+  }
+  const soloFecha = fechaInput.trim().slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(soloFecha)) {
+    // Mediodía en Paraguay (15:00 UTC): evita saltos de día tanto en UTC como en UTC-3
+    return new Date(`${soloFecha}T12:00:00-03:00`);
+  }
+  const parsed = new Date(fechaInput);
+  return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+}
+
 export async function listarCobranzas({
   query = "",
   estado = "ACTIVO",
@@ -153,11 +169,9 @@ export async function obtenerCatalogosCobranza() {
 }
 
 export async function crearCobranza(data: CrearCobranzaInput) {
-  const fechaCompra = data.fechaCompra
-    ? new Date(`${data.fechaCompra}T12:00:00-03:00`)
-    : new Date();
+  const fechaCompra = parsearFechaParaguay(data.fechaCompra);
   const fechaInicio = data.fechaInicio
-    ? new Date(`${data.fechaInicio}T12:00:00-03:00`)
+    ? parsearFechaParaguay(data.fechaInicio)
     : fechaCompra;
   const entrega = data.entregaInicial ?? 0;
   const estadoInicial = entrega >= data.precio ? "PAGADO" : "ACTIVO";
@@ -198,9 +212,7 @@ export async function registrarCobro(
   cobranzaId: number,
   data: RegistrarCobroInput
 ) {
-  const fechaCobro = data.fechaCobro
-    ? new Date(`${data.fechaCobro}T12:00:00-03:00`)
-    : new Date();
+  const fechaCobro = parsearFechaParaguay(data.fechaCobro);
 
   return prisma.$transaction(async (tx) => {
     const cobranza = await tx.cobranza.findUnique({

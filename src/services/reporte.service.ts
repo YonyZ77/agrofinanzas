@@ -119,7 +119,8 @@ export async function obtenerReporteFinanciero({
     hasta && /^\d{4}-\d{2}-\d{2}$/.test(hasta) ? hasta : hoyIso;
 
   // Rango exacto en hora Paraguay (UTC-3)
-  const inicioRango = new Date(`${fechaDesdeStr}T00:00:00.000-03:00`); const finRango = new Date(`${fechaHastaStr}T23:59:59.999-03:00`);
+  const inicioRango = new Date(`${fechaDesdeStr}T00:00:00.000-03:00`);
+  const finRango = new Date(`${fechaHastaStr}T23:59:59.999-03:00`);
 
   const [
     kpisGlobalesRaw,

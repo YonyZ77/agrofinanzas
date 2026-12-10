@@ -1,6 +1,20 @@
 import { obtenerReporteFinanciero } from "@/services/reporte.service";
 import { ReportesDashboardClient } from "@/components/reportes/ReportesDashboardClient";
 
+function obtenerFechasParaguayIso() {
+  const hoyIso = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Asuncion",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+
+  const [year, month] = hoyIso.split("-");
+  const primerDiaMesIso = `${year}-${month}-01`;
+
+  return { hoyIso, primerDiaMesIso };
+}
+
 export default async function ReportesPage({
   searchParams,
 }: {
@@ -12,11 +26,7 @@ export default async function ReportesPage({
     hasta: params.hasta,
   });
 
-  const hoy = new Date();
-  const hoyIso = hoy.toISOString().split("T")[0];
-  const primerDiaMesIso = new Date(hoy.getFullYear(), hoy.getMonth(), 1)
-    .toISOString()
-    .split("T")[0];
+  const { hoyIso, primerDiaMesIso } = obtenerFechasParaguayIso();
 
   return (
     <ReportesDashboardClient
