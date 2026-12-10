@@ -13,6 +13,7 @@ import {
   Filter,
   Search,
   Wallet,
+  Calendar,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -26,10 +27,7 @@ import {
 } from "recharts";
 import type { ReporteFinanciero } from "@/services/reporte.service";
 import { ExportarCsvButton } from "./ExportarCsvButton";
-import {
-  MontoPrivado,
-  BotonPrivacidadGlobal,
-} from "@/components/ui/MontoPrivado";
+import { MontoPrivado } from "@/components/ui/MontoPrivado";
 
 function gs(valor: number) {
   return `Gs. ${Math.round(valor).toLocaleString("es-PY")}`;
@@ -41,10 +39,58 @@ function gsCorto(valor: number) {
   return String(valor);
 }
 
+// Formatea Date o string ISO ("2026-12-09" o timestamp) a "9/12/2026"
 function formatearFechaParaguay(fecha: Date | string) {
+  if (typeof fecha === "string" && /^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
+    return new Date(`${fecha}T12:00:00.000Z`).toLocaleDateString("es-PY", {
+      timeZone: "America/Asuncion",
+    });
+  }
   return new Date(fecha).toLocaleDateString("es-PY", {
     timeZone: "America/Asuncion",
   });
+}
+
+// Input de fecha unificado que siempre muestra DD/MM/YYYY al usuario
+// pero trabaja internamente con YYYY-MM-DD y abre el calendario nativo al tocarlo
+function InputFechaParaguay({
+  label,
+  name,
+  valueIso,
+  onChangeIso,
+}: {
+  label: string;
+  name: string;
+  valueIso: string;
+  onChangeIso: (nuevoIso: string) => void;
+}) {
+  return (
+    <div>
+      <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">
+        {label}
+      </label>
+      <div className="relative flex items-center justify-between gap-2 px-3 py-2 min-w-[145px] text-sm bg-white border border-slate-300 rounded-xl focus-within:ring-2 focus-within:ring-[#09359A]">
+        <span className="font-medium text-slate-800 select-none">
+          {valueIso ? formatearFechaParaguay(valueIso) : "--/--/----"}
+        </span>
+        <Calendar className="w-4 h-4 text-slate-500 shrink-0" />
+        <input
+          type="date"
+          name={name}
+          value={valueIso}
+          onChange={(e) => onChangeIso(e.target.value)}
+          onClick={(e) => {
+            if ("showPicker" in e.currentTarget) {
+              try {
+                e.currentTarget.showPicker();
+              } catch {}
+            }
+          }}
+          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+        />
+      </div>
+    </div>
+  );
 }
 
 export function ReportesDashboardClient({
@@ -512,31 +558,19 @@ export function ReportesDashboardClient({
         <div className="space-y-4">
           <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-end justify-between gap-4">
             <form onSubmit={handleAplicarFiltro} className="flex flex-wrap items-end gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">
-                  Desde
-                </label>
-                <input
-                  type="date"
-                  name="desde"
-                  value={desde}
-                  onChange={(e) => setDesde(e.target.value)}
-                  className="px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                />
-              </div>
+              <InputFechaParaguay
+                label="Desde"
+                name="desde"
+                valueIso={desde}
+                onChangeIso={setDesde}
+              />
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">
-                  Hasta
-                </label>
-                <input
-                  type="date"
-                  name="hasta"
-                  value={hasta}
-                  onChange={(e) => setHasta(e.target.value)}
-                  className="px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                />
-              </div>
+              <InputFechaParaguay
+                label="Hasta"
+                name="hasta"
+                valueIso={hasta}
+                onChangeIso={setHasta}
+              />
 
               <button
                 type="submit"
@@ -567,8 +601,8 @@ export function ReportesDashboardClient({
               </button>
               <ExportarCsvButton
                 cobros={reporte.rango.cobrosDetalle}
-                desde={reporte.rango.desde}
-                hasta={reporte.rango.hasta}
+                desde={formatearFechaParaguay(reporte.rango.desde).replace(/\//g, "-")}
+                hasta={formatearFechaParaguay(reporte.rango.hasta).replace(/\//g, "-")}
               />
             </div>
           </div>
@@ -578,11 +612,15 @@ export function ReportesDashboardClient({
               isPending ? "opacity-60" : "opacity-100"
             }`}
           >
-            <div className="p-4 border-b border-slate-100 flex items-center justify-between">
+            <div className="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Receipt className="w-4 h-4 text-[#09359A]" />
                 <span className="font-semibold text-slate-900 text-sm">
-                  Movimientos del {reporte.rango.desde} al {reporte.rango.hasta}
+                  Movimientos del {formatearFechaParaguay(reporte.rango.desde)} al{" "}
+                  {formatearFechaParaguay(reporte.rango.hasta)}
+                </span>
+                <span className="px-2 py-0.5 text-xs font-semibold bg-blue-50 text-[#09359A] rounded-full">
+                  {reporte.rango.cantidadPagosRango}
                 </span>
               </div>
               <span className="text-sm font-bold text-[#27851B]">
