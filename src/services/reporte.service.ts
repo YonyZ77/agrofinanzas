@@ -154,7 +154,7 @@ export async function obtenerReporteFinanciero({
         (SELECT COALESCE(SUM(precio - costo), 0) FROM "Cobranza" WHERE costo IS NOT NULL) AS "gananciaTotal"
     `,
 
-    // 2. Detalle de Cobros en el Rango (Cierre de Caja)
+    // 2. Detalle de Cobros en el Rango (Cierre de Caja - sin limite de filas)
     prisma.$queryRaw<
       Array<{
         id: number;
@@ -183,7 +183,6 @@ export async function obtenerReporteFinanciero({
       INNER JOIN "Cliente" cl ON cl.id = c."clienteId"
       WHERE p."fechaCobro" >= ${inicioRango} AND p."fechaCobro" <= ${finRango}
       ORDER BY p."fechaCobro" DESC, p.id DESC
-      LIMIT 300
     `,
 
     // 3. Cobros por Mes en hora Paraguay (ultimos 12 meses)
@@ -279,7 +278,7 @@ export async function obtenerReporteFinanciero({
       ORDER BY "diaNumero" ASC
     `,
 
-    // 8. Ultimas 50 operaciones con costo cargado
+    // 8. Operaciones con costo cargado
     prisma.$queryRaw<
       Array<{
         id: number;
@@ -305,7 +304,6 @@ export async function obtenerReporteFinanciero({
       INNER JOIN "Cliente" cl ON cl.id = c."clienteId"
       WHERE c.costo IS NOT NULL
       ORDER BY c."fechaCompra" DESC, c.id DESC
-      LIMIT 50
     `,
   ]);
 
