@@ -8,13 +8,13 @@ import {
   ArrowLeft,
   Filter,
   CheckCircle2,
-  Download,
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { AUDITORIA_COOKIE_NAME } from "@/lib/auditoria";
 import { AuditoriaGate } from "@/components/auditoria/AuditoriaGate";
 import { RevertirMovimientoModal } from "@/components/auditoria/RevertirMovimientoModal";
 import { AuditoriaAutoLock } from "@/components/auditoria/AuditoriaAutoLock";
+import { DescargarBackupButton } from "@/components/auditoria/DescargarBackupButton";
 
 export const dynamic = "force-dynamic";
 
@@ -128,13 +128,7 @@ export default async function AuditoriaPage({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-          <a
-            href="/api/auditoria/backup"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#5FD136] hover:bg-[#52ba2d] text-[#061B49] rounded-xl transition-colors shadow-sm"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Descargar Backup (.json)</span>
-          </a>
+          <DescargarBackupButton />
 
           <AuditoriaAutoLock />
 
@@ -161,7 +155,7 @@ export default async function AuditoriaPage({
             name="q"
             defaultValue={query}
             placeholder="Buscar por cliente, producto, monto o usuario..."
-            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+            className="w-full pl-9 pr-3 py-2 text-sm bg-white text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
           />
         </div>
 
@@ -170,7 +164,7 @@ export default async function AuditoriaPage({
           <select
             name="accion"
             defaultValue={accionFiltro}
-            className="px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+            className="px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#09359A]"
           >
             <option value="TODAS">Todas las acciones</option>
             <option value="REGISTRAR_COBRO">Cobros</option>
@@ -178,6 +172,7 @@ export default async function AuditoriaPage({
             <option value="APLICAR_DESCUENTO">Descuentos</option>
             <option value="REVERTIR_COBRO">Cobros Anulados</option>
             <option value="REVERTIR_DESCUENTO">Descuentos Revertidos</option>
+            <option value="CREAR_CLIENTE">Creacion de Clientes</option>
             <option value="EDITAR_CLIENTE">Edicion de Clientes</option>
             <option value="ELIMINAR_CLIENTE">Eliminacion de Clientes</option>
           </select>

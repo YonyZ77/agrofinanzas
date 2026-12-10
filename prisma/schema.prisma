@@ -23,6 +23,9 @@ model Cliente {
   ci          String?
   telefono    String?
   direccion   String?
+  ciFrenteUrl String?
+  ciDorsoUrl  String?
+  casaFotoUrl String?
   activo      Boolean    @default(true)
   creadoEn    DateTime   @default(now())
   actualizado DateTime   @updatedAt

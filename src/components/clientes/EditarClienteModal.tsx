@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Pencil, X } from "lucide-react";
 import { useUI } from "@/components/ui/UIProvider";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { DocumentosClienteUploader } from "./DocumentosClienteUploader";
 
 interface ClienteEditable {
   id: number;
@@ -12,6 +13,9 @@ interface ClienteEditable {
   ci: string | null;
   telefono: string | null;
   direccion: string | null;
+  ciFrenteUrl: string | null;
+  ciDorsoUrl: string | null;
+  casaFotoUrl: string | null;
   activo: boolean;
 }
 
@@ -24,6 +28,9 @@ export function EditarClienteModal({ cliente }: { cliente: ClienteEditable }) {
   const [ci, setCi] = useState(cliente.ci || "");
   const [telefono, setTelefono] = useState(cliente.telefono || "");
   const [direccion, setDireccion] = useState(cliente.direccion || "");
+  const [ciFrenteUrl, setCiFrenteUrl] = useState<string | null>(cliente.ciFrenteUrl);
+  const [ciDorsoUrl, setCiDorsoUrl] = useState<string | null>(cliente.ciDorsoUrl);
+  const [casaFotoUrl, setCasaFotoUrl] = useState<string | null>(cliente.casaFotoUrl);
   const [estadoActivo, setEstadoActivo] = useState(
     cliente.activo ? "true" : "false"
   );
@@ -34,6 +41,9 @@ export function EditarClienteModal({ cliente }: { cliente: ClienteEditable }) {
     setCi(cliente.ci || "");
     setTelefono(cliente.telefono || "");
     setDireccion(cliente.direccion || "");
+    setCiFrenteUrl(cliente.ciFrenteUrl);
+    setCiDorsoUrl(cliente.ciDorsoUrl);
+    setCasaFotoUrl(cliente.casaFotoUrl);
     setEstadoActivo(cliente.activo ? "true" : "false");
     setAbierto(true);
   };
@@ -56,6 +66,9 @@ export function EditarClienteModal({ cliente }: { cliente: ClienteEditable }) {
           ci: ci.replace(/[^\d]/g, "").trim() || null,
           telefono: telefono.trim() || null,
           direccion: direccion.trim() || null,
+          ciFrenteUrl,
+          ciDorsoUrl,
+          casaFotoUrl,
           activo: estadoActivo === "true",
         }),
       });
@@ -92,10 +105,10 @@ export function EditarClienteModal({ cliente }: { cliente: ClienteEditable }) {
       </button>
 
       {abierto && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-2xl border border-slate-200 shadow-2xl overflow-hidden text-left max-h-[92dvh] flex flex-col">
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4 text-slate-900">
+          <div className="w-full sm:max-w-lg bg-white text-slate-900 rounded-t-2xl sm:rounded-2xl border border-slate-200 shadow-2xl overflow-hidden text-left max-h-[92dvh] flex flex-col">
             <div className="px-4 sm:px-5 py-3.5 sm:py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
-              <h3 className="text-base font-bold">Editar Datos del Cliente</h3>
+              <h3 className="text-base font-bold text-white">Editar Datos del Cliente</h3>
               <button
                 type="button"
                 onClick={() => setAbierto(false)}
@@ -118,7 +131,7 @@ export function EditarClienteModal({ cliente }: { cliente: ClienteEditable }) {
                   required
                   value={nombre}
                   onChange={(e) => setNombre(e.target.value)}
-                  className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full px-3 py-2.5 text-sm bg-white text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
               </div>
 
@@ -132,7 +145,7 @@ export function EditarClienteModal({ cliente }: { cliente: ClienteEditable }) {
                     inputMode="numeric"
                     value={ci}
                     onChange={(e) => setCi(e.target.value)}
-                    className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full px-3 py-2.5 text-sm bg-white text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
 
@@ -145,22 +158,33 @@ export function EditarClienteModal({ cliente }: { cliente: ClienteEditable }) {
                     inputMode="tel"
                     value={telefono}
                     onChange={(e) => setTelefono(e.target.value)}
-                    className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full px-3 py-2.5 text-sm bg-white text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                  Direccion
+                  Direccion / Link Google Maps
                 </label>
                 <input
                   type="text"
                   value={direccion}
                   onChange={(e) => setDireccion(e.target.value)}
-                  className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  placeholder="Ej: Barrio San Pedro o https://maps.app.goo.gl/..."
+                  className="w-full px-3 py-2.5 text-sm bg-white text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
               </div>
+
+              <DocumentosClienteUploader
+                ciFrenteUrl={ciFrenteUrl}
+                ciDorsoUrl={ciDorsoUrl}
+                casaFotoUrl={casaFotoUrl}
+                onChangeFrente={setCiFrenteUrl}
+                onChangeDorso={setCiDorsoUrl}
+                onChangeCasa={setCasaFotoUrl}
+                onError={(msg) => toast.error("Error al subir foto", msg)}
+              />
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">

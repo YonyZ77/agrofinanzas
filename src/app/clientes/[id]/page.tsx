@@ -11,11 +11,13 @@ import {
   Receipt,
   MessageCircle,
   History,
+  ExternalLink,
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { formatFecha, formatGuaranies } from "@/lib/formatters";
 import { EditarClienteModal } from "@/components/clientes/EditarClienteModal";
 import { EliminarClienteButton } from "@/components/clientes/EliminarClienteButton";
+import { DocumentosClienteGaleria } from "@/components/clientes/DocumentosClienteGaleria";
 import { NuevaCobranzaModal } from "@/components/cobranzas/NuevaCobranzaModal";
 import { RegistrarCobroModal } from "@/components/cobranzas/RegistrarCobroModal";
 import { CambiarModalidadModal } from "@/components/cobranzas/CambiarModalidadModal";
@@ -24,6 +26,25 @@ import {
   MontoPrivado,
   BotonPrivacidadGlobal,
 } from "@/components/ui/MontoPrivado";
+
+function parsearDireccionMaps(direccion: string) {
+  const urlMatch = direccion.match(/https?:\/\/[^\s]+/i);
+  if (urlMatch) {
+    const url = urlMatch[0];
+    const textoRestante = direccion.replace(url, "").trim();
+    return {
+      texto: textoRestante || "Ubicación en Google Maps",
+      mapsUrl: url,
+      esLinkDirecto: true,
+    };
+  }
+
+  return {
+    texto: direccion,
+    mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(direccion)}`,
+    esLinkDirecto: false,
+  };
+}
 
 export default async function ClienteDetallePage({
   params,
@@ -107,6 +128,10 @@ export default async function ClienteDetallePage({
       }`
     : null;
 
+  const infoMaps = cliente.direccion
+    ? parsearDireccionMaps(cliente.direccion)
+    : null;
+
   return (
     <div className="space-y-6">
       {/* Volver + Acciones de Ficha */}
@@ -128,6 +153,9 @@ export default async function ClienteDetallePage({
               ci: cliente.ci,
               telefono: cliente.telefono,
               direccion: cliente.direccion,
+              ciFrenteUrl: cliente.ciFrenteUrl,
+              ciDorsoUrl: cliente.ciDorsoUrl,
+              casaFotoUrl: cliente.casaFotoUrl,
               activo: cliente.activo,
             }}
           />
@@ -160,99 +188,117 @@ export default async function ClienteDetallePage({
               "linear-gradient(90deg, #061B49 0%, #09359A 55%, #5FD136 100%)",
           }}
         />
-        <div className="p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-2">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-2xl font-bold text-slate-900">
-                {cliente.nombre}
-              </h1>
-              <span
-                className={`px-2.5 py-0.5 text-xs font-semibold rounded-full ${
-                  cliente.activo
-                    ? "bg-[#5FD136]/20 text-[#27851B]"
-                    : "bg-slate-200 text-slate-600"
-                }`}
-              >
-                {cliente.activo ? "Activo" : "Inactivo"}
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600">
-              <span className="inline-flex items-center gap-1.5">
-                <CreditCard className="w-3.5 h-3.5 text-[#09359A]" />
-                CI:{" "}
-                <strong className="text-slate-800">
-                  {cliente.ci || "No registrada"}
-                </strong>
-              </span>
-
-              <span className="inline-flex items-center gap-1.5">
-                <Phone className="w-3.5 h-3.5 text-[#09359A]" />
-                <strong className="text-slate-800">
-                  {cliente.telefono || "Sin telefono"}
-                </strong>
-                {whatsappUrl && (
-                  <a
-                    href={whatsappUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 ml-1 px-2.5 py-0.5 rounded-lg bg-[#5FD136]/15 text-[#27851B] border border-[#5FD136]/40 hover:bg-[#5FD136]/25 font-semibold"
-                  >
-                    <MessageCircle className="w-3 h-3" />
-                    WhatsApp
-                  </a>
-                )}
-              </span>
-
-              {cliente.direccion && (
-                <span className="inline-flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-[#09359A]" />
-                  {cliente.direccion}
+        <div className="p-5 sm:p-6">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-2">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h1 className="text-2xl font-bold text-slate-900">
+                  {cliente.nombre}
+                </h1>
+                <span
+                  className={`px-2.5 py-0.5 text-xs font-semibold rounded-full ${
+                    cliente.activo
+                      ? "bg-[#5FD136]/20 text-[#27851B]"
+                      : "bg-slate-200 text-slate-600"
+                  }`}
+                >
+                  {cliente.activo ? "Activo" : "Inactivo"}
                 </span>
-              )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600">
+                <span className="inline-flex items-center gap-1.5">
+                  <CreditCard className="w-3.5 h-3.5 text-[#09359A]" />
+                  CI:{" "}
+                  <strong className="text-slate-800">
+                    {cliente.ci || "No registrada"}
+                  </strong>
+                </span>
+
+                <span className="inline-flex items-center gap-1.5">
+                  <Phone className="w-3.5 h-3.5 text-[#09359A]" />
+                  <strong className="text-slate-800">
+                    {cliente.telefono || "Sin telefono"}
+                  </strong>
+                  {whatsappUrl && (
+                    <a
+                      href={whatsappUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 ml-1 px-2.5 py-0.5 rounded-lg bg-[#5FD136]/15 text-[#27851B] border border-[#5FD136]/40 hover:bg-[#5FD136]/25 font-semibold"
+                    >
+                      <MessageCircle className="w-3 h-3" />
+                      WhatsApp
+                    </a>
+                  )}
+                </span>
+
+                {infoMaps && (
+                  <span className="inline-flex items-center gap-1.5 flex-wrap">
+                    <MapPin className="w-3.5 h-3.5 text-[#09359A] shrink-0" />
+                    <span>{infoMaps.texto}</span>
+                    <a
+                      href={infoMaps.mapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 ml-1 px-2.5 py-0.5 rounded-lg bg-blue-50 text-[#09359A] border border-blue-200 hover:bg-blue-100 font-semibold"
+                    >
+                      <ExternalLink className="w-3 h-3" />
+                      {infoMaps.esLinkDirecto ? "Abrir en Maps" : "Buscar en Maps"}
+                    </a>
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Resumen Financiero del Cliente */}
+            <div className="grid grid-cols-3 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 shrink-0">
+              <div>
+                <span className="text-[11px] font-semibold text-slate-500 uppercase block">
+                  Comprado
+                </span>
+                <span className="text-sm font-bold text-slate-900">
+                  <MontoPrivado
+                    valorFormateado={formatGuaranies(totalComprado)}
+                    mascara="Gs. ******"
+                  />
+                </span>
+              </div>
+              <div>
+                <span className="text-[11px] font-semibold text-slate-500 uppercase block">
+                  Pagado
+                </span>
+                <span className="text-sm font-bold text-[#27851B]">
+                  <MontoPrivado
+                    valorFormateado={formatGuaranies(totalPagado)}
+                    mascara="Gs. ******"
+                  />
+                </span>
+              </div>
+              <div>
+                <span className="text-[11px] font-semibold text-slate-500 uppercase block">
+                  Saldo Deuda
+                </span>
+                <span
+                  className={`text-sm font-bold ${
+                    saldoTotalCliente > 0 ? "text-amber-700" : "text-slate-500"
+                  }`}
+                >
+                  <MontoPrivado
+                    valorFormateado={formatGuaranies(saldoTotalCliente)}
+                    mascara="Gs. ******"
+                  />
+                </span>
+              </div>
             </div>
           </div>
 
-          {/* Resumen Financiero del Cliente */}
-          <div className="grid grid-cols-3 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 shrink-0">
-            <div>
-              <span className="text-[11px] font-semibold text-slate-500 uppercase block">
-                Comprado
-              </span>
-              <span className="text-sm font-bold text-slate-900">
-                <MontoPrivado
-                  valorFormateado={formatGuaranies(totalComprado)}
-                  mascara="Gs. ******"
-                />
-              </span>
-            </div>
-            <div>
-              <span className="text-[11px] font-semibold text-slate-500 uppercase block">
-                Pagado
-              </span>
-              <span className="text-sm font-bold text-[#27851B]">
-                <MontoPrivado
-                  valorFormateado={formatGuaranies(totalPagado)}
-                  mascara="Gs. ******"
-                />
-              </span>
-            </div>
-            <div>
-              <span className="text-[11px] font-semibold text-slate-500 uppercase block">
-                Saldo Deuda
-              </span>
-              <span
-                className={`text-sm font-bold ${
-                  saldoTotalCliente > 0 ? "text-amber-700" : "text-slate-500"
-                }`}
-              >
-                <MontoPrivado
-                  valorFormateado={formatGuaranies(saldoTotalCliente)}
-                  mascara="Gs. ******"
-                />
-              </span>
-            </div>
-          </div>
+          {/* Galeria de Cedula (Frente/Dorso) y Casa */}
+          <DocumentosClienteGaleria
+            ciFrenteUrl={cliente.ciFrenteUrl}
+            ciDorsoUrl={cliente.ciDorsoUrl}
+            casaFotoUrl={cliente.casaFotoUrl}
+          />
         </div>
       </div>
 

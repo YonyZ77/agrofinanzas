@@ -34,6 +34,27 @@ export async function PATCH(
 
     const anterior = await prisma.cliente.findUnique({ where: { id: clienteId } });
 
+    const ciFrenteUrl =
+      body?.ciFrenteUrl !== undefined
+        ? body.ciFrenteUrl
+          ? String(body.ciFrenteUrl).trim()
+          : null
+        : anterior?.ciFrenteUrl ?? null;
+
+    const ciDorsoUrl =
+      body?.ciDorsoUrl !== undefined
+        ? body.ciDorsoUrl
+          ? String(body.ciDorsoUrl).trim()
+          : null
+        : anterior?.ciDorsoUrl ?? null;
+
+    const casaFotoUrl =
+      body?.casaFotoUrl !== undefined
+        ? body.casaFotoUrl
+          ? String(body.casaFotoUrl).trim()
+          : null
+        : anterior?.casaFotoUrl ?? null;
+
     const actualizado = await prisma.cliente.update({
       where: { id: clienteId },
       data: {
@@ -41,6 +62,9 @@ export async function PATCH(
         ci: ci || null,
         telefono: telefono || null,
         direccion: direccion || null,
+        ciFrenteUrl,
+        ciDorsoUrl,
+        casaFotoUrl,
         activo,
       },
     });

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { exigirSesion } from "@/lib/session-server";
+import { registrarAuditoria } from "@/lib/auditoria";
 
 export async function GET(req: NextRequest) {
   try {
@@ -37,8 +38,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  let sesion: { usuario: string };
   try {
-    await exigirSesion();
+    sesion = await exigirSesion();
   } catch {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
@@ -49,6 +51,9 @@ export async function POST(req: NextRequest) {
     const ci = body?.ci ? String(body.ci).replace(/[^\d]/g, "").trim() : null;
     const telefono = body?.telefono ? String(body.telefono).trim() : null;
     const direccion = body?.direccion ? String(body.direccion).trim() : null;
+    const ciFrenteUrl = body?.ciFrenteUrl ? String(body.ciFrenteUrl).trim() : null;
+    const ciDorsoUrl = body?.ciDorsoUrl ? String(body.ciDorsoUrl).trim() : null;
+    const casaFotoUrl = body?.casaFotoUrl ? String(body.casaFotoUrl).trim() : null;
 
     if (!nombre) {
       return NextResponse.json(
@@ -57,14 +62,36 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const cliente = await prisma.cliente.create({
-      data: {
-        nombre,
-        ci: ci || null,
-        telefono: telefono || null,
-        direccion: direccion || null,
-        activo: true,
-      },
+    const cliente = await prisma.$transaction(async (tx) => {
+      const nuevoCliente = await tx.cliente.create({
+        data: {
+          nombre,
+          ci: ci || null,
+          telefono: telefono || null,
+          direccion: direccion || null,
+          ciFrenteUrl: ciFrenteUrl || null,
+          ciDorsoUrl: ciDorsoUrl || null,
+          casaFotoUrl: casaFotoUrl || null,
+          activo: true,
+        },
+      });
+
+      const tieneDocs = [ciFrenteUrl, ciDorsoUrl, casaFotoUrl].filter(Boolean).length;
+
+      await registrarAuditoria({
+        usuario: sesion.usuario,
+        accion: "CREAR_CLIENTE",
+        entidad: "CLIENTE",
+        entidadId: nuevoCliente.id,
+        descripcion: `Cliente registrado: ${nuevoCliente.nombre} (CI: ${nuevoCliente.ci || "Sin CI"}, ${tieneDocs} foto${tieneDocs === 1 ? "" : "s"} adjunta${tieneDocs === 1 ? "" : "s"}).`,
+        detalle: {
+          clienteCreado: nuevoCliente,
+        },
+        req,
+        tx,
+      });
+
+      return nuevoCliente;
     });
 
     return NextResponse.json(cliente, { status: 201 });
