@@ -373,11 +373,7 @@ export default async function ClientesPage({
                     </a>
                   )}
 
-                  <EliminarClienteButton
-                    clienteId={c.id}
-                    clienteNombre={c.nombre}
-                    variant="icon"
-                  />
+                  
 
                   <Link
                     href={`/clientes/${c.id}`}
