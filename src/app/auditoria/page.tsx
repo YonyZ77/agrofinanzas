@@ -26,9 +26,21 @@ const ETIQUETAS_ACCION: Record<
     label: "Cobro Registrado",
     badgeClass: "bg-[#5FD136]/20 text-[#27851B] border-[#5FD136]/40",
   },
+  EDITAR_COBRO: {
+    label: "Cobro Editado",
+    badgeClass: "bg-teal-50 text-teal-700 border-teal-200",
+  },
   CREAR_VENTA: {
     label: "Nueva Venta / Credito",
     badgeClass: "bg-blue-50 text-[#09359A] border-blue-200",
+  },
+  EDITAR_COBRANZA: {
+    label: "Venta / Credito Editado",
+    badgeClass: "bg-indigo-50 text-indigo-700 border-indigo-200",
+  },
+  AMPLIAR_COBRANZA: {
+    label: "Ampliacion de Credito",
+    badgeClass: "bg-cyan-50 text-cyan-800 border-cyan-200",
   },
   APLICAR_DESCUENTO: {
     label: "Descuento Aplicado",
@@ -168,7 +180,10 @@ export default async function AuditoriaPage({
           >
             <option value="TODAS">Todas las acciones</option>
             <option value="REGISTRAR_COBRO">Cobros</option>
+            <option value="EDITAR_COBRO">Edicion de Cobros</option>
             <option value="CREAR_VENTA">Nuevas Ventas</option>
+            <option value="EDITAR_COBRANZA">Edicion de Ventas</option>
+            <option value="AMPLIAR_COBRANZA">Ampliaciones de Credito</option>
             <option value="APLICAR_DESCUENTO">Descuentos</option>
             <option value="REVERTIR_COBRO">Cobros Anulados</option>
             <option value="REVERTIR_DESCUENTO">Descuentos Revertidos</option>

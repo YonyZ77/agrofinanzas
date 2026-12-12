@@ -23,6 +23,9 @@ import { NuevaCobranzaModal } from "@/components/cobranzas/NuevaCobranzaModal";
 import { RegistrarCobroModal } from "@/components/cobranzas/RegistrarCobroModal";
 import { CambiarModalidadModal } from "@/components/cobranzas/CambiarModalidadModal";
 import { AplicarDescuentoModal } from "@/components/cobranzas/AplicarDescuentoModal";
+import { EditarCobranzaModal } from "@/components/cobranzas/EditarCobranzaModal";
+import { EditarCobroModal } from "@/components/cobranzas/EditarCobroModal";
+import { AmpliarCobranzaModal } from "@/components/cobranzas/AmpliarCobranzaModal";
 import {
   MontoPrivado,
   BotonPrivacidadGlobal,
@@ -245,7 +248,9 @@ export default async function ClienteDetallePage({
                       className="inline-flex items-center gap-1 ml-1 px-2.5 py-0.5 rounded-lg bg-blue-50 text-[#09359A] border border-blue-200 hover:bg-blue-100 font-semibold"
                     >
                       <ExternalLink className="w-3 h-3" />
-                      {infoMaps.esLinkDirecto ? "Abrir en Maps" : "Buscar en Maps"}
+                      {infoMaps.esLinkDirecto
+                        ? "Abrir en Maps"
+                        : "Buscar en Maps"}
                     </a>
                   </span>
                 )}
@@ -411,7 +416,7 @@ export default async function ClienteDetallePage({
                       )}
                     </div>
 
-                    {/* Montos + Botones PDF, Descuento y Cobrar */}
+                    {/* Montos + Botones Editar, Sumar Producto, PDF, Descuento y Cobrar */}
                     <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
                       <div className="text-left sm:text-right">
                         <span className="text-xs text-slate-500 block">
@@ -430,6 +435,20 @@ export default async function ClienteDetallePage({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">
+                        <EditarCobranzaModal
+                          clienteNombre={cliente.nombre}
+                          cobranza={{
+                            id: cob.id,
+                            concepto: cob.concepto,
+                            precio: cob.precio,
+                            costo: cob.costo,
+                            cantidadPagos: cob.cantidadPagos,
+                            fechaCompra: cob.fechaCompra,
+                            observacion: cob.observacion,
+                            pagado: cob.pagado,
+                          }}
+                        />
+
                         <DescargarEstadoCuentaPdfButton
                           data={{
                             clienteNombre: cliente.nombre,
@@ -448,6 +467,16 @@ export default async function ClienteDetallePage({
 
                         {!estaPagado && cob.pendiente > 0 && (
                           <>
+                            <AmpliarCobranzaModal
+                              cobranzaId={cob.id}
+                              clienteNombre={cliente.nombre}
+                              conceptoActual={cob.concepto}
+                              saldoActual={cob.pendiente}
+                              pagadoActual={cob.pagado}
+                              modalidadActualId={cob.modalidadPagoId}
+                              modalidades={modalidades}
+                            />
+
                             <AplicarDescuentoModal
                               cobranzaId={cob.id}
                               clienteNombre={cliente.nombre}
@@ -510,6 +539,9 @@ export default async function ClienteDetallePage({
                               <th className="py-2 px-3 text-right">
                                 Monto Abonado
                               </th>
+                              <th className="py-2 px-3 text-center w-14">
+                                Editar
+                              </th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100">
@@ -528,6 +560,19 @@ export default async function ClienteDetallePage({
                                 </td>
                                 <td className="py-2 px-3 text-right font-semibold text-[#27851B] whitespace-nowrap">
                                   +{formatGuaranies(pago.monto)}
+                                </td>
+                                <td className="py-2 px-3 text-center">
+                                  <EditarCobroModal
+                                    clienteNombre={cliente.nombre}
+                                    concepto={cob.concepto}
+                                    cobro={{
+                                      id: pago.id,
+                                      monto: pago.monto,
+                                      cargoExtra: pago.cargoExtra,
+                                      fechaCobro: pago.fechaCobro,
+                                      observacion: pago.observacion,
+                                    }}
+                                  />
                                 </td>
                               </tr>
                             ))}
