@@ -1,13 +1,64 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { PlusCircle, X, Save, Loader2, Calculator } from "lucide-react";
+import {
+  PlusCircle,
+  X,
+  Save,
+  Loader2,
+  Calculator,
+  CalendarDays,
+} from "lucide-react";
 import { useUI } from "@/components/ui/UIProvider";
 
 interface ModalidadOption {
   id: number;
   nombre: string;
+}
+
+function obtenerHoyIsoParaguay(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Asuncion",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+function calcularFechaCuota(
+  fechaBaseIso: string,
+  indiceCuota: number,
+  nombreModalidad: string
+): string {
+  const [y, m, d] = fechaBaseIso.split("-").map(Number);
+  if (!y || !m || !d) return "-";
+
+  const fecha = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+  const mod = nombreModalidad.toLowerCase();
+
+  if (indiceCuota > 0) {
+    if (mod.includes("diar")) {
+      fecha.setUTCDate(fecha.getUTCDate() + indiceCuota);
+    } else if (mod.includes("seman")) {
+      fecha.setUTCDate(fecha.getUTCDate() + indiceCuota * 7);
+    } else if (mod.includes("quincen")) {
+      fecha.setUTCDate(fecha.getUTCDate() + indiceCuota * 15);
+    } else if (mod.includes("mensual") || mod.includes("mes")) {
+      fecha.setUTCMonth(fecha.getUTCMonth() + indiceCuota);
+    } else {
+      // Por defecto mensual si es personalizado o contado
+      fecha.setUTCMonth(fecha.getUTCMonth() + indiceCuota);
+    }
+  }
+
+  return new Intl.DateTimeFormat("es-PY", {
+    timeZone: "UTC",
+    weekday: "short",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(fecha);
 }
 
 export function AmpliarCobranzaModal({
@@ -41,10 +92,14 @@ export function AmpliarCobranzaModal({
   const [modalidadPagoId, setModalidadPagoId] = useState(
     String(modalidadActualId)
   );
+  const [fechaInicio, setFechaInicio] = useState(obtenerHoyIsoParaguay);
 
   const precioAddNum = Math.max(0, Math.round(Number(precioAdicional) || 0));
   const entregaAddNum = Math.max(0, Math.round(Number(entregaAdicional) || 0));
-  const cuotasNum = Math.max(1, Math.round(Number(nuevasCuotas) || 1));
+  const cuotasNum = Math.min(
+    365,
+    Math.max(1, Math.round(Number(nuevasCuotas) || 1))
+  );
 
   const nuevoSaldoUnificado = Math.max(
     0,
@@ -53,6 +108,45 @@ export function AmpliarCobranzaModal({
   const nuevaCuotaEstimada =
     nuevoSaldoUnificado > 0 ? Math.ceil(nuevoSaldoUnificado / cuotasNum) : 0;
 
+  const modalidadSeleccionadaNombre = useMemo(() => {
+    const found = modalidades.find((m) => String(m.id) === modalidadPagoId);
+    return found?.nombre || "Mensual";
+  }, [modalidades, modalidadPagoId]);
+
+  const cronogramaCuotas = useMemo(() => {
+    if (nuevoSaldoUnificado <= 0) return [];
+    const lista: Array<{ numero: number; fecha: string; monto: number }> = [];
+    let restante = nuevoSaldoUnificado;
+
+    for (let i = 0; i < cuotasNum; i++) {
+      const esUltima = i === cuotasNum - 1;
+      const montoCuota = esUltima
+        ? restante
+        : Math.min(restante, nuevaCuotaEstimada);
+      restante = Math.max(0, restante - montoCuota);
+
+      lista.push({
+        numero: i + 1,
+        fecha: calcularFechaCuota(
+          fechaInicio,
+          i,
+          modalidadSeleccionadaNombre
+        ),
+        monto: montoCuota,
+      });
+
+      if (restante === 0) break;
+    }
+
+    return lista;
+  }, [
+    nuevoSaldoUnificado,
+    cuotasNum,
+    nuevaCuotaEstimada,
+    fechaInicio,
+    modalidadSeleccionadaNombre,
+  ]);
+
   const abrirModal = () => {
     setProductoNuevo("");
     setPrecioAdicional("");
@@ -60,6 +154,7 @@ export function AmpliarCobranzaModal({
     setEntregaAdicional("");
     setNuevasCuotas("6");
     setModalidadPagoId(String(modalidadActualId));
+    setFechaInicio(obtenerHoyIsoParaguay());
     setAbierto(true);
   };
 
@@ -67,15 +162,24 @@ export function AmpliarCobranzaModal({
     e.preventDefault();
 
     if (!productoNuevo.trim()) {
-      toast.error("Campo requerido", "Ingresa el nombre del producto a sumar.");
+      toast.error(
+        "Campo requerido",
+        "Ingresa el nombre del producto a sumar."
+      );
       return;
     }
     if (precioAddNum <= 0) {
-      toast.error("Precio invalido", "El precio del nuevo producto debe ser mayor a 0.");
+      toast.error(
+        "Precio invalido",
+        "El precio del nuevo producto debe ser mayor a 0."
+      );
       return;
     }
     if (entregaAddNum > saldoActual + precioAddNum) {
-      toast.error("Entrega invalida", "La entrega supera el nuevo saldo total.");
+      toast.error(
+        "Entrega invalida",
+        "La entrega supera el nuevo saldo total."
+      );
       return;
     }
 
@@ -92,6 +196,7 @@ export function AmpliarCobranzaModal({
           entregaAdicional: entregaAddNum,
           nuevasCuotasRestantes: cuotasNum,
           modalidadPagoId: Number(modalidadPagoId),
+          fechaInicio,
         }),
       });
 
@@ -131,8 +236,8 @@ export function AmpliarCobranzaModal({
 
       {abierto && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-lg overflow-hidden">
-            <div className="px-5 py-4 bg-[#061B49] text-white flex items-center justify-between">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-lg max-h-[92vh] flex flex-col overflow-hidden">
+            <div className="px-5 py-4 bg-[#061B49] text-white flex items-center justify-between shrink-0">
               <div>
                 <h3 className="text-base font-bold">
                   Sumar Producto a Deuda Activa
@@ -150,17 +255,24 @@ export function AmpliarCobranzaModal({
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="p-5 space-y-4">
+            <form
+              onSubmit={handleSubmit}
+              className="p-5 space-y-4 overflow-y-auto"
+            >
               {/* Estado actual antes de sumar */}
               <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
                 <div>
-                  <span className="text-slate-500 block">Ya pagado anteriormente</span>
+                  <span className="text-slate-500 block">
+                    Ya pagado anteriormente
+                  </span>
                   <strong className="text-sm text-[#27851B]">
                     Gs. {pagadoActual.toLocaleString("es-PY")}
                   </strong>
                 </div>
                 <div>
-                  <span className="text-slate-500 block">Saldo pendiente actual</span>
+                  <span className="text-slate-500 block">
+                    Saldo pendiente actual
+                  </span>
                   <strong className="text-sm text-amber-700">
                     Gs. {saldoActual.toLocaleString("es-PY")}
                   </strong>
@@ -226,10 +338,10 @@ export function AmpliarCobranzaModal({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Frecuencia de Pago
+                    Frecuencia
                   </label>
                   <select
                     value={modalidadPagoId}
@@ -246,7 +358,7 @@ export function AmpliarCobranzaModal({
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Nuevas Cuotas Restantes *
+                    Cuotas Restantes *
                   </label>
                   <input
                     type="number"
@@ -255,6 +367,19 @@ export function AmpliarCobranzaModal({
                     max={365}
                     value={nuevasCuotas}
                     onChange={(e) => setNuevasCuotas(e.target.value)}
+                    className="w-full px-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    1ra Cuota Nueva *
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={fechaInicio}
+                    onChange={(e) => setFechaInicio(e.target.value)}
                     className="w-full px-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                   />
                 </div>
@@ -276,10 +401,47 @@ export function AmpliarCobranzaModal({
                 <div className="text-right text-xs">
                   <span className="text-slate-600 block">Nueva Cuota:</span>
                   <strong className="text-sm text-[#27851B]">
-                    {cuotasNum} x Gs. {nuevaCuotaEstimada.toLocaleString("es-PY")}
+                    {cronogramaCuotas.length} x Gs.{" "}
+                    {nuevaCuotaEstimada.toLocaleString("es-PY")}
                   </strong>
                 </div>
               </div>
+
+              {/* Cronograma de fechas de cada cuota */}
+              {cronogramaCuotas.length > 0 && (
+                <div className="border border-slate-200 rounded-xl overflow-hidden">
+                  <div className="px-3 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-xs font-semibold text-slate-700">
+                    <span className="inline-flex items-center gap-1.5">
+                      <CalendarDays className="w-3.5 h-3.5 text-[#09359A]" />
+                      Cronograma de Cuotas Nuevas ({cronogramaCuotas.length})
+                    </span>
+                    <span className="text-[11px] font-normal text-slate-500">
+                      Plan {modalidadSeleccionadaNombre}
+                    </span>
+                  </div>
+
+                  <div className="max-h-44 overflow-y-auto divide-y divide-slate-100 text-xs">
+                    {cronogramaCuotas.map((cuota) => (
+                      <div
+                        key={cuota.numero}
+                        className="px-3 py-2 flex items-center justify-between hover:bg-slate-50"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-blue-50 text-[#09359A] font-bold text-[11px]">
+                            #{cuota.numero}
+                          </span>
+                          <span className="text-slate-700 capitalize">
+                            {cuota.fecha}
+                          </span>
+                        </div>
+                        <span className="font-semibold text-slate-900">
+                          Gs. {cuota.monto.toLocaleString("es-PY")}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
                 <button

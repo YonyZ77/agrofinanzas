@@ -3,6 +3,14 @@ import { prisma } from "@/lib/prisma";
 import { exigirSesion } from "@/lib/session-server";
 import { registrarAuditoria } from "@/lib/auditoria";
 
+function parseFechaMediodiaUtc(fechaStr?: string | null): Date | null {
+  if (!fechaStr) return null;
+  const limpia = String(fechaStr).trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(limpia)) return null;
+  const parsed = new Date(`${limpia}T12:00:00.000Z`);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -46,6 +54,7 @@ export async function POST(
       body?.modalidadPagoId !== undefined && body?.modalidadPagoId !== ""
         ? Number(body.modalidadPagoId)
         : null;
+    const fechaInicioNueva = parseFechaMediodiaUtc(body?.fechaInicio);
 
     if (!productoNuevo) {
       return NextResponse.json(
@@ -61,7 +70,10 @@ export async function POST(
       );
     }
 
-    if (costoAdicional !== null && (!Number.isFinite(costoAdicional) || costoAdicional < 0)) {
+    if (
+      costoAdicional !== null &&
+      (!Number.isFinite(costoAdicional) || costoAdicional < 0)
+    ) {
       return NextResponse.json(
         { error: "El costo adicional es invalido." },
         { status: 400 }
@@ -105,8 +117,6 @@ export async function POST(
     const totalPagadoFinal = pagadoPrevio + entregaAdicional;
     const nuevoSaldoFinal = Math.max(0, nuevoPrecioTotal - totalPagadoFinal);
 
-    // Calcular cantidadPagos total para que Math.ceil(nuevoPrecioTotal / cantidadPagos)
-    // refleje exactamente la nueva cuota acordada sobre el saldo restante
     const cuotaNuevaAcordada =
       nuevoSaldoFinal > 0
         ? Math.ceil(nuevoSaldoFinal / nuevasCuotasRestantes)
@@ -168,6 +178,7 @@ export async function POST(
           costo: nuevoCostoTotal,
           cantidadPagos: nuevaCantidadPagos,
           modalidadPagoId: modalidadFinalId,
+          fechaInicio: fechaInicioNueva ?? actual.fechaInicio,
           observacion: nuevaObservacion,
           estado: nuevoEstado,
         },
@@ -192,6 +203,9 @@ export async function POST(
           nuevoSaldoFinal,
           nuevasCuotasRestantes,
           cuotaNuevaAcordada,
+          fechaInicio: (fechaInicioNueva ?? actual.fechaInicio)
+            .toISOString()
+            .slice(0, 10),
         },
         req,
         tx,
