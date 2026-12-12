@@ -103,9 +103,16 @@ export default async function ClienteDetallePage({
       cob.precio > 0
         ? Math.min(100, Math.round((pagado / cob.precio) * 100))
         : 100;
+
+    // Detectar si esta cuenta fue ampliada (refinanciada sobre saldo pendiente)
+    const fueAmpliada = Boolean(
+      cob.observacion && cob.observacion.includes("Ampliacion (")
+    );
+
+    const baseCuota = fueAmpliada ? pendiente : cob.precio;
     const cuotaSugerida =
       cob.cantidadPagos > 0
-        ? Math.ceil(cob.precio / cob.cantidadPagos)
+        ? Math.ceil(baseCuota / cob.cantidadPagos)
         : pendiente;
 
     totalComprado += cob.precio;
@@ -117,6 +124,7 @@ export default async function ClienteDetallePage({
       pendiente,
       porcentaje,
       cuotaSugerida,
+      fueAmpliada,
     };
   });
 
@@ -358,7 +366,10 @@ export default async function ClienteDetallePage({
                         <span className="inline-flex items-center gap-1.5">
                           <span>
                             Plan: <strong>{cob.modalidadPago.nombre}</strong> (
-                            {cob.cantidadPagos} cuotas)
+                            {cob.fueAmpliada
+                              ? `${cob.cantidadPagos} cuotas restantes de ~${formatGuaranies(cob.cuotaSugerida)}`
+                              : `${cob.cantidadPagos} cuotas`}
+                            )
                           </span>
 
                           {ultimoCambio && (

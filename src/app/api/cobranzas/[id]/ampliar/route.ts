@@ -114,10 +114,10 @@ export async function POST(
       nuevoSaldoFinal > 0
         ? Math.ceil(nuevoSaldoFinal / nuevasCuotasRestantes)
         : 0;
+
+    // Guardar exactamente las cuotas restantes acordadas para saldar la deuda
     const nuevaCantidadPagos =
-      cuotaNuevaAcordada > 0
-        ? Math.max(1, Math.round(nuevoPrecioTotal / cuotaNuevaAcordada))
-        : actual.cantidadPagos;
+      nuevoSaldoFinal > 0 ? nuevasCuotasRestantes : 1;
 
     const modalidadFinalId =
       modalidadPagoId && Number.isInteger(modalidadPagoId)
