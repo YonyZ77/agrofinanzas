@@ -16,6 +16,7 @@ import {
   TicketComprobanteModal,
   type DatosTicket,
 } from "@/components/ui/TicketComprobanteModal";
+import { hoyIsoParaguay } from "@/lib/formatters";
 
 interface RegistrarCobroModalProps {
   cobranzaId: number;
@@ -45,7 +46,7 @@ export function RegistrarCobroModal({
   const router = useRouter();
   const { toast, confirm } = useUI();
 
-  const hoyIso = new Date().toISOString().split("T")[0];
+  const hoyIso = hoyIsoParaguay();
   const montoInicial = Math.min(saldoPendiente, Math.max(1, cuotaSugerida));
 
   const [mounted, setMounted] = useState(false);
@@ -64,14 +65,13 @@ export function RegistrarCobroModal({
   const abrirModal = () => {
     setMonto(String(Math.min(saldoPendiente, Math.max(1, cuotaSugerida))));
     setCargoExtra("0");
-    setFechaCobro(new Date().toISOString().split("T")[0]);
+    setFechaCobro(hoyIsoParaguay());
     setObservacion("");
     setAbierto(true);
   };
 
   const handleCerrarTicket = () => {
     setTicketCobro(null);
-    // Refrescamos recien al cerrar el comprobante para que no desmonte la tarjeta antes de enviarlo
     router.refresh();
   };
 
@@ -174,7 +174,6 @@ export function RegistrarCobroModal({
         createPortal(
           <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4">
             <div className="w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-2xl border border-slate-200 shadow-2xl overflow-hidden text-left max-h-[92dvh] flex flex-col">
-              {/* Cabecera fija */}
               <div className="px-4 sm:px-5 py-3.5 sm:py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
                 <div className="min-w-0 pr-2">
                   <h3 className="text-base font-bold truncate">
@@ -193,12 +192,10 @@ export function RegistrarCobroModal({
                 </button>
               </div>
 
-              {/* Formulario con scroll interno */}
               <form
                 onSubmit={handleSubmit}
                 className="p-4 sm:p-5 space-y-4 overflow-y-auto"
               >
-                {/* Resumen de Saldo */}
                 <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
                   <div>
                     <span className="text-[11px] font-semibold text-slate-500 uppercase block">
@@ -218,7 +215,6 @@ export function RegistrarCobroModal({
                   </button>
                 </div>
 
-                {/* Monto a cobrar */}
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
                     Monto a Cobrar (Gs.) *
@@ -248,7 +244,6 @@ export function RegistrarCobroModal({
                   )}
                 </div>
 
-                {/* Fecha y Cargo Extra */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
@@ -282,7 +277,6 @@ export function RegistrarCobroModal({
                   </div>
                 </div>
 
-                {/* Observacion */}
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
                     Nota / Comprobante (Opcional)
@@ -299,7 +293,6 @@ export function RegistrarCobroModal({
                   </div>
                 </div>
 
-                {/* Acciones */}
                 <div className="pt-3 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 border-t border-slate-100">
                   <button
                     type="button"

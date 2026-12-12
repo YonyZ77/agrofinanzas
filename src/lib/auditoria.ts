@@ -17,7 +17,6 @@ export type AccionAuditoria =
   | "EDITAR_CLIENTE"
   | "ELIMINAR_CLIENTE"
   | "CAMBIAR_MODALIDAD";
-
 export type EntidadAuditoria = "CLIENTE" | "COBRANZA" | "COBRO" | "SISTEMA";
 
 interface RegistrarAuditoriaParams {

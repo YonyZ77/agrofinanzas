@@ -1,5 +1,6 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { hoyIsoParaguay } from "@/lib/formatters";
 
 export interface PagoPdfItem {
   id: number;
@@ -55,7 +56,6 @@ export function descargarEstadoCuentaPdf(data: CobranzaPdfData) {
   const pageWidth = doc.internal.pageSize.getWidth();
   const marginX = 14;
 
-  // Ordenar pagos cronológicamente (del más antiguo al más reciente)
   const cobrosOrdenados = [...data.cobros].sort(
     (a, b) =>
       new Date(a.fechaCobro).getTime() - new Date(b.fechaCobro).getTime()
@@ -68,14 +68,14 @@ export function descargarEstadoCuentaPdf(data: CobranzaPdfData) {
   );
   const saldoPendiente = Math.max(0, data.precio - totalPagado);
   const cuotaEstimada =
-    data.cantidadPagos > 0 ? Math.round(data.precio / data.cantidadPagos) : data.precio;
+    data.cantidadPagos > 0
+      ? Math.round(data.precio / data.cantidadPagos)
+      : data.precio;
 
-  // --- CABECERA AZUL MARINO FINANPY ---
-  doc.setFillColor(6, 27, 73); // #061B49
+  doc.setFillColor(6, 27, 73);
   doc.rect(0, 0, pageWidth, 34, "F");
 
-  // Acento verde inferior en cabecera
-  doc.setFillColor(95, 209, 54); // #5FD136
+  doc.setFillColor(95, 209, 54);
   doc.rect(0, 34, pageWidth, 1.8, "F");
 
   doc.setTextColor(255, 255, 255);
@@ -88,7 +88,6 @@ export function descargarEstadoCuentaPdf(data: CobranzaPdfData) {
   doc.setTextColor(203, 213, 225);
   doc.text("Detalle de pagos y saldo por producto", marginX, 22);
 
-  // Fecha de emisión arriba a la derecha
   const fechaEmision = formatFechaPy(new Date());
   doc.setFontSize(9);
   doc.setTextColor(255, 255, 255);
@@ -99,16 +98,15 @@ export function descargarEstadoCuentaPdf(data: CobranzaPdfData) {
   const badgeEstado =
     saldoPendiente === 0 || data.estado === "PAGADO" ? "PAGADO" : "ACTIVO";
   doc.setFont("helvetica", "bold");
-  doc.setTextColor(124, 232, 75); // #7CE84B
+  doc.setTextColor(124, 232, 75);
   doc.text(`Estado: ${badgeEstado}`, pageWidth - marginX, 22, {
     align: "right",
   });
 
-  // --- DATOS DEL CLIENTE Y PRODUCTO ---
   let cursorY = 44;
 
-  doc.setFillColor(248, 250, 252); // slate-50
-  doc.setDrawColor(226, 232, 240); // slate-200
+  doc.setFillColor(248, 250, 252);
+  doc.setDrawColor(226, 232, 240);
   doc.roundedRect(marginX, cursorY, pageWidth - marginX * 2, 26, 2.5, 2.5, "FD");
 
   doc.setFont("helvetica", "bold");
@@ -126,25 +124,24 @@ export function descargarEstadoCuentaPdf(data: CobranzaPdfData) {
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.5);
   doc.setTextColor(71, 85, 105);
-  const subCliente = [
-    data.clienteCi ? `CI: ${data.clienteCi}` : null,
-    data.clienteTelefono ? `Tel: ${data.clienteTelefono}` : null,
-  ]
-    .filter(Boolean)
-    .join("  |  ") || "Sin documento registrado";
+  const subCliente =
+    [
+      data.clienteCi ? `CI: ${data.clienteCi}` : null,
+      data.clienteTelefono ? `Tel: ${data.clienteTelefono}` : null,
+    ]
+      .filter(Boolean)
+      .join("  |  ") || "Sin documento registrado";
 
   const subProducto = `Plan ${data.modalidadNombre} (${data.cantidadPagos} cuotas de ~${formatGs(cuotaEstimada)})  |  Compra: ${formatFechaPy(data.fechaCompra)}`;
 
   doc.text(subCliente, marginX + 4, cursorY + 19);
   doc.text(subProducto, pageWidth / 2 + 2, cursorY + 19);
 
-  // --- TARJETAS RESUMEN FINANCIERO (3 COLUMNAS) ---
   cursorY += 32;
   const gap = 4;
   const cardW = (pageWidth - marginX * 2 - gap * 2) / 3;
   const cardH = 19;
 
-  // 1. Precio Total
   doc.setFillColor(255, 255, 255);
   doc.setDrawColor(203, 213, 225);
   doc.roundedRect(marginX, cursorY, cardW, cardH, 2, 2, "FD");
@@ -156,9 +153,8 @@ export function descargarEstadoCuentaPdf(data: CobranzaPdfData) {
   doc.setTextColor(15, 23, 42);
   doc.text(formatGs(data.precio), marginX + 4, cursorY + 14);
 
-  // 2. Total Pagado
   const card2X = marginX + cardW + gap;
-  doc.setFillColor(240, 253, 244); // emerald-50
+  doc.setFillColor(240, 253, 244);
   doc.setDrawColor(167, 243, 208);
   doc.roundedRect(card2X, cursorY, cardW, cardH, 2, 2, "FD");
   doc.setFont("helvetica", "normal");
@@ -174,21 +170,35 @@ export function descargarEstadoCuentaPdf(data: CobranzaPdfData) {
   doc.setTextColor(22, 101, 52);
   doc.text(formatGs(totalPagado), card2X + 4, cursorY + 14);
 
-  // 3. Saldo Pendiente
   const card3X = card2X + cardW + gap;
-  doc.setFillColor(saldoPendiente > 0 ? 255 : 248, saldoPendiente > 0 ? 251 : 250, saldoPendiente > 0 ? 235 : 252);
-  doc.setDrawColor(saldoPendiente > 0 ? 253 : 203, saldoPendiente > 0 ? 230 : 213, saldoPendiente > 0 ? 138 : 225);
+  doc.setFillColor(
+    saldoPendiente > 0 ? 255 : 248,
+    saldoPendiente > 0 ? 251 : 250,
+    saldoPendiente > 0 ? 235 : 252
+  );
+  doc.setDrawColor(
+    saldoPendiente > 0 ? 253 : 203,
+    saldoPendiente > 0 ? 230 : 213,
+    saldoPendiente > 0 ? 138 : 225
+  );
   doc.roundedRect(card3X, cursorY, cardW, cardH, 2, 2, "FD");
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7.5);
-  doc.setTextColor(saldoPendiente > 0 ? 180 : 100, saldoPendiente > 0 ? 83 : 116, saldoPendiente > 0 ? 9 : 139);
+  doc.setTextColor(
+    saldoPendiente > 0 ? 180 : 100,
+    saldoPendiente > 0 ? 83 : 116,
+    saldoPendiente > 0 ? 9 : 139
+  );
   doc.text("SALDO PENDIENTE", card3X + 4, cursorY + 6.5);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(11);
-  doc.setTextColor(saldoPendiente > 0 ? 146 : 15, saldoPendiente > 0 ? 64 : 23, saldoPendiente > 0 ? 14 : 42);
+  doc.setTextColor(
+    saldoPendiente > 0 ? 146 : 15,
+    saldoPendiente > 0 ? 64 : 23,
+    saldoPendiente > 0 ? 14 : 42
+  );
   doc.text(formatGs(saldoPendiente), card3X + 4, cursorY + 14);
 
-  // --- TABLA DETALLADA DE PAGOS ---
   cursorY += 25;
 
   let saldoAcumulado = data.precio;
@@ -205,13 +215,29 @@ export function descargarEstadoCuentaPdf(data: CobranzaPdfData) {
   });
 
   if (filasTabla.length === 0) {
-    filasTabla.push(["-", "-", "Gs. 0", "-", formatGs(data.precio), "Sin pagos registrados aun"]);
+    filasTabla.push([
+      "-",
+      "-",
+      "Gs. 0",
+      "-",
+      formatGs(data.precio),
+      "Sin pagos registrados aun",
+    ]);
   }
 
   autoTable(doc, {
     startY: cursorY,
     margin: { left: marginX, right: marginX, bottom: 18 },
-    head: [["N°", "Fecha Pago", "Monto Abonado", "Mora / Extra", "Saldo Restante", "Detalle"]],
+    head: [
+      [
+        "N°",
+        "Fecha Pago",
+        "Monto Abonado",
+        "Mora / Extra",
+        "Saldo Restante",
+        "Detalle",
+      ],
+    ],
     body: filasTabla,
     foot: [
       [
@@ -225,7 +251,7 @@ export function descargarEstadoCuentaPdf(data: CobranzaPdfData) {
     ],
     theme: "grid",
     headStyles: {
-      fillColor: [6, 27, 73], // #061B49
+      fillColor: [6, 27, 73],
       textColor: [255, 255, 255],
       fontStyle: "bold",
       fontSize: 8.5,
@@ -266,9 +292,13 @@ export function descargarEstadoCuentaPdf(data: CobranzaPdfData) {
     },
   });
 
-  const nombreClienteLimpio = limpiarNombreArchivo(data.clienteNombre || "Cliente");
+  const nombreClienteLimpio = limpiarNombreArchivo(
+    data.clienteNombre || "Cliente"
+  );
   const nombreProdLimpio = limpiarNombreArchivo(data.concepto || "Producto");
-  const fechaArchivo = new Date().toISOString().slice(0, 10);
+  const fechaArchivo = hoyIsoParaguay();
 
-  doc.save(`EstadoCuenta_${nombreClienteLimpio}_${nombreProdLimpio}_${fechaArchivo}.pdf`);
+  doc.save(
+    `EstadoCuenta_${nombreClienteLimpio}_${nombreProdLimpio}_${fechaArchivo}.pdf`
+  );
 }

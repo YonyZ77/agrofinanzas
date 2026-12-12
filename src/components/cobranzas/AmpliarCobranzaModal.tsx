@@ -11,19 +11,11 @@ import {
   CalendarDays,
 } from "lucide-react";
 import { useUI } from "@/components/ui/UIProvider";
+import { hoyIsoParaguay } from "@/lib/formatters";
 
 interface ModalidadOption {
   id: number;
   nombre: string;
-}
-
-function obtenerHoyIsoParaguay(): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Asuncion",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
 }
 
 function calcularFechaCuota(
@@ -47,7 +39,6 @@ function calcularFechaCuota(
     } else if (mod.includes("mensual") || mod.includes("mes")) {
       fecha.setUTCMonth(fecha.getUTCMonth() + indiceCuota);
     } else {
-      // Por defecto mensual si es personalizado o contado
       fecha.setUTCMonth(fecha.getUTCMonth() + indiceCuota);
     }
   }
@@ -92,7 +83,7 @@ export function AmpliarCobranzaModal({
   const [modalidadPagoId, setModalidadPagoId] = useState(
     String(modalidadActualId)
   );
-  const [fechaInicio, setFechaInicio] = useState(obtenerHoyIsoParaguay);
+  const [fechaInicio, setFechaInicio] = useState(hoyIsoParaguay);
 
   const precioAddNum = Math.max(0, Math.round(Number(precioAdicional) || 0));
   const entregaAddNum = Math.max(0, Math.round(Number(entregaAdicional) || 0));
@@ -154,7 +145,7 @@ export function AmpliarCobranzaModal({
     setEntregaAdicional("");
     setNuevasCuotas("6");
     setModalidadPagoId(String(modalidadActualId));
-    setFechaInicio(obtenerHoyIsoParaguay());
+    setFechaInicio(hoyIsoParaguay());
     setAbierto(true);
   };
 
@@ -259,7 +250,6 @@ export function AmpliarCobranzaModal({
               onSubmit={handleSubmit}
               className="p-5 space-y-4 overflow-y-auto"
             >
-              {/* Estado actual antes de sumar */}
               <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
                 <div>
                   <span className="text-slate-500 block">
@@ -385,7 +375,6 @@ export function AmpliarCobranzaModal({
                 </div>
               </div>
 
-              {/* Simulador en vivo del nuevo plan */}
               <div className="p-3.5 rounded-xl bg-blue-50/80 border border-blue-200 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                   <Calculator className="w-5 h-5 text-[#09359A] shrink-0" />
@@ -407,7 +396,6 @@ export function AmpliarCobranzaModal({
                 </div>
               </div>
 
-              {/* Cronograma de fechas de cada cuota */}
               {cronogramaCuotas.length > 0 && (
                 <div className="border border-slate-200 rounded-xl overflow-hidden">
                   <div className="px-3 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-xs font-semibold text-slate-700">

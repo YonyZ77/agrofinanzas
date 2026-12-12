@@ -20,6 +20,7 @@ import {
   TicketComprobanteModal,
   type DatosTicket,
 } from "@/components/ui/TicketComprobanteModal";
+import { hoyIsoParaguay } from "@/lib/formatters";
 
 interface ClienteOption {
   id: number;
@@ -101,7 +102,7 @@ export function NuevaCobranzaModal({
   const router = useRouter();
   const { toast } = useUI();
 
-  const hoyIso = new Date().toISOString().split("T")[0];
+  const hoyIso = hoyIsoParaguay();
 
   const [abierto, setAbierto] = useState(false);
   const [listaClientes, setListaClientes] = useState<ClienteOption[]>(clientes);
@@ -236,7 +237,7 @@ export function NuevaCobranzaModal({
   };
 
   const resetForm = () => {
-    const fechaActual = new Date().toISOString().split("T")[0];
+    const fechaActual = hoyIsoParaguay();
     if (!clienteIdPreseleccionado) setClienteId("");
     resetNuevoCliente();
     setModalidadPagoId(modalidadDefault ? String(modalidadDefault.id) : "4");
@@ -249,6 +250,15 @@ export function NuevaCobranzaModal({
     setFechaInicio(fechaActual);
     setFechaInicioEditada(false);
     setObservacion("");
+  };
+
+  const abrirModal = () => {
+    const fechaActual = hoyIsoParaguay();
+    if (!concepto && !precio) {
+      setFechaCompra(fechaActual);
+      if (!fechaInicioEditada) setFechaInicio(fechaActual);
+    }
+    setAbierto(true);
   };
 
   const handleCrearClienteRapido = async () => {
@@ -431,7 +441,7 @@ export function NuevaCobranzaModal({
     <>
       <button
         type="button"
-        onClick={() => setAbierto(true)}
+        onClick={abrirModal}
         className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold text-white rounded-xl hover:opacity-95 active:scale-[0.98] transition-all shadow-md"
         style={{
           background:
@@ -445,7 +455,6 @@ export function NuevaCobranzaModal({
       {abierto && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4">
           <div className="w-full sm:max-w-lg bg-white rounded-t-2xl sm:rounded-2xl border border-slate-200 shadow-2xl overflow-hidden text-left max-h-[92dvh] flex flex-col">
-            {/* Cabecera fija con Degradado Oficial */}
             <div
               className="px-4 sm:px-5 py-3.5 sm:py-4 text-white flex items-center justify-between shrink-0"
               style={{
@@ -477,12 +486,10 @@ export function NuevaCobranzaModal({
               </button>
             </div>
 
-            {/* Formulario con scroll interno */}
             <form
               onSubmit={handleSubmit}
               className="p-4 sm:p-5 space-y-4 overflow-y-auto"
             >
-              {/* 1. Selector de Cliente con opcion de Alta Rapida */}
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="block text-xs font-semibold text-slate-700 uppercase">
@@ -595,7 +602,6 @@ export function NuevaCobranzaModal({
                 )}
               </div>
 
-              {/* 2. Plan de Pago con Botones Rapidos */}
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 uppercase mb-1.5">
@@ -622,7 +628,6 @@ export function NuevaCobranzaModal({
                   </div>
                 </div>
 
-                {/* Solo mostrar cuotas y entrega inicial si NO es Contado */}
                 {!esContado && (
                   <div className="grid grid-cols-2 gap-3">
                     <div>
@@ -660,7 +665,6 @@ export function NuevaCobranzaModal({
                 )}
               </div>
 
-              {/* 3. Articulo / Concepto */}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
                   Producto / Concepto *
@@ -675,7 +679,6 @@ export function NuevaCobranzaModal({
                 />
               </div>
 
-              {/* 4. Precio y Costo */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
@@ -711,7 +714,6 @@ export function NuevaCobranzaModal({
                 </div>
               </div>
 
-              {/* 5. Fechas: Si es Contado solo Fecha de Venta; si es Credito ambas */}
               <div
                 className={`grid grid-cols-1 ${
                   esContado ? "" : "sm:grid-cols-2"
@@ -751,7 +753,6 @@ export function NuevaCobranzaModal({
                 )}
               </div>
 
-              {/* 6. Resumen en Vivo (Contado vs Credito) */}
               {precioNum > 0 && (
                 <div
                   className={`rounded-xl border overflow-hidden ${
@@ -838,7 +839,6 @@ export function NuevaCobranzaModal({
                 </div>
               )}
 
-              {/* 7. Observacion */}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
                   Observacion (Opcional)
@@ -852,7 +852,6 @@ export function NuevaCobranzaModal({
                 />
               </div>
 
-              {/* Botones */}
               <div className="pt-3 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 border-t border-slate-100">
                 <button
                   type="button"

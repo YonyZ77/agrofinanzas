@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil, X, Save, Loader2 } from "lucide-react";
 import { useUI } from "@/components/ui/UIProvider";
+import { hoyIsoParaguay } from "@/lib/formatters";
 
 export interface CobranzaEditable {
   id: number;
@@ -18,8 +19,8 @@ export interface CobranzaEditable {
 
 function toInputDate(fecha: string | Date): string {
   const d = typeof fecha === "string" ? new Date(fecha) : fecha;
-  if (Number.isNaN(d.getTime())) return new Date().toISOString().slice(0, 10);
-  return d.toISOString().slice(0, 10);
+  if (Number.isNaN(d.getTime())) return hoyIsoParaguay();
+  return hoyIsoParaguay(d);
 }
 
 export function EditarCobranzaModal({
@@ -43,7 +44,7 @@ export function EditarCobranzaModal({
   const [cantidadPagos, setCantidadPagos] = useState(
     String(cobranza.cantidadPagos)
   );
-  const [fechaCompra, setFechaCompra] = useState(
+  const [fechaCompra, setFechaCompra] = useState(() =>
     toInputDate(cobranza.fechaCompra)
   );
   const [observacion, setObservacion] = useState(cobranza.observacion || "");

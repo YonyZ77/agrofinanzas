@@ -2,14 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { exigirSesion } from "@/lib/session-server";
 import { registrarAuditoria } from "@/lib/auditoria";
-
-function parseFechaMediodiaUtc(fechaStr?: string | null): Date | null {
-  if (!fechaStr) return null;
-  const limpia = String(fechaStr).trim().slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(limpia)) return null;
-  const parsed = new Date(`${limpia}T12:00:00.000Z`);
-  return Number.isNaN(parsed.getTime()) ? null : parsed;
-}
+import { parseFechaMediodiaUtc } from "@/lib/formatters";
 
 export async function POST(
   req: NextRequest,

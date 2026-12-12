@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { hoyIsoParaguay } from "@/lib/formatters";
 
 export interface CobroDetalleReporte {
   id: number;
@@ -96,15 +97,6 @@ const DIAS_SEMANA = [
   "Sábado",
 ];
 
-function obtenerFechaHoyParaguayIso(): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Asuncion",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
-}
-
 export async function obtenerReporteFinanciero({
   desde,
   hasta,
@@ -112,15 +104,11 @@ export async function obtenerReporteFinanciero({
   desde?: string;
   hasta?: string;
 }): Promise<ReporteFinanciero> {
-  const hoyIso = obtenerFechaHoyParaguayIso();
+  const hoyIso = hoyIsoParaguay();
   const fechaDesdeStr =
     desde && /^\d{4}-\d{2}-\d{2}$/.test(desde) ? desde : hoyIso;
   const fechaHastaStr =
     hasta && /^\d{4}-\d{2}-\d{2}$/.test(hasta) ? hasta : hoyIso;
-
-  // Rango exacto en hora Paraguay (UTC-3)
-  const inicioRango = new Date(`${fechaDesdeStr}T00:00:00.000-03:00`);
-  const finRango = new Date(`${fechaHastaStr}T23:59:59.999-03:00`);
 
   const [
     kpisGlobalesRaw,
@@ -132,7 +120,6 @@ export async function obtenerReporteFinanciero({
     diasSemanaRaw,
     rentabilidadRaw,
   ] = await Promise.all([
-    // 1. KPIs Analiticos Globales
     prisma.$queryRaw<
       Array<{
         totalVentas: bigint;
@@ -154,7 +141,6 @@ export async function obtenerReporteFinanciero({
         (SELECT COALESCE(SUM(precio - costo), 0) FROM "Cobranza" WHERE costo IS NOT NULL) AS "gananciaTotal"
     `,
 
-    // 2. Detalle de Cobros en el Rango (Cierre de Caja - sin limite de filas)
     prisma.$queryRaw<
       Array<{
         id: number;
@@ -181,11 +167,11 @@ export async function obtenerReporteFinanciero({
       FROM "Cobro" p
       INNER JOIN "Cobranza" c ON c.id = p."cobranzaId"
       INNER JOIN "Cliente" cl ON cl.id = c."clienteId"
-      WHERE p."fechaCobro" >= ${inicioRango} AND p."fechaCobro" <= ${finRango}
+      WHERE TO_CHAR(p."fechaCobro" AT TIME ZONE 'UTC' AT TIME ZONE 'America/Asuncion', 'YYYY-MM-DD') >= ${fechaDesdeStr}
+        AND TO_CHAR(p."fechaCobro" AT TIME ZONE 'UTC' AT TIME ZONE 'America/Asuncion', 'YYYY-MM-DD') <= ${fechaHastaStr}
       ORDER BY p."fechaCobro" DESC, p.id DESC
     `,
 
-    // 3. Cobros por Mes en hora Paraguay (ultimos 12 meses)
     prisma.$queryRaw<
       Array<{
         mes: string;
@@ -203,7 +189,6 @@ export async function obtenerReporteFinanciero({
       LIMIT 12
     `,
 
-    // 4. Ventas y Ganancia por Mes en hora Paraguay (ultimos 12 meses)
     prisma.$queryRaw<
       Array<{
         mes: string;
@@ -221,7 +206,6 @@ export async function obtenerReporteFinanciero({
       LIMIT 12
     `,
 
-    // 5. Top 10 Productos mas vendidos y rentables
     prisma.$queryRaw<
       Array<{
         producto: string;
@@ -243,7 +227,6 @@ export async function obtenerReporteFinanciero({
       LIMIT 10
     `,
 
-    // 6. Distribucion por Modalidad de Pago
     prisma.$queryRaw<
       Array<{
         modalidad: string;
@@ -261,7 +244,6 @@ export async function obtenerReporteFinanciero({
       ORDER BY "montoTotal" DESC
     `,
 
-    // 7. Rendimiento de Cobranza por Dia de la Semana en Paraguay (0 = Domingo ... 6 = Sabado)
     prisma.$queryRaw<
       Array<{
         diaNumero: number;
@@ -278,7 +260,6 @@ export async function obtenerReporteFinanciero({
       ORDER BY "diaNumero" ASC
     `,
 
-    // 8. Operaciones con costo cargado
     prisma.$queryRaw<
       Array<{
         id: number;
@@ -307,7 +288,6 @@ export async function obtenerReporteFinanciero({
     `,
   ]);
 
-  // Procesar KPIs Globales
   const g = kpisGlobalesRaw[0];
   const totalVentasHistoricas = Number(g?.totalVentas ?? 0);
   const cantidadVentas = Number(g?.cantidadVentas ?? 0);
@@ -328,7 +308,6 @@ export async function obtenerReporteFinanciero({
       ? Math.min(100, Math.round((totalCobradoHistorico / totalVentasHistoricas) * 100))
       : 0;
 
-  // Procesar Cierre de Caja
   const cobrosDetalle: CobroDetalleReporte[] = cobrosRangoRaw.map((r) => ({
     id: Number(r.id),
     monto: Number(r.monto),
@@ -347,7 +326,6 @@ export async function obtenerReporteFinanciero({
     0
   );
 
-  // Combinar Flujo Mensual (Cobros vs Ventas vs Ganancia)
   const mesesSet = new Set<string>([
     ...cobrosMensualRaw.map((c) => c.mes),
     ...ventasMensualRaw.map((v) => v.mes),
@@ -370,7 +348,6 @@ export async function obtenerReporteFinanciero({
       };
     });
 
-  // Top Productos
   const topProductos: ProductoRankingItem[] = topProductosRaw.map((p) => {
     const ingresos = Number(p.ingresosTotales);
     const costo = Number(p.costoTotal);
@@ -385,7 +362,6 @@ export async function obtenerReporteFinanciero({
     };
   });
 
-  // Modalidades
   const totalModalidadesMonto = modalidadesRaw.reduce(
     (acc, m) => acc + Number(m.montoTotal),
     0
@@ -401,7 +377,6 @@ export async function obtenerReporteFinanciero({
     };
   });
 
-  // Dias de la semana (ordenado de Lunes a Domingo)
   const diasMap = new Map(diasSemanaRaw.map((d) => [Number(d.diaNumero), d]));
   const ordenDias = [1, 2, 3, 4, 5, 6, 0];
   const porDiaSemana: DiaSemanaAnalyticsItem[] = ordenDias.map((num) => {
@@ -414,7 +389,6 @@ export async function obtenerReporteFinanciero({
     };
   });
 
-  // Detalle Rentabilidad
   const operaciones: RentabilidadItem[] = rentabilidadRaw.map((op) => {
     const precio = Number(op.precio);
     const costo = Number(op.costo);
