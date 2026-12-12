@@ -13,6 +13,7 @@ import { prisma } from "@/lib/prisma";
 import { AUDITORIA_COOKIE_NAME } from "@/lib/auditoria";
 import { AuditoriaGate } from "@/components/auditoria/AuditoriaGate";
 import { RevertirMovimientoModal } from "@/components/auditoria/RevertirMovimientoModal";
+import { RevertirAmpliacionButton } from "@/components/auditoria/RevertirAmpliacionButton";
 import { AuditoriaAutoLock } from "@/components/auditoria/AuditoriaAutoLock";
 import { DescargarBackupButton } from "@/components/auditoria/DescargarBackupButton";
 
@@ -41,6 +42,10 @@ const ETIQUETAS_ACCION: Record<
   AMPLIAR_COBRANZA: {
     label: "Ampliacion de Credito",
     badgeClass: "bg-cyan-50 text-cyan-800 border-cyan-200",
+  },
+  REVERTIR_AMPLIACION: {
+    label: "Ampliacion Revertida",
+    badgeClass: "bg-amber-50 text-amber-800 border-amber-200",
   },
   APLICAR_DESCUENTO: {
     label: "Descuento Aplicado",
@@ -134,7 +139,7 @@ export default async function AuditoriaPage({
               Registro de Auditoria
             </h1>
             <p className="text-xs sm:text-sm text-blue-100/90">
-              Historial de movimientos y correccion de cobros o descuentos
+              Historial de movimientos y correccion de cobros, descuentos o ampliaciones
             </p>
           </div>
         </div>
@@ -184,6 +189,7 @@ export default async function AuditoriaPage({
             <option value="CREAR_VENTA">Nuevas Ventas</option>
             <option value="EDITAR_COBRANZA">Edicion de Ventas</option>
             <option value="AMPLIAR_COBRANZA">Ampliaciones de Credito</option>
+            <option value="REVERTIR_AMPLIACION">Ampliaciones Revertidas</option>
             <option value="APLICAR_DESCUENTO">Descuentos</option>
             <option value="REVERTIR_COBRO">Cobros Anulados</option>
             <option value="REVERTIR_DESCUENTO">Descuentos Revertidos</option>
@@ -225,6 +231,8 @@ export default async function AuditoriaPage({
                 (reg.accion === "REGISTRAR_COBRO" ||
                   reg.accion === "APLICAR_DESCUENTO") &&
                 !yaRevertido;
+              const esAmpliacionRevertible =
+                reg.accion === "AMPLIAR_COBRANZA" && !yaRevertido;
 
               return (
                 <div
@@ -279,6 +287,14 @@ export default async function AuditoriaPage({
                         auditoriaId={reg.id}
                         accion={reg.accion}
                         descripcion={reg.descripcion}
+                      />
+                    )}
+
+                    {esAmpliacionRevertible && (
+                      <RevertirAmpliacionButton
+                        auditoriaId={reg.id}
+                        productoAgregado={detalle.productoAgregado}
+                        conceptoAnterior={detalle.conceptoAnterior}
                       />
                     )}
 

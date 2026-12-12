@@ -140,8 +140,10 @@ export async function POST(
     const nuevoEstado = nuevoSaldoFinal === 0 ? "PAGADO" : "ACTIVO";
 
     const resultado = await prisma.$transaction(async (tx) => {
+      let cobroEntregaId: number | null = null;
+
       if (entregaAdicional > 0) {
-        await tx.cobro.create({
+        const cobroCreado = await tx.cobro.create({
           data: {
             cobranzaId,
             monto: entregaAdicional,
@@ -150,6 +152,7 @@ export async function POST(
             observacion: `Entrega por ampliacion: ${productoNuevo}`,
           },
         });
+        cobroEntregaId = cobroCreado.id;
       }
 
       if (modalidadFinalId !== actual.modalidadPagoId) {
@@ -189,6 +192,13 @@ export async function POST(
           conceptoAnterior: actual.concepto,
           productoAgregado: productoNuevo,
           precioAnterior: actual.precio,
+          costoAnterior: actual.costo,
+          cantidadPagosAnterior: actual.cantidadPagos,
+          modalidadAnteriorId: actual.modalidadPagoId,
+          fechaInicioAnterior: actual.fechaInicio.toISOString(),
+          observacionAnterior: actual.observacion,
+          cobroEntregaId,
+          revertido: false,
           precioAdicional,
           nuevoPrecioTotal,
           pagadoPrevio,
