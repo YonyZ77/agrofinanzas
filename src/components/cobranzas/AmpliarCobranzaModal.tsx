@@ -226,21 +226,22 @@ export function AmpliarCobranzaModal({
       </button>
 
       {abierto && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4">
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-lg max-h-[92vh] flex flex-col overflow-hidden">
-            <div className="px-5 py-4 bg-[#061B49] text-white flex items-center justify-between shrink-0">
-              <div>
-                <h3 className="text-base font-bold">
+            {/* Cabecera */}
+            <div className="px-4 sm:px-5 py-3.5 sm:py-4 bg-[#061B49] text-white flex items-start justify-between gap-3 shrink-0">
+              <div className="min-w-0">
+                <h3 className="text-base font-bold leading-snug">
                   Sumar Producto a Deuda Activa
                 </h3>
-                <p className="text-xs text-blue-200">
+                <p className="text-xs text-blue-200 mt-0.5 line-clamp-2">
                   {clienteNombre} • Cuenta actual: {conceptoActual}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setAbierto(false)}
-                className="p-1 rounded-lg hover:bg-white/15 transition-colors"
+                className="p-1.5 rounded-lg hover:bg-white/15 transition-colors shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -248,29 +249,27 @@ export function AmpliarCobranzaModal({
 
             <form
               onSubmit={handleSubmit}
-              className="p-5 space-y-4 overflow-y-auto"
+              className="p-4 sm:p-5 space-y-4 overflow-y-auto"
             >
-              <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-                <div>
-                  <span className="text-slate-500 block">
-                    Ya pagado anteriormente
-                  </span>
-                  <strong className="text-sm text-[#27851B]">
+              {/* Resumen previo simétrico */}
+              <div className="grid grid-cols-2 divide-x divide-slate-200 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                <div className="p-3 flex flex-col justify-between">
+                  <span className="text-slate-500">Pagado anterior</span>
+                  <strong className="text-sm text-[#27851B] mt-0.5">
                     Gs. {pagadoActual.toLocaleString("es-PY")}
                   </strong>
                 </div>
-                <div>
-                  <span className="text-slate-500 block">
-                    Saldo pendiente actual
-                  </span>
-                  <strong className="text-sm text-amber-700">
+                <div className="p-3 flex flex-col justify-between">
+                  <span className="text-slate-500">Saldo pendiente</span>
+                  <strong className="text-sm text-amber-700 mt-0.5">
                     Gs. {saldoActual.toLocaleString("es-PY")}
                   </strong>
                 </div>
               </div>
 
+              {/* Producto */}
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                   Nuevo Producto a Agregar *
                 </label>
                 <input
@@ -279,13 +278,14 @@ export function AmpliarCobranzaModal({
                   placeholder="Ej. Plancha a vapor"
                   value={productoNuevo}
                   onChange={(e) => setProductoNuevo(e.target.value)}
-                  className="w-full px-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                  className="w-full h-10 px-3 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+              {/* Fila 1: Precio / Costo / Entrega */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="flex flex-col">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5 whitespace-nowrap">
                     Precio Producto *
                   </label>
                   <input
@@ -295,12 +295,12 @@ export function AmpliarCobranzaModal({
                     placeholder="300000"
                     value={precioAdicional}
                     onChange={(e) => setPrecioAdicional(e.target.value)}
-                    className="w-full px-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                    className="w-full h-10 px-3 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                   />
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <div className="flex flex-col">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5 whitespace-nowrap">
                     Costo (Opcional)
                   </label>
                   <input
@@ -309,12 +309,12 @@ export function AmpliarCobranzaModal({
                     placeholder="200000"
                     value={costoAdicional}
                     onChange={(e) => setCostoAdicional(e.target.value)}
-                    className="w-full px-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                    className="w-full h-10 px-3 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                   />
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <div className="flex flex-col">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5 whitespace-nowrap">
                     Entrega Hoy
                   </label>
                   <input
@@ -323,20 +323,21 @@ export function AmpliarCobranzaModal({
                     placeholder="0"
                     value={entregaAdicional}
                     onChange={(e) => setEntregaAdicional(e.target.value)}
-                    className="w-full px-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                    className="w-full h-10 px-3 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+              {/* Fila 2: Frecuencia / Cuotas / Fecha (simétrica y sin recorte de fecha en móvil) */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <div className="flex flex-col">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5 whitespace-nowrap">
                     Frecuencia
                   </label>
                   <select
                     value={modalidadPagoId}
                     onChange={(e) => setModalidadPagoId(e.target.value)}
-                    className="w-full px-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                    className="w-full h-10 px-3 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                   >
                     {modalidades.map((m) => (
                       <option key={m.id} value={m.id}>
@@ -346,8 +347,8 @@ export function AmpliarCobranzaModal({
                   </select>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <div className="flex flex-col">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5 whitespace-nowrap">
                     Cuotas Restantes *
                   </label>
                   <input
@@ -357,12 +358,12 @@ export function AmpliarCobranzaModal({
                     max={365}
                     value={nuevasCuotas}
                     onChange={(e) => setNuevasCuotas(e.target.value)}
-                    className="w-full px-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                    className="w-full h-10 px-3 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                   />
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <div className="col-span-2 sm:col-span-1 flex flex-col">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5 whitespace-nowrap">
                     1ra Cuota Nueva *
                   </label>
                   <input
@@ -370,32 +371,34 @@ export function AmpliarCobranzaModal({
                     required
                     value={fechaInicio}
                     onChange={(e) => setFechaInicio(e.target.value)}
-                    className="w-full px-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                    className="w-full h-10 px-3 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                   />
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-blue-50/80 border border-blue-200 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
+              {/* Resumen de cálculo simétrico */}
+              <div className="p-3.5 rounded-xl bg-blue-50/80 border border-blue-200 grid grid-cols-2 items-center gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <Calculator className="w-5 h-5 text-[#09359A] shrink-0" />
-                  <div className="text-xs">
+                  <div className="text-xs min-w-0">
                     <span className="text-slate-600 block">
-                      Nuevo Saldo Total Unificado:
+                      Nuevo Saldo Total:
                     </span>
-                    <strong className="text-sm text-[#061B49]">
+                    <strong className="text-sm text-[#061B49] block truncate">
                       Gs. {nuevoSaldoUnificado.toLocaleString("es-PY")}
                     </strong>
                   </div>
                 </div>
                 <div className="text-right text-xs">
                   <span className="text-slate-600 block">Nueva Cuota:</span>
-                  <strong className="text-sm text-[#27851B]">
+                  <strong className="text-sm text-[#27851B] whitespace-nowrap">
                     {cronogramaCuotas.length} x Gs.{" "}
                     {nuevaCuotaEstimada.toLocaleString("es-PY")}
                   </strong>
                 </div>
               </div>
 
+              {/* Cronograma */}
               {cronogramaCuotas.length > 0 && (
                 <div className="border border-slate-200 rounded-xl overflow-hidden">
                   <div className="px-3 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-xs font-semibold text-slate-700">
@@ -431,6 +434,7 @@ export function AmpliarCobranzaModal({
                 </div>
               )}
 
+              {/* Botones de acción */}
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
                 <button
                   type="button"
