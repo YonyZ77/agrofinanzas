@@ -5,16 +5,18 @@ import { Prisma } from "@prisma/client";
 export const AUDITORIA_COOKIE_NAME = "finanpy_auditoria_unlock";
 
 export type AccionAuditoria =
+  | "REGISTRAR_COBRO"
+  | "EDITAR_COBRO"
+  | "CREAR_VENTA"
+  | "EDITAR_COBRANZA"
+  | "AMPLIAR_COBRANZA"
+  | "APLICAR_DESCUENTO"
+  | "REVERTIR_COBRO"
+  | "REVERTIR_DESCUENTO"
   | "CREAR_CLIENTE"
   | "EDITAR_CLIENTE"
   | "ELIMINAR_CLIENTE"
-  | "CREAR_VENTA"
-  | "REGISTRAR_COBRO"
-  | "APLICAR_DESCUENTO"
-  | "CAMBIAR_MODALIDAD"
-  | "REVERTIR_COBRO"
-  | "REVERTIR_DESCUENTO"
-  | "LOGIN";
+  | "CAMBIAR_MODALIDAD";
 
 export type EntidadAuditoria = "CLIENTE" | "COBRANZA" | "COBRO" | "SISTEMA";
 
