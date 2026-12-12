@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil, X, Save, Loader2 } from "lucide-react";
 import { useUI } from "@/components/ui/UIProvider";
-import { hoyIsoParaguay } from "@/lib/formatters";
+import { InputGuaranies } from "@/components/ui/InputGuaranies";
+import { hoyIsoParaguay, parsearMilesInput } from "@/lib/formatters";
 
 export interface CobranzaEditable {
   id: number;
@@ -61,7 +62,7 @@ export function EditarCobranzaModal({
 
   const handleGuardar = async (e: React.FormEvent) => {
     e.preventDefault();
-    const precioNum = Number(precio);
+    const precioNum = parsearMilesInput(precio);
 
     if (!concepto.trim()) {
       toast.error(
@@ -90,7 +91,7 @@ export function EditarCobranzaModal({
         body: JSON.stringify({
           concepto: concepto.trim(),
           precio: precioNum,
-          costo: costo.trim() === "" ? null : Number(costo),
+          costo: costo.trim() === "" ? null : parsearMilesInput(costo),
           cantidadPagos: Number(cantidadPagos),
           fechaCompra,
           observacion: observacion.trim() || null,
@@ -174,13 +175,11 @@ export function EditarCobranzaModal({
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Precio Total (Gs.) *
                   </label>
-                  <input
-                    type="number"
+                  <InputGuaranies
                     required
-                    min={Math.max(1, cobranza.pagado)}
-                    step="1"
+                    placeholder="0"
                     value={precio}
-                    onChange={(e) => setPrecio(e.target.value)}
+                    onValueChange={(val) => setPrecio(val)}
                     className="w-full px-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                   />
                   {cobranza.pagado > 0 && (
@@ -194,13 +193,10 @@ export function EditarCobranzaModal({
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Costo (Gs.)
                   </label>
-                  <input
-                    type="number"
-                    min={0}
-                    step="1"
+                  <InputGuaranies
                     placeholder="Opcional"
                     value={costo}
-                    onChange={(e) => setCosto(e.target.value)}
+                    onValueChange={(val) => setCosto(val)}
                     className="w-full px-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                   />
                 </div>

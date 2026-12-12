@@ -16,7 +16,8 @@ import {
   TicketComprobanteModal,
   type DatosTicket,
 } from "@/components/ui/TicketComprobanteModal";
-import { hoyIsoParaguay } from "@/lib/formatters";
+import { InputGuaranies } from "@/components/ui/InputGuaranies";
+import { hoyIsoParaguay, parsearMilesInput } from "@/lib/formatters";
 
 interface RegistrarCobroModalProps {
   cobranzaId: number;
@@ -78,8 +79,8 @@ export function RegistrarCobroModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    const montoNum = Math.round(Number(monto.replace(/\./g, "")));
-    const cargoNum = Math.round(Number(cargoExtra.replace(/\./g, "") || 0));
+    const montoNum = Math.round(parsearMilesInput(monto));
+    const cargoNum = Math.round(parsearMilesInput(cargoExtra));
 
     if (!Number.isFinite(montoNum) || montoNum <= 0) {
       toast.warning("Monto invalido", "Ingresa un monto mayor a Gs. 0.");
@@ -219,15 +220,12 @@ export function RegistrarCobroModal({
                   <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
                     Monto a Cobrar (Gs.) *
                   </label>
-                  <input
-                    type="number"
-                    inputMode="numeric"
+                  <InputGuaranies
                     required
-                    min={1}
-                    step={1}
                     autoFocus
+                    placeholder="0"
                     value={monto}
-                    onChange={(e) => setMonto(e.target.value)}
+                    onValueChange={(val) => setMonto(val)}
                     className="w-full px-3.5 py-2.5 text-base font-bold text-slate-900 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                   {cuotaSugerida > 0 && cuotaSugerida !== saldoPendiente && (
@@ -265,13 +263,10 @@ export function RegistrarCobroModal({
                     <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
                       Cargo / Mora (Gs.)
                     </label>
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      min={0}
-                      step={1}
+                    <InputGuaranies
+                      placeholder="0"
                       value={cargoExtra}
-                      onChange={(e) => setCargoExtra(e.target.value)}
+                      onValueChange={(val) => setCargoExtra(val || "0")}
                       className="w-full px-3 py-2.5 text-sm sm:text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
                     />
                   </div>

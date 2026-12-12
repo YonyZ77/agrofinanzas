@@ -8,8 +8,8 @@ export function formatGuaranies(valor: number | null | undefined): string {
 }
 
 /**
- * Devuelve "YYYY-MM-DD" en la hora exacta de Paraguay (America/Asuncion).
- * Evita que después de las 21:00 (00:00 UTC) salte al día siguiente.
+- Devuelve "YYYY-MM-DD" en la hora exacta de Paraguay (America/Asuncion).
+- Evita que después de las 21:00 (00:00 UTC) salte al día siguiente.
  */
 export function hoyIsoParaguay(fecha: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", {
@@ -21,7 +21,7 @@ export function hoyIsoParaguay(fecha: Date = new Date()): string {
 }
 
 /**
- * Formatea una fecha para mostrar en pantalla ("DD/MM/YYYY") en hora Paraguay.
+- Formatea una fecha para mostrar en pantalla ("DD/MM/YYYY") en hora Paraguay.
  */
 export function formatFecha(fecha: string | Date | null | undefined): string {
   if (!fecha) return "-";
@@ -37,8 +37,8 @@ export function formatFecha(fecha: string | Date | null | undefined): string {
 }
 
 /**
- * Convierte "YYYY-MM-DD" a mediodía UTC (12:00:00Z -> 09:00 Paraguay),
- * garantizando que nunca cambie de día al convertirse entre UTC y America/Asuncion.
+- Convierte "YYYY-MM-DD" a mediodía UTC (12:00:00Z -> 09:00 Paraguay),
+- garantizando que nunca cambie de día al convertirse entre UTC y America/Asuncion.
  */
 export function parseFechaMediodiaUtc(fechaStr?: string | null): Date | null {
   if (!fechaStr) return null;
@@ -49,8 +49,8 @@ export function parseFechaMediodiaUtc(fechaStr?: string | null): Date | null {
 }
 
 /**
- * Devuelve el inicio del día en Paraguay (00:00:00 PY -> 03:00:00 UTC)
- * para consultas Prisma `gte`.
+- Devuelve el inicio del día en Paraguay (00:00:00 PY -> 03:00:00 UTC)
+- para consultas Prisma `gte`.
  */
 export function inicioDiaParaguayUtc(fechaIso: string): Date {
   const limpia = fechaIso.trim().slice(0, 10);
@@ -58,10 +58,27 @@ export function inicioDiaParaguayUtc(fechaIso: string): Date {
 }
 
 /**
- * Devuelve el fin del día en Paraguay (23:59:59.999 PY -> 02:59:59.999 UTC del día siguiente)
- * para consultas Prisma `lte`.
+- Devuelve el fin del día en Paraguay (23:59:59.999 PY -> 02:59:59.999 UTC del día siguiente)
+- para consultas Prisma `lte`.
  */
 export function finDiaParaguayUtc(fechaIso: string): Date {
   const inicio = inicioDiaParaguayUtc(fechaIso);
   return new Date(inicio.getTime() + 24 * 60 * 60 * 1000 - 1);
+}
+
+/**
+- Formatea una cadena o número con puntos de miles para inputs (ej. "150000" -> "150.000").
+ */
+export function formatearMilesInput(valor: string | number | null | undefined): string {
+  const soloDigitos = String(valor ?? "").replace(/\D/g, "");
+  if (!soloDigitos) return "";
+  return Number(soloDigitos).toLocaleString("es-PY");
+}
+
+/**
+- Convierte un string formateado con puntos de miles en número entero (ej. "150.000" -> 150000).
+ */
+export function parsearMilesInput(valor: string | number | null | undefined): number {
+  const soloDigitos = String(valor ?? "").replace(/\D/g, "");
+  return soloDigitos ? Number(soloDigitos) : 0;
 }

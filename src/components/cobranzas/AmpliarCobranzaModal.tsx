@@ -11,7 +11,8 @@ import {
   CalendarDays,
 } from "lucide-react";
 import { useUI } from "@/components/ui/UIProvider";
-import { hoyIsoParaguay } from "@/lib/formatters";
+import { InputGuaranies } from "@/components/ui/InputGuaranies";
+import { hoyIsoParaguay, parsearMilesInput } from "@/lib/formatters";
 
 interface ModalidadOption {
   id: number;
@@ -85,8 +86,8 @@ export function AmpliarCobranzaModal({
   );
   const [fechaInicio, setFechaInicio] = useState(hoyIsoParaguay);
 
-  const precioAddNum = Math.max(0, Math.round(Number(precioAdicional) || 0));
-  const entregaAddNum = Math.max(0, Math.round(Number(entregaAdicional) || 0));
+  const precioAddNum = Math.max(0, Math.round(parsearMilesInput(precioAdicional)));
+  const entregaAddNum = Math.max(0, Math.round(parsearMilesInput(entregaAdicional)));
   const cuotasNum = Math.min(
     365,
     Math.max(1, Math.round(Number(nuevasCuotas) || 1))
@@ -183,7 +184,9 @@ export function AmpliarCobranzaModal({
           productoNuevo: productoNuevo.trim(),
           precioAdicional: precioAddNum,
           costoAdicional:
-            costoAdicional.trim() === "" ? null : Number(costoAdicional),
+            costoAdicional.trim() === ""
+              ? null
+              : parsearMilesInput(costoAdicional),
           entregaAdicional: entregaAddNum,
           nuevasCuotasRestantes: cuotasNum,
           modalidadPagoId: Number(modalidadPagoId),
@@ -288,13 +291,11 @@ export function AmpliarCobranzaModal({
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5 whitespace-nowrap">
                     Precio Producto *
                   </label>
-                  <input
-                    type="number"
+                  <InputGuaranies
                     required
-                    min={1}
-                    placeholder="300000"
+                    placeholder="300.000"
                     value={precioAdicional}
-                    onChange={(e) => setPrecioAdicional(e.target.value)}
+                    onValueChange={(val) => setPrecioAdicional(val)}
                     className="w-full h-10 px-3 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                   />
                 </div>
@@ -303,12 +304,10 @@ export function AmpliarCobranzaModal({
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5 whitespace-nowrap">
                     Costo (Opcional)
                   </label>
-                  <input
-                    type="number"
-                    min={0}
-                    placeholder="200000"
+                  <InputGuaranies
+                    placeholder="200.000"
                     value={costoAdicional}
-                    onChange={(e) => setCostoAdicional(e.target.value)}
+                    onValueChange={(val) => setCostoAdicional(val)}
                     className="w-full h-10 px-3 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                   />
                 </div>
@@ -317,12 +316,10 @@ export function AmpliarCobranzaModal({
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5 whitespace-nowrap">
                     Entrega Hoy
                   </label>
-                  <input
-                    type="number"
-                    min={0}
+                  <InputGuaranies
                     placeholder="0"
                     value={entregaAdicional}
-                    onChange={(e) => setEntregaAdicional(e.target.value)}
+                    onValueChange={(val) => setEntregaAdicional(val)}
                     className="w-full h-10 px-3 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                   />
                 </div>

@@ -16,11 +16,12 @@ import {
 } from "lucide-react";
 import { useUI } from "@/components/ui/UIProvider";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { InputGuaranies } from "@/components/ui/InputGuaranies";
 import {
   TicketComprobanteModal,
   type DatosTicket,
 } from "@/components/ui/TicketComprobanteModal";
-import { hoyIsoParaguay } from "@/lib/formatters";
+import { hoyIsoParaguay, parsearMilesInput } from "@/lib/formatters";
 
 interface ClienteOption {
   id: number;
@@ -49,18 +50,6 @@ interface CuotaPreview {
 
 function gs(valor: number) {
   return `Gs. ${Math.round(valor).toLocaleString("es-PY")}`;
-}
-
-function formatearMilesInput(valor: string): string {
-  const soloDigitos = valor.replace(/\D/g, "");
-  if (!soloDigitos) return "";
-  const limpio = soloDigitos.replace(/^0+(?=\d)/, "");
-  return limpio.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-}
-
-function parsearMiles(valorFormateado: string): number {
-  const soloDigitos = valorFormateado.replace(/\D/g, "");
-  return soloDigitos ? parseInt(soloDigitos, 10) : 0;
 }
 
 function calcularFechaCuota(
@@ -150,9 +139,9 @@ export function NuevaCobranzaModal({
   );
 
   const esContado = modalidadActual.id === 0;
-  const precioNum = parsearMiles(precio);
-  const costoNum = parsearMiles(costo);
-  const entregaNum = esContado ? precioNum : parsearMiles(entregaInicial);
+  const precioNum = parsearMilesInput(precio);
+  const costoNum = parsearMilesInput(costo);
+  const entregaNum = esContado ? precioNum : parsearMilesInput(entregaInicial);
   const cuotasNum = esContado
     ? 1
     : Math.max(1, Math.min(120, Math.round(Number(cantidadPagos || 1))));
@@ -650,13 +639,9 @@ export function NuevaCobranzaModal({
                       <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
                         Entrega Inicial (Gs.)
                       </label>
-                      <input
-                        type="text"
-                        inputMode="numeric"
+                      <InputGuaranies
                         value={entregaInicial}
-                        onChange={(e) =>
-                          setEntregaInicial(formatearMilesInput(e.target.value))
-                        }
+                        onValueChange={(val) => setEntregaInicial(val)}
                         placeholder="0"
                         className="w-full px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                       />
@@ -684,14 +669,10 @@ export function NuevaCobranzaModal({
                   <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
                     Precio Venta (Gs.) *
                   </label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
+                  <InputGuaranies
                     required
                     value={precio}
-                    onChange={(e) =>
-                      setPrecio(formatearMilesInput(e.target.value))
-                    }
+                    onValueChange={(val) => setPrecio(val)}
                     placeholder="1.500.000"
                     className="w-full px-3 py-2.5 text-sm font-semibold text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                   />
@@ -701,13 +682,9 @@ export function NuevaCobranzaModal({
                   <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
                     Costo (Gs.)
                   </label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
+                  <InputGuaranies
                     value={costo}
-                    onChange={(e) =>
-                      setCosto(formatearMilesInput(e.target.value))
-                    }
+                    onValueChange={(val) => setCosto(val)}
                     placeholder="880.000"
                     className="w-full px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                   />

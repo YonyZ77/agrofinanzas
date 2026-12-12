@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil, X, Save, Loader2 } from "lucide-react";
 import { useUI } from "@/components/ui/UIProvider";
-import { hoyIsoParaguay } from "@/lib/formatters";
+import { InputGuaranies } from "@/components/ui/InputGuaranies";
+import { hoyIsoParaguay, parsearMilesInput } from "@/lib/formatters";
 
 export interface CobroEditable {
   id: number;
@@ -52,7 +53,7 @@ export function EditarCobroModal({
 
   const handleGuardar = async (e: React.FormEvent) => {
     e.preventDefault();
-    const montoNum = Number(monto);
+    const montoNum = parsearMilesInput(monto);
 
     if (!Number.isFinite(montoNum) || montoNum <= 0) {
       toast.error("Monto invalido", "El monto abonado debe ser mayor a Gs. 0.");
@@ -66,7 +67,7 @@ export function EditarCobroModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           monto: montoNum,
-          cargoExtra: Number(cargoExtra) || 0,
+          cargoExtra: parsearMilesInput(cargoExtra),
           fechaCobro,
           observacion: observacion.trim() || null,
         }),
@@ -135,13 +136,11 @@ export function EditarCobroModal({
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Monto Abonado (Gs.) *
                   </label>
-                  <input
-                    type="number"
+                  <InputGuaranies
                     required
-                    min={1}
-                    step="1"
+                    placeholder="0"
                     value={monto}
-                    onChange={(e) => setMonto(e.target.value)}
+                    onValueChange={(val) => setMonto(val)}
                     className="w-full px-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                   />
                 </div>
@@ -150,12 +149,10 @@ export function EditarCobroModal({
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Cargo Extra / Mora (Gs.)
                   </label>
-                  <input
-                    type="number"
-                    min={0}
-                    step="1"
+                  <InputGuaranies
+                    placeholder="0"
                     value={cargoExtra}
-                    onChange={(e) => setCargoExtra(e.target.value)}
+                    onValueChange={(val) => setCargoExtra(val || "0")}
                     className="w-full px-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                   />
                 </div>

@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Tag, X, CheckCircle2, Percent, Banknote } from "lucide-react";
 import { useUI } from "@/components/ui/UIProvider";
+import { InputGuaranies } from "@/components/ui/InputGuaranies";
+import { parsearMilesInput } from "@/lib/formatters";
 
 interface AplicarDescuentoModalProps {
   cobranzaId: number;
@@ -17,18 +19,6 @@ interface AplicarDescuentoModalProps {
 
 function gs(valor: number) {
   return `Gs. ${Math.round(valor).toLocaleString("es-PY")}`;
-}
-
-function formatearMilesInput(valor: string): string {
-  const soloDigitos = valor.replace(/\D/g, "");
-  if (!soloDigitos) return "";
-  const limpio = soloDigitos.replace(/^0+(?=\d)/, "");
-  return limpio.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-}
-
-function parsearMiles(valorFormateado: string): number {
-  const soloDigitos = valorFormateado.replace(/\D/g, "");
-  return soloDigitos ? parseInt(soloDigitos, 10) : 0;
 }
 
 export function AplicarDescuentoModal({
@@ -62,7 +52,7 @@ export function AplicarDescuentoModal({
 
   const descuentoCalculado =
     modo === "MONTO"
-      ? parsearMiles(valorInput)
+      ? parsearMilesInput(valorInput)
       : Math.round((precioActual * Math.min(100, Number(valorInput || 0))) / 100);
 
   const nuevoTotal = Math.max(pagadoActual, precioActual - descuentoCalculado);
@@ -244,15 +234,11 @@ export function AplicarDescuentoModal({
                       : "Porcentaje sobre el Total (%) *"}
                   </label>
                   {modo === "MONTO" ? (
-                    <input
-                      type="text"
-                      inputMode="numeric"
+                    <InputGuaranies
                       required
                       autoFocus
                       value={valorInput}
-                      onChange={(e) =>
-                        setValorInput(formatearMilesInput(e.target.value))
-                      }
+                      onValueChange={(val) => setValorInput(val)}
                       placeholder="Ej: 50.000"
                       className="w-full px-3.5 py-2.5 text-base font-bold text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                     />
