@@ -35,20 +35,28 @@ export async function POST(req: NextRequest) {
     const usuario = String(body?.usuario ?? "").trim();
     const password = String(body?.password ?? "");
 
-    const validUser = process.env.AUTH_USER;
-    const validPass = process.env.AUTH_PASSWORD;
+    const adminUser = process.env.AUTH_USER;
+    const adminPass = process.env.AUTH_PASSWORD;
+    const editorUser = process.env.EDITOR_USER;
+    const editorPass = process.env.EDITOR_PASSWORD;
 
-    if (!validUser || !validPass) {
+    if (!adminUser || !adminPass) {
       return NextResponse.json(
         { error: "Credenciales de servidor no configuradas" },
         { status: 500 }
       );
     }
 
-    if (usuario !== validUser || password !== validPass) {
-      const actual = registro && registro.resetAt > ahora
-        ? { count: registro.count + 1, resetAt: registro.resetAt }
-        : { count: 1, resetAt: ahora + VENTANA_MS };
+    const esAdmin = usuario === adminUser && password === adminPass;
+    const esEditor = Boolean(
+      editorUser && editorPass && usuario === editorUser && password === editorPass
+    );
+
+    if (!esAdmin && !esEditor) {
+      const actual =
+        registro && registro.resetAt > ahora
+          ? { count: registro.count + 1, resetAt: registro.resetAt }
+          : { count: 1, resetAt: ahora + VENTANA_MS };
       intentosFallidos.set(ip, actual);
 
       return NextResponse.json(
@@ -60,8 +68,9 @@ export async function POST(req: NextRequest) {
     // Limpiar contador tras inicio exitoso
     intentosFallidos.delete(ip);
 
+    const rol = esAdmin ? "ADMIN" : "EDITOR";
     const token = await crearTokenSesion(usuario);
-    const res = NextResponse.json({ ok: true, usuario });
+    const res = NextResponse.json({ ok: true, usuario, rol });
 
     res.cookies.set(SESSION_COOKIE_NAME, token, {
       httpOnly: true,

@@ -17,19 +17,31 @@ model ModalidadPago {
 }
 
 model Cliente {
-  id          Int        @id @default(autoincrement())
-  legacyId    Int?       @unique
-  nombre      String
-  ci          String?
-  telefono    String?
-  direccion   String?
-  ciFrenteUrl String?
-  ciDorsoUrl  String?
-  casaFotoUrl String?
-  activo      Boolean    @default(true)
-  creadoEn    DateTime   @default(now())
-  actualizado DateTime   @updatedAt
-  cobranzas   Cobranza[]
+  id                Int        @id @default(autoincrement())
+  legacyId          Int?       @unique
+  nombre            String
+  ci                String?
+  codigoFacturacion String?    // Nuevo: si queda vacío, podés usar el CI sin puntos
+  telefono          String?
+  email             String?    // Nuevo
+  departamento      String?    // Nuevo
+  ciudad            String?    // Nuevo
+  barrio            String?    // Nuevo
+  direccion         String?
+  mapsUrl           String?    // Nuevo: link o coordenadas de Google Maps
+  lugarTrabajo      String?    // Nuevo
+  referencias       String?    // Nuevo: ej. "Verónica González / Celeste González"
+  garanteNombre     String?    // Nuevo
+  garanteCi         String?    // Nuevo
+  garanteTelefono   String?    // Nuevo
+  ciFrenteUrl       String?
+  ciDorsoUrl        String?
+  casaFotoUrl       String?
+  enInforconf       Boolean    @default(false) // Nuevo: seguimiento manual (la alerta 90 días se calcula automático)
+  activo            Boolean    @default(true)
+  creadoEn          DateTime   @default(now())
+  actualizado       DateTime   @updatedAt
+  cobranzas         Cobranza[]
 
   @@index([activo, nombre])
   @@index([ci])
@@ -42,12 +54,20 @@ model Cobranza {
   cliente            Cliente              @relation(fields: [clienteId], references: [id], onDelete: Cascade)
   modalidadPagoId    Int
   modalidadPago      ModalidadPago        @relation(fields: [modalidadPagoId], references: [id])
-  concepto           String
-  precio             Int
+  categoria          String?              // Nuevo (opcional): Crédito, Electrónica, Muebles, Electrodomésticos
+  concepto           String               // Producto (ej: Lavarropas Midas... (Cambio de Producto))
+  proveedor          String?              // Nuevo: ej. Laser Import
+  facturaNumero      String?              // Nuevo
+  cobrador           String?              // Nuevo: ej. David Ibarra
   costo              Int?
+  costoInstalacion   Int                  @default(0) // Nuevo
+  costoFlete         Int                  @default(0) // Nuevo
+  ganancia           Int?                 // Nuevo: precio - (costo + instalación + flete)
+  precio             Int                  // Total a financiar = costo + instalación + flete + ganancia
+  interesMora        Int                  @default(0) // Nuevo: % o monto según tu regla de negocio
   cantidadPagos      Int
   fechaCompra        DateTime
-  fechaInicio        DateTime
+  fechaInicio        DateTime             // Primer pago
   observacion        String?
   estado             String               @default("ACTIVO")
   creadoEn           DateTime             @default(now())
@@ -56,6 +76,7 @@ model Cobranza {
 
   @@index([clienteId])
   @@index([estado, fechaCompra(sort: Desc)])
+  @@index([categoria])
 }
 
 model Cobro {
@@ -93,8 +114,8 @@ model HistorialModalidad {
 model Auditoria {
   id          Int      @id @default(autoincrement())
   usuario     String
-  accion      String   // Ej: "CREAR_VENTA", "REGISTRAR_COBRO", "APLICAR_DESCUENTO", "ELIMINAR_CLIENTE", "EDITAR_CLIENTE", "CAMBIAR_MODALIDAD"
-  entidad     String   // Ej: "CLIENTE", "COBRANZA", "COBRO"
+  accion      String
+  entidad     String
   entidadId   Int?
   descripcion String
   detalleJson Json?
@@ -104,4 +125,14 @@ model Auditoria {
   @@index([creadoEn(sort: Desc)])
   @@index([accion])
   @@index([entidad, entidadId])
+}
+
+model Usuario {
+  id           Int      @id @default(autoincrement())
+  nombre       String
+  email        String   @unique
+  passwordHash String
+  rol          String   @default("USUARIO") // "EDITOR" | "USUARIO"
+  activo       Boolean  @default(true)
+  creadoEn     DateTime @default(now())
 }

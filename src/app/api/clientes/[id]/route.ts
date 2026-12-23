@@ -3,6 +3,17 @@ import { prisma } from "@/lib/prisma";
 import { exigirSesion } from "@/lib/session-server";
 import { registrarAuditoria } from "@/lib/auditoria";
 
+function optStr(
+  body: Record<string, unknown>,
+  key: string,
+  fallback: string | null | undefined
+): string | null {
+  if (body?.[key] === undefined) return fallback ?? null;
+  if (body[key] === null) return null;
+  const trimmed = String(body[key]).trim();
+  return trimmed ? trimmed : null;
+}
+
 export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -27,45 +38,49 @@ export async function PATCH(
       return NextResponse.json({ error: "El nombre del cliente es obligatorio" }, { status: 400 });
     }
 
-    const ci = body?.ci ? String(body.ci).replace(/[^\d]/g, "").trim() : null;
-    const telefono = body?.telefono ? String(body.telefono).trim() : null;
-    const direccion = body?.direccion ? String(body.direccion).trim() : null;
-    const activo = typeof body?.activo === "boolean" ? body.activo : true;
-
     const anterior = await prisma.cliente.findUnique({ where: { id: clienteId } });
+    if (!anterior) {
+      return NextResponse.json({ error: "Cliente no encontrado" }, { status: 404 });
+    }
 
-    const ciFrenteUrl =
-      body?.ciFrenteUrl !== undefined
-        ? body.ciFrenteUrl
-          ? String(body.ciFrenteUrl).trim()
+    const ci =
+      body?.ci !== undefined
+        ? body.ci
+          ? String(body.ci).replace(/[^\d]/g, "").trim() || null
           : null
-        : anterior?.ciFrenteUrl ?? null;
+        : anterior.ci;
 
-    const ciDorsoUrl =
-      body?.ciDorsoUrl !== undefined
-        ? body.ciDorsoUrl
-          ? String(body.ciDorsoUrl).trim()
+    const garanteCi =
+      body?.garanteCi !== undefined
+        ? body.garanteCi
+          ? String(body.garanteCi).replace(/[^\d]/g, "").trim() || null
           : null
-        : anterior?.ciDorsoUrl ?? null;
-
-    const casaFotoUrl =
-      body?.casaFotoUrl !== undefined
-        ? body.casaFotoUrl
-          ? String(body.casaFotoUrl).trim()
-          : null
-        : anterior?.casaFotoUrl ?? null;
+        : anterior.garanteCi;
 
     const actualizado = await prisma.cliente.update({
       where: { id: clienteId },
       data: {
         nombre,
-        ci: ci || null,
-        telefono: telefono || null,
-        direccion: direccion || null,
-        ciFrenteUrl,
-        ciDorsoUrl,
-        casaFotoUrl,
-        activo,
+        ci,
+        codigoFacturacion: optStr(body, "codigoFacturacion", anterior.codigoFacturacion),
+        telefono: optStr(body, "telefono", anterior.telefono),
+        email: optStr(body, "email", anterior.email),
+        departamento: optStr(body, "departamento", anterior.departamento),
+        ciudad: optStr(body, "ciudad", anterior.ciudad),
+        barrio: optStr(body, "barrio", anterior.barrio),
+        direccion: optStr(body, "direccion", anterior.direccion),
+        mapsUrl: optStr(body, "mapsUrl", anterior.mapsUrl),
+        lugarTrabajo: optStr(body, "lugarTrabajo", anterior.lugarTrabajo),
+        referencias: optStr(body, "referencias", anterior.referencias),
+        garanteNombre: optStr(body, "garanteNombre", anterior.garanteNombre),
+        garanteCi,
+        garanteTelefono: optStr(body, "garanteTelefono", anterior.garanteTelefono),
+        ciFrenteUrl: optStr(body, "ciFrenteUrl", anterior.ciFrenteUrl),
+        ciDorsoUrl: optStr(body, "ciDorsoUrl", anterior.ciDorsoUrl),
+        casaFotoUrl: optStr(body, "casaFotoUrl", anterior.casaFotoUrl),
+        enInforconf:
+          typeof body?.enInforconf === "boolean" ? body.enInforconf : anterior.enInforconf,
+        activo: typeof body?.activo === "boolean" ? body.activo : anterior.activo,
       },
     });
 

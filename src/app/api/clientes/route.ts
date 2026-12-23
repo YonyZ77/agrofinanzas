@@ -3,6 +3,12 @@ import { prisma } from "@/lib/prisma";
 import { exigirSesion } from "@/lib/session-server";
 import { registrarAuditoria } from "@/lib/auditoria";
 
+function strOrNull(val: unknown): string | null {
+  if (val === null || val === undefined) return null;
+  const trimmed = String(val).trim();
+  return trimmed ? trimmed : null;
+}
+
 export async function GET(req: NextRequest) {
   try {
     await exigirSesion();
@@ -19,6 +25,7 @@ export async function GET(req: NextRequest) {
             OR: [
               { nombre: { contains: q, mode: "insensitive" } },
               { ci: { contains: q, mode: "insensitive" } },
+              { codigoFacturacion: { contains: q, mode: "insensitive" } },
               { telefono: { contains: q, mode: "insensitive" } },
             ],
           }
@@ -48,12 +55,26 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const nombre = String(body?.nombre ?? "").trim();
-    const ci = body?.ci ? String(body.ci).replace(/[^\d]/g, "").trim() : null;
-    const telefono = body?.telefono ? String(body.telefono).trim() : null;
-    const direccion = body?.direccion ? String(body.direccion).trim() : null;
-    const ciFrenteUrl = body?.ciFrenteUrl ? String(body.ciFrenteUrl).trim() : null;
-    const ciDorsoUrl = body?.ciDorsoUrl ? String(body.ciDorsoUrl).trim() : null;
-    const casaFotoUrl = body?.casaFotoUrl ? String(body.casaFotoUrl).trim() : null;
+    const ci = body?.ci ? String(body.ci).replace(/[^\d]/g, "").trim() || null : null;
+    const codigoFacturacion = strOrNull(body?.codigoFacturacion) ?? ci;
+    const telefono = strOrNull(body?.telefono);
+    const email = strOrNull(body?.email);
+    const departamento = strOrNull(body?.departamento);
+    const ciudad = strOrNull(body?.ciudad);
+    const barrio = strOrNull(body?.barrio);
+    const direccion = strOrNull(body?.direccion);
+    const mapsUrl = strOrNull(body?.mapsUrl);
+    const lugarTrabajo = strOrNull(body?.lugarTrabajo);
+    const referencias = strOrNull(body?.referencias);
+    const garanteNombre = strOrNull(body?.garanteNombre);
+    const garanteCi = body?.garanteCi
+      ? String(body.garanteCi).replace(/[^\d]/g, "").trim() || null
+      : null;
+    const garanteTelefono = strOrNull(body?.garanteTelefono);
+    const enInforconf = Boolean(body?.enInforconf);
+    const ciFrenteUrl = strOrNull(body?.ciFrenteUrl);
+    const ciDorsoUrl = strOrNull(body?.ciDorsoUrl);
+    const casaFotoUrl = strOrNull(body?.casaFotoUrl);
 
     if (!nombre) {
       return NextResponse.json(
@@ -66,12 +87,24 @@ export async function POST(req: NextRequest) {
       const nuevoCliente = await tx.cliente.create({
         data: {
           nombre,
-          ci: ci || null,
-          telefono: telefono || null,
-          direccion: direccion || null,
-          ciFrenteUrl: ciFrenteUrl || null,
-          ciDorsoUrl: ciDorsoUrl || null,
-          casaFotoUrl: casaFotoUrl || null,
+          ci,
+          codigoFacturacion,
+          telefono,
+          email,
+          departamento,
+          ciudad,
+          barrio,
+          direccion,
+          mapsUrl,
+          lugarTrabajo,
+          referencias,
+          garanteNombre,
+          garanteCi,
+          garanteTelefono,
+          enInforconf,
+          ciFrenteUrl,
+          ciDorsoUrl,
+          casaFotoUrl,
           activo: true,
         },
       });

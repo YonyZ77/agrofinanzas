@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
   Plus,
@@ -47,6 +47,15 @@ interface CuotaPreview {
   fechaStr: string;
   monto: number;
 }
+
+const CATEGORIAS_SUGERIDAS = [
+  "Electrodomésticos",
+  "Electrónica",
+  "Muebles",
+  "Crédito",
+];
+
+const CATEGORIAS_KEY = "agrofinanzas_categorias";
 
 function gs(valor: number) {
   return `Gs. ${Math.round(valor).toLocaleString("es-PY")}`;
@@ -101,10 +110,22 @@ export function NuevaCobranzaModal({
 
   // Estados para alta rapida de cliente inline
   const [creandoCliente, setCreandoCliente] = useState(false);
+  const [verMasCliente, setVerMasCliente] = useState(false);
   const [nuevoNombre, setNuevoNombre] = useState("");
   const [nuevoCi, setNuevoCi] = useState("");
+  const [nuevoCodigoFacturacion, setNuevoCodigoFacturacion] = useState("");
   const [nuevoTelefono, setNuevoTelefono] = useState("");
+  const [nuevoEmail, setNuevoEmail] = useState("");
+  const [nuevoDepartamento, setNuevoDepartamento] = useState("");
+  const [nuevaCiudad, setNuevaCiudad] = useState("");
+  const [nuevoBarrio, setNuevoBarrio] = useState("");
   const [nuevaDireccion, setNuevaDireccion] = useState("");
+  const [nuevoMapsUrl, setNuevoMapsUrl] = useState("");
+  const [nuevoLugarTrabajo, setNuevoLugarTrabajo] = useState("");
+  const [nuevasReferencias, setNuevasReferencias] = useState("");
+  const [nuevoGaranteNombre, setNuevoGaranteNombre] = useState("");
+  const [nuevoGaranteCi, setNuevoGaranteCi] = useState("");
+  const [nuevoGaranteTelefono, setNuevoGaranteTelefono] = useState("");
   const [guardandoCliente, setGuardandoCliente] = useState(false);
 
   // Plan de pago
@@ -117,10 +138,50 @@ export function NuevaCobranzaModal({
   const [entregaInicial, setEntregaInicial] = useState("");
   const [verCronograma, setVerCronograma] = useState(true);
 
+  // Categorías personalizadas (persistidas en localStorage)
+  const [categorias, setCategorias] = useState<string[]>(CATEGORIAS_SUGERIDAS);
+  const [categoria, setCategoria] = useState("");
+  const [creandoCategoria, setCreandoCategoria] = useState(false);
+  const [nuevaCategoria, setNuevaCategoria] = useState("");
+
+  useEffect(() => {
+    try {
+      const guardadas = localStorage.getItem(CATEGORIAS_KEY);
+      if (guardadas) {
+        const parsed = JSON.parse(guardadas);
+        if (Array.isArray(parsed)) {
+          const combinadas = Array.from(
+            new Set([...CATEGORIAS_SUGERIDAS, ...parsed.filter(Boolean)])
+          );
+          setCategorias(combinadas);
+        }
+      }
+    } catch {
+      // Si falla el parseo, mantiene las sugeridas
+    }
+  }, []);
+
+  const opcionesCategorias = useMemo(
+    () =>
+      [...categorias]
+        .sort((a, b) => a.localeCompare(b, "es"))
+        .map((cat) => ({
+          value: cat,
+          label: cat,
+        })),
+    [categorias]
+  );
+
   // Estados de la venta / producto y fechas
   const [concepto, setConcepto] = useState("");
   const [precio, setPrecio] = useState("");
   const [costo, setCosto] = useState("");
+  const [costoInstalacion, setCostoInstalacion] = useState("");
+  const [costoFlete, setCostoFlete] = useState("");
+  const [proveedor, setProveedor] = useState("");
+  const [facturaNumero, setFacturaNumero] = useState("");
+  const [verDatosComerciales, setVerDatosComerciales] = useState(false);
+
   const [fechaCompra, setFechaCompra] = useState(hoyIso);
   const [fechaInicio, setFechaInicio] = useState(hoyIso);
   const [fechaInicioEditada, setFechaInicioEditada] = useState(false);
@@ -141,15 +202,27 @@ export function NuevaCobranzaModal({
   const esContado = modalidadActual.id === 0;
   const precioNum = parsearMilesInput(precio);
   const costoNum = parsearMilesInput(costo);
+  const instalacionNum = parsearMilesInput(costoInstalacion);
+  const fleteNum = parsearMilesInput(costoFlete);
   const entregaNum = esContado ? precioNum : parsearMilesInput(entregaInicial);
   const cuotasNum = esContado
     ? 1
     : Math.max(1, Math.min(120, Math.round(Number(cantidadPagos || 1))));
 
+  const hayCostosCargados =
+    costo.trim() !== "" ||
+    costoInstalacion.trim() !== "" ||
+    costoFlete.trim() !== "";
+
+  const costoTotalCalculado = costoNum + instalacionNum + fleteNum;
+  const gananciaEstimada =
+    hayCostosCargados && precioNum > 0
+      ? precioNum - costoTotalCalculado
+      : null;
+
   const saldoAFinanciar = Math.max(0, precioNum - entregaNum);
   const valorCuotaEstimada =
     cuotasNum > 0 ? Math.ceil(saldoAFinanciar / cuotasNum) : 0;
-  const gananciaEstimada = costo.trim() !== "" ? precioNum - costoNum : null;
 
   const cronogramaCuotas = useMemo<CuotaPreview[]>(() => {
     if (esContado || saldoAFinanciar <= 0) return [];
@@ -217,11 +290,59 @@ export function NuevaCobranzaModal({
     }
   };
 
+  const handleGuardarCategoria = () => {
+    const limpia = nuevaCategoria.trim();
+    if (!limpia) {
+      toast.warning("Falta el nombre", "Escribí el nombre de la categoría.");
+      return;
+    }
+
+    const yaExiste = categorias.find(
+      (c) => c.toLowerCase() === limpia.toLowerCase()
+    );
+
+    if (yaExiste) {
+      setCategoria(yaExiste);
+      setNuevaCategoria("");
+      setCreandoCategoria(false);
+      return;
+    }
+
+    const actualizadas = [...categorias, limpia];
+    setCategorias(actualizadas);
+    setCategoria(limpia);
+    setNuevaCategoria("");
+    setCreandoCategoria(false);
+
+    try {
+      localStorage.setItem(CATEGORIAS_KEY, JSON.stringify(actualizadas));
+    } catch {
+      // Ignorar si localStorage no está disponible
+    }
+
+    toast.success(
+      "Categoría guardada",
+      `"${limpia}" ya está disponible en la lista.`
+    );
+  };
+
   const resetNuevoCliente = () => {
     setNuevoNombre("");
     setNuevoCi("");
+    setNuevoCodigoFacturacion("");
     setNuevoTelefono("");
+    setNuevoEmail("");
+    setNuevoDepartamento("");
+    setNuevaCiudad("");
+    setNuevoBarrio("");
     setNuevaDireccion("");
+    setNuevoMapsUrl("");
+    setNuevoLugarTrabajo("");
+    setNuevasReferencias("");
+    setNuevoGaranteNombre("");
+    setNuevoGaranteCi("");
+    setNuevoGaranteTelefono("");
+    setVerMasCliente(false);
     setCreandoCliente(false);
   };
 
@@ -232,9 +353,17 @@ export function NuevaCobranzaModal({
     setModalidadPagoId(modalidadDefault ? String(modalidadDefault.id) : "4");
     setCantidadPagos("1");
     setEntregaInicial("");
+    setCategoria("");
+    setCreandoCategoria(false);
+    setNuevaCategoria("");
     setConcepto("");
     setPrecio("");
     setCosto("");
+    setCostoInstalacion("");
+    setCostoFlete("");
+    setProveedor("");
+    setFacturaNumero("");
+    setVerDatosComerciales(false);
     setFechaCompra(fechaActual);
     setFechaInicio(fechaActual);
     setFechaInicioEditada(false);
@@ -261,14 +390,27 @@ export function NuevaCobranzaModal({
 
     setGuardandoCliente(true);
     try {
+      const ciLimpio = nuevoCi.replace(/[^\d]/g, "").trim() || null;
+
       const res = await fetch("/api/clientes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           nombre: nuevoNombre.trim(),
-          ci: nuevoCi.replace(/[^\d]/g, "").trim() || null,
+          ci: ciLimpio,
+          codigoFacturacion: nuevoCodigoFacturacion.trim() || ciLimpio,
           telefono: nuevoTelefono.trim() || null,
+          email: nuevoEmail.trim() || null,
+          departamento: nuevoDepartamento.trim() || null,
+          ciudad: nuevaCiudad.trim() || null,
+          barrio: nuevoBarrio.trim() || null,
           direccion: nuevaDireccion.trim() || null,
+          mapsUrl: nuevoMapsUrl.trim() || null,
+          lugarTrabajo: nuevoLugarTrabajo.trim() || null,
+          referencias: nuevasReferencias.trim() || null,
+          garanteNombre: nuevoGaranteNombre.trim() || null,
+          garanteCi: nuevoGaranteCi.replace(/[^\d]/g, "").trim() || null,
+          garanteTelefono: nuevoGaranteTelefono.trim() || null,
         }),
       });
 
@@ -347,9 +489,15 @@ export function NuevaCobranzaModal({
         body: JSON.stringify({
           clienteId: Number(clienteId),
           modalidadPagoId: Number(modalidadPagoId),
+          categoria: categoria.trim() || null,
           concepto: concepto.trim(),
+          proveedor: proveedor.trim() || null,
+          facturaNumero: facturaNumero.trim() || null,
           precio: precioNum,
           costo: costo.trim() !== "" ? costoNum : null,
+          costoInstalacion: instalacionNum,
+          costoFlete: fleteNum,
+          ganancia: gananciaEstimada,
           cantidadPagos: esContado ? 1 : cuotasNum,
           entregaInicial: abonadoInicial,
           fechaCompra,
@@ -529,7 +677,7 @@ export function NuevaCobranzaModal({
                         type="text"
                         value={nuevoNombre}
                         onChange={(e) => setNuevoNombre(e.target.value)}
-                        placeholder="Ej: Maria Gomez"
+                        placeholder="Ej: Quintana, Mirian Rosana"
                         className="w-full px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                       />
                     </div>
@@ -544,7 +692,7 @@ export function NuevaCobranzaModal({
                           inputMode="numeric"
                           value={nuevoCi}
                           onChange={(e) => setNuevoCi(e.target.value)}
-                          placeholder="Ej: 4521890"
+                          placeholder="Ej: 5061299"
                           className="w-full px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                         />
                       </div>
@@ -558,7 +706,7 @@ export function NuevaCobranzaModal({
                           inputMode="tel"
                           value={nuevoTelefono}
                           onChange={(e) => setNuevoTelefono(e.target.value)}
-                          placeholder="Ej: 0981 123 456"
+                          placeholder="Ej: +595983966701"
                           className="w-full px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                         />
                       </div>
@@ -566,26 +714,158 @@ export function NuevaCobranzaModal({
 
                     <div>
                       <label className="block text-[11px] font-semibold text-slate-700 uppercase mb-1">
-                        Direccion / Barrio (Opcional)
+                        Direccion (Opcional)
                       </label>
-                      <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={nuevaDireccion}
+                        onChange={(e) => setNuevaDireccion(e.target.value)}
+                        placeholder="Ej: Barrio Buena Vista"
+                        className="w-full px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setVerMasCliente((prev) => !prev)}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#09359A] hover:underline"
+                    >
+                      {verMasCliente ? (
+                        <ChevronUp className="w-3.5 h-3.5" />
+                      ) : (
+                        <ChevronDown className="w-3.5 h-3.5" />
+                      )}
+                      {verMasCliente
+                        ? "Ocultar datos extra"
+                        : "Mas datos (Ubicación, Email, Trabajo, Garante...)"}
+                    </button>
+
+                    {verMasCliente && (
+                      <div className="space-y-2.5 pt-2 border-t border-[#09359A]/15">
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <div>
+                            <label className="block text-[10px] font-semibold text-slate-600 uppercase mb-1">
+                              Cod. Facturacion
+                            </label>
+                            <input
+                              type="text"
+                              value={nuevoCodigoFacturacion}
+                              onChange={(e) =>
+                                setNuevoCodigoFacturacion(e.target.value)
+                              }
+                              placeholder="Autocompleta con CI"
+                              className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] font-semibold text-slate-600 uppercase mb-1">
+                              Email
+                            </label>
+                            <input
+                              type="email"
+                              value={nuevoEmail}
+                              onChange={(e) => setNuevoEmail(e.target.value)}
+                              placeholder="correo@ejemplo.com"
+                              className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-2">
+                          <input
+                            type="text"
+                            value={nuevoDepartamento}
+                            onChange={(e) =>
+                              setNuevoDepartamento(e.target.value)
+                            }
+                            placeholder="Departamento"
+                            className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                          />
+                          <input
+                            type="text"
+                            value={nuevaCiudad}
+                            onChange={(e) => setNuevaCiudad(e.target.value)}
+                            placeholder="Ciudad"
+                            className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                          />
+                          <input
+                            type="text"
+                            value={nuevoBarrio}
+                            onChange={(e) => setNuevoBarrio(e.target.value)}
+                            placeholder="Barrio"
+                            className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <input
+                            type="text"
+                            value={nuevoLugarTrabajo}
+                            onChange={(e) =>
+                              setNuevoLugarTrabajo(e.target.value)
+                            }
+                            placeholder="Lugar de trabajo"
+                            className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                          />
+                          <input
+                            type="text"
+                            value={nuevoMapsUrl}
+                            onChange={(e) => setNuevoMapsUrl(e.target.value)}
+                            placeholder="Link Google Maps"
+                            className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                          />
+                        </div>
+
                         <input
                           type="text"
-                          value={nuevaDireccion}
-                          onChange={(e) => setNuevaDireccion(e.target.value)}
-                          placeholder="Ej: Barrio San Pedro, Encarnacion"
-                          className="flex-1 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                          value={nuevasReferencias}
+                          onChange={(e) => setNuevasReferencias(e.target.value)}
+                          placeholder="Referencias (ej: Verónica González / Celeste González)"
+                          className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                         />
-                        <button
-                          type="button"
-                          onClick={handleCrearClienteRapido}
-                          disabled={guardandoCliente}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#061B49] text-white rounded-lg hover:bg-[#09359A] disabled:opacity-50 shrink-0"
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                          {guardandoCliente ? "Guardando..." : "Crear"}
-                        </button>
+
+                        <div className="grid grid-cols-3 gap-2">
+                          <input
+                            type="text"
+                            value={nuevoGaranteNombre}
+                            onChange={(e) =>
+                              setNuevoGaranteNombre(e.target.value)
+                            }
+                            placeholder="Garante (Nombre)"
+                            className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                          />
+                          <input
+                            type="text"
+                            value={nuevoGaranteCi}
+                            onChange={(e) => setNuevoGaranteCi(e.target.value)}
+                            placeholder="CI Garante"
+                            className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                          />
+                          <input
+                            type="tel"
+                            value={nuevoGaranteTelefono}
+                            onChange={(e) =>
+                              setNuevoGaranteTelefono(e.target.value)
+                            }
+                            placeholder="Tel. Garante"
+                            className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                          />
+                        </div>
                       </div>
+                    )}
+
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={handleCrearClienteRapido}
+                        disabled={guardandoCliente}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#061B49] text-white rounded-lg hover:bg-[#09359A] disabled:opacity-50 shrink-0"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        {guardandoCliente
+                          ? "Guardando..."
+                          : "Crear y Seleccionar"}
+                      </button>
                     </div>
                   </div>
                 )}
@@ -650,45 +930,206 @@ export function NuevaCobranzaModal({
                 )}
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                  Producto / Concepto *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={concepto}
-                  onChange={(e) => setConcepto(e.target.value)}
-                  placeholder="Ej: Guardarropas Abba, Celular Samsung..."
-                  className="w-full px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                />
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                    Producto / Concepto *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={concepto}
+                    onChange={(e) => setConcepto(e.target.value)}
+                    placeholder="Ej: Lavarropas Midas Belén 13 Kg"
+                    className="w-full px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                  />
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-semibold text-slate-700 uppercase">
+                      Categoría (Opcional)
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setCreandoCategoria((prev) => !prev)}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#09359A] hover:text-[#27851B]"
+                    >
+                      {creandoCategoria ? (
+                        <>
+                          <X className="w-3.5 h-3.5" />
+                          <span>Cancelar</span>
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>+ Nueva categoría</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {!creandoCategoria ? (
+                    <CustomSelect
+                      searchable
+                      placeholder="Sin categoría..."
+                      options={opcionesCategorias}
+                      value={categoria}
+                      onChange={setCategoria}
+                    />
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={nuevaCategoria}
+                        onChange={(e) => setNuevaCategoria(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleGuardarCategoria();
+                          }
+                        }}
+                        placeholder="Ej: Maquinarias..."
+                        autoFocus
+                        className="flex-1 min-w-0 px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleGuardarCategoria}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold bg-[#061B49] text-white rounded-lg hover:bg-[#09359A] shrink-0"
+                        title="Guardar categoría"
+                      >
+                        <Check className="w-4 h-4" />
+                        Guardar
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
 
+              {/* Precios y costos siempre visibles */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                    Precio Venta (Gs.) *
+                    Precio Venta / Total (Gs.) *
                   </label>
                   <InputGuaranies
                     required
                     value={precio}
                     onValueChange={(val) => setPrecio(val)}
-                    placeholder="1.500.000"
+                    placeholder="2.100.000"
                     className="w-full px-3 py-2.5 text-sm font-semibold text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                    Costo (Gs.)
+                    Costo Base (Gs.)
                   </label>
                   <InputGuaranies
                     value={costo}
                     onValueChange={(val) => setCosto(val)}
-                    placeholder="880.000"
+                    placeholder="1.651.000"
                     className="w-full px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                   />
                 </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                    Instalación (Gs.)
+                  </label>
+                  <InputGuaranies
+                    value={costoInstalacion}
+                    onValueChange={(val) => setCostoInstalacion(val)}
+                    placeholder="0"
+                    className="w-full px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                    Flete (Gs.)
+                  </label>
+                  <InputGuaranies
+                    value={costoFlete}
+                    onValueChange={(val) => setCostoFlete(val)}
+                    placeholder="0"
+                    className="w-full px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                  />
+                </div>
+              </div>
+
+              {(hayCostosCargados || precioNum > 0) && (
+                <div className="px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="text-slate-600">
+                    Costo Total:{" "}
+                    <strong className="text-slate-900">
+                      {gs(costoTotalCalculado)}
+                    </strong>
+                  </span>
+                  <span className="text-slate-600">
+                    Total Venta:{" "}
+                    <strong className="text-[#061B49]">{gs(precioNum)}</strong>
+                  </span>
+                  {gananciaEstimada !== null && (
+                    <span
+                      className={`font-semibold ${
+                        gananciaEstimada >= 0
+                          ? "text-[#27851B]"
+                          : "text-rose-600"
+                      }`}
+                    >
+                      Ganancia: {gs(gananciaEstimada)}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {/* Datos comerciales opcionales */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2.5">
+                <button
+                  type="button"
+                  onClick={() => setVerDatosComerciales((prev) => !prev)}
+                  className="w-full flex items-center justify-between text-xs font-semibold text-slate-700"
+                >
+                  <span>
+                    Datos comerciales opcionales (Proveedor, Factura N°)
+                  </span>
+                  {verDatosComerciales ? (
+                    <ChevronUp className="w-4 h-4 text-slate-500" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4 text-slate-500" />
+                  )}
+                </button>
+
+                {verDatosComerciales && (
+                  <div className="pt-2 border-t border-slate-200 grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[10px] font-semibold text-slate-600 uppercase mb-1">
+                        Proveedor
+                      </label>
+                      <input
+                        type="text"
+                        value={proveedor}
+                        onChange={(e) => setProveedor(e.target.value)}
+                        placeholder="Laser Import"
+                        className="w-full px-2.5 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-semibold text-slate-600 uppercase mb-1">
+                        Factura N°
+                      </label>
+                      <input
+                        type="text"
+                        value={facturaNumero}
+                        onChange={(e) => setFacturaNumero(e.target.value)}
+                        placeholder="001-001-..."
+                        className="w-full px-2.5 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div
@@ -766,31 +1207,21 @@ export function NuevaCobranzaModal({
                       </div>
                     )}
 
-                    <div className="flex items-center gap-2">
-                      {gananciaEstimada !== null && (
-                        <span className="font-semibold text-[#27851B]">
-                          Ganancia: {gs(gananciaEstimada)}
-                        </span>
-                      )}
-
-                      {!esContado && cronogramaCuotas.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => setVerCronograma((prev) => !prev)}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white hover:bg-blue-50 text-[#09359A] font-semibold border border-[#09359A]/20"
-                        >
-                          <CalendarDays className="w-3.5 h-3.5" />
-                          <span>
-                            {verCronograma ? "Ocultar" : "Ver fechas"}
-                          </span>
-                          {verCronograma ? (
-                            <ChevronUp className="w-3.5 h-3.5" />
-                          ) : (
-                            <ChevronDown className="w-3.5 h-3.5" />
-                          )}
-                        </button>
-                      )}
-                    </div>
+                    {!esContado && cronogramaCuotas.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setVerCronograma((prev) => !prev)}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white hover:bg-blue-50 text-[#09359A] font-semibold border border-[#09359A]/20"
+                      >
+                        <CalendarDays className="w-3.5 h-3.5" />
+                        <span>{verCronograma ? "Ocultar" : "Ver fechas"}</span>
+                        {verCronograma ? (
+                          <ChevronUp className="w-3.5 h-3.5" />
+                        ) : (
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    )}
                   </div>
 
                   {!esContado &&

@@ -3,6 +3,12 @@ import { prisma } from "@/lib/prisma";
 import { exigirSesion } from "@/lib/session-server";
 import { registrarAuditoria } from "@/lib/auditoria";
 
+function strOrNull(val: unknown): string | null {
+  if (val === null || val === undefined) return null;
+  const trimmed = String(val).trim();
+  return trimmed ? trimmed : null;
+}
+
 export async function POST(req: NextRequest) {
   let sesion: { usuario: string };
   try {
@@ -21,15 +27,32 @@ export async function POST(req: NextRequest) {
       body?.modalidadPagoId !== ""
         ? Number(body.modalidadPagoId)
         : 4;
+    const categoria = strOrNull(body?.categoria);
     const concepto = String(body?.concepto ?? "").trim();
+    const proveedor = strOrNull(body?.proveedor);
+    const facturaNumero = strOrNull(body?.facturaNumero);
+    const cobrador = strOrNull(body?.cobrador);
+
     const precio = Math.round(Number(body?.precio ?? 0));
     const costo =
       body?.costo !== null && body?.costo !== undefined && body?.costo !== ""
         ? Math.round(Number(body.costo))
         : null;
+    const costoInstalacion = Math.max(0, Math.round(Number(body?.costoInstalacion ?? 0)));
+    const costoFlete = Math.max(0, Math.round(Number(body?.costoFlete ?? 0)));
+    const interesMora = Math.max(0, Math.round(Number(body?.interesMora ?? 0)));
+
+    // Si viene ganancia explícita la guarda; si no, la calcula cuando existe costo
+    const ganancia =
+      body?.ganancia !== null && body?.ganancia !== undefined && body?.ganancia !== ""
+        ? Math.round(Number(body.ganancia))
+        : costo !== null
+        ? precio - (costo + costoInstalacion + costoFlete)
+        : null;
+
     const cantidadPagos = Math.max(1, Math.round(Number(body?.cantidadPagos ?? 1)));
     const entregaInicial = Math.max(0, Math.round(Number(body?.entregaInicial ?? 0)));
-    const observacion = body?.observacion ? String(body.observacion).trim() : null;
+    const observacion = strOrNull(body?.observacion);
 
     const fechaCompra = body?.fechaCompra
       ? new Date(`${body.fechaCompra}T12:00:00.000Z`)
@@ -75,9 +98,17 @@ export async function POST(req: NextRequest) {
         data: {
           clienteId,
           modalidadPagoId,
+          categoria,
           concepto,
+          proveedor,
+          facturaNumero,
+          cobrador,
           precio,
           costo,
+          costoInstalacion,
+          costoFlete,
+          ganancia,
+          interesMora,
           cantidadPagos,
           fechaCompra,
           fechaInicio,
@@ -107,9 +138,17 @@ export async function POST(req: NextRequest) {
         detalle: {
           clienteId,
           clienteNombre: cliente?.nombre,
+          categoria,
           concepto,
+          proveedor,
+          facturaNumero,
+          cobrador,
           precio,
           costo,
+          costoInstalacion,
+          costoFlete,
+          ganancia,
+          interesMora,
           cantidadPagos,
           entregaInicial,
           estadoInicial,

@@ -12,6 +12,15 @@ import {
   MessageCircle,
   History,
   ExternalLink,
+  Mail,
+  Briefcase,
+  Users,
+  ShieldCheck,
+  AlertTriangle,
+  FileText,
+  Tag,
+  Truck,
+  UserCheck,
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { formatFecha, formatGuaranies } from "@/lib/formatters";
@@ -31,21 +40,43 @@ import {
   BotonPrivacidadGlobal,
 } from "@/components/ui/MontoPrivado";
 
-function parsearDireccionMaps(direccion: string) {
-  const urlMatch = direccion.match(/https?:\/\/[^\s]+/i);
-  if (urlMatch) {
-    const url = urlMatch[0];
-    const textoRestante = direccion.replace(url, "").trim();
+function parsearDireccionMaps(
+  direccion: string | null,
+  mapsUrlCampo: string | null,
+  ubicacionPartes: string[]
+) {
+  const textoUbicacion = ubicacionPartes.filter(Boolean).join(", ");
+
+  if (mapsUrlCampo && mapsUrlCampo.trim()) {
+    const limpio = mapsUrlCampo.trim();
+    const esUrl = /^https?:\/\//i.test(limpio);
     return {
-      texto: textoRestante || "Ubicación en Google Maps",
-      mapsUrl: url,
-      esLinkDirecto: true,
+      texto: textoUbicacion || "Ubicación en Google Maps",
+      mapsUrl: esUrl
+        ? limpio
+        : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(limpio)}`,
+      esLinkDirecto: esUrl,
     };
   }
 
+  if (direccion && direccion.trim()) {
+    const urlMatch = direccion.match(/https?:\/\/[^\s]+/i);
+    if (urlMatch) {
+      const url = urlMatch[0];
+      const textoRestante = direccion.replace(url, "").trim();
+      return {
+        texto: textoRestante || textoUbicacion || "Ubicación en Google Maps",
+        mapsUrl: url,
+        esLinkDirecto: true,
+      };
+    }
+  }
+
+  if (!textoUbicacion) return null;
+
   return {
-    texto: direccion,
-    mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(direccion)}`,
+    texto: textoUbicacion,
+    mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(textoUbicacion)}`,
     esLinkDirecto: false,
   };
 }
@@ -115,6 +146,18 @@ export default async function ClienteDetallePage({
         ? Math.ceil(baseCuota / cob.cantidadPagos)
         : pendiente;
 
+    const costoTotal =
+      cob.costo !== null || cob.costoInstalacion > 0 || cob.costoFlete > 0
+        ? (cob.costo ?? 0) + cob.costoInstalacion + cob.costoFlete
+        : null;
+
+    const gananciaCalc =
+      cob.ganancia !== null
+        ? cob.ganancia
+        : costoTotal !== null
+        ? cob.precio - costoTotal
+        : null;
+
     totalComprado += cob.precio;
     totalPagado += pagado;
 
@@ -125,6 +168,8 @@ export default async function ClienteDetallePage({
       porcentaje,
       cuotaSugerida,
       fueAmpliada,
+      costoTotal,
+      gananciaCalc,
     };
   });
 
@@ -140,9 +185,26 @@ export default async function ClienteDetallePage({
       }`
     : null;
 
-  const infoMaps = cliente.direccion
-    ? parsearDireccionMaps(cliente.direccion)
-    : null;
+  const ubicacionPartes = [
+    cliente.direccion,
+    cliente.barrio,
+    cliente.ciudad,
+    cliente.departamento,
+  ].filter((p): p is string => Boolean(p && p.trim()));
+
+  const infoMaps = parsearDireccionMaps(
+    cliente.direccion,
+    cliente.mapsUrl,
+    ubicacionPartes
+  );
+
+  const tieneDatosExtra = Boolean(
+    cliente.lugarTrabajo ||
+      cliente.referencias ||
+      cliente.garanteNombre ||
+      cliente.garanteCi ||
+      cliente.garanteTelefono
+  );
 
   return (
     <div className="space-y-6">
@@ -163,8 +225,20 @@ export default async function ClienteDetallePage({
               id: cliente.id,
               nombre: cliente.nombre,
               ci: cliente.ci,
+              codigoFacturacion: cliente.codigoFacturacion,
               telefono: cliente.telefono,
+              email: cliente.email,
+              departamento: cliente.departamento,
+              ciudad: cliente.ciudad,
+              barrio: cliente.barrio,
               direccion: cliente.direccion,
+              mapsUrl: cliente.mapsUrl,
+              lugarTrabajo: cliente.lugarTrabajo,
+              referencias: cliente.referencias,
+              garanteNombre: cliente.garanteNombre,
+              garanteCi: cliente.garanteCi,
+              garanteTelefono: cliente.garanteTelefono,
+              enInforconf: cliente.enInforconf,
               ciFrenteUrl: cliente.ciFrenteUrl,
               ciDorsoUrl: cliente.ciDorsoUrl,
               casaFotoUrl: cliente.casaFotoUrl,
@@ -200,7 +274,7 @@ export default async function ClienteDetallePage({
               "linear-gradient(90deg, #061B49 0%, #09359A 55%, #5FD136 100%)",
           }}
         />
-        <div className="p-5 sm:p-6">
+        <div className="p-5 sm:p-6 space-y-5">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-2">
               <div className="flex items-center gap-2.5 flex-wrap">
@@ -216,6 +290,12 @@ export default async function ClienteDetallePage({
                 >
                   {cliente.activo ? "Activo" : "Inactivo"}
                 </span>
+                {cliente.enInforconf && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-semibold rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+                    <AlertTriangle className="w-3 h-3 text-amber-600" />
+                    Inforconf
+                  </span>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600">
@@ -226,6 +306,16 @@ export default async function ClienteDetallePage({
                     {cliente.ci || "No registrada"}
                   </strong>
                 </span>
+
+                {cliente.codigoFacturacion && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <FileText className="w-3.5 h-3.5 text-[#09359A]" />
+                    Cód. Fact.:{" "}
+                    <strong className="text-slate-800">
+                      {cliente.codigoFacturacion}
+                    </strong>
+                  </span>
+                )}
 
                 <span className="inline-flex items-center gap-1.5">
                   <Phone className="w-3.5 h-3.5 text-[#09359A]" />
@@ -244,6 +334,16 @@ export default async function ClienteDetallePage({
                     </a>
                   )}
                 </span>
+
+                {cliente.email && (
+                  <a
+                    href={`mailto:${cliente.email}`}
+                    className="inline-flex items-center gap-1.5 hover:text-[#09359A]"
+                  >
+                    <Mail className="w-3.5 h-3.5 text-[#09359A]" />
+                    <strong className="text-slate-800">{cliente.email}</strong>
+                  </a>
+                )}
 
                 {infoMaps && (
                   <span className="inline-flex items-center gap-1.5 flex-wrap">
@@ -307,6 +407,56 @@ export default async function ClienteDetallePage({
             </div>
           </div>
 
+          {/* Datos laborales, referencias y garante */}
+          {tieneDatosExtra && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-4 border-t border-slate-100">
+              {cliente.lugarTrabajo && (
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 uppercase mb-1">
+                    <Briefcase className="w-3.5 h-3.5 text-[#09359A]" />
+                    Lugar de Trabajo
+                  </span>
+                  <p className="text-xs font-medium text-slate-800">
+                    {cliente.lugarTrabajo}
+                  </p>
+                </div>
+              )}
+
+              {cliente.referencias && (
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 uppercase mb-1">
+                    <Users className="w-3.5 h-3.5 text-[#09359A]" />
+                    Referencias
+                  </span>
+                  <p className="text-xs font-medium text-slate-800">
+                    {cliente.referencias}
+                  </p>
+                </div>
+              )}
+
+              {(cliente.garanteNombre ||
+                cliente.garanteCi ||
+                cliente.garanteTelefono) && (
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 uppercase mb-1">
+                    <ShieldCheck className="w-3.5 h-3.5 text-[#27851B]" />
+                    Garante
+                  </span>
+                  <p className="text-xs font-semibold text-slate-800">
+                    {cliente.garanteNombre || "Sin nombre"}
+                  </p>
+                  <p className="text-[11px] text-slate-600 mt-0.5">
+                    {cliente.garanteCi ? `CI: ${cliente.garanteCi}` : ""}
+                    {cliente.garanteCi && cliente.garanteTelefono ? " · " : ""}
+                    {cliente.garanteTelefono
+                      ? `Tel: ${cliente.garanteTelefono}`
+                      : ""}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Galeria de Cedula (Frente/Dorso) y Casa */}
           <DocumentosClienteGaleria
             ciFrenteUrl={cliente.ciFrenteUrl}
@@ -344,6 +494,12 @@ export default async function ClienteDetallePage({
                         <h3 className="text-base font-bold text-slate-900">
                           {cob.concepto}
                         </h3>
+                        {cob.categoria && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200 rounded-full">
+                            <Tag className="w-3 h-3 text-slate-500" />
+                            {cob.categoria}
+                          </span>
+                        )}
                         {estaPagado ? (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-semibold bg-[#5FD136]/20 text-[#27851B] rounded-full">
                             <CheckCircle2 className="w-3 h-3" />
@@ -398,20 +554,33 @@ export default async function ClienteDetallePage({
                           )}
                         </span>
 
-                        {cob.costo !== null && (
+                        {cob.costoTotal !== null && (
                           <span>
                             Costo:{" "}
                             <strong>
                               <MontoPrivado
-                                valorFormateado={formatGuaranies(cob.costo)}
+                                valorFormateado={formatGuaranies(cob.costoTotal)}
                                 mascara="Gs. ******"
                               />
-                            </strong>{" "}
+                            </strong>
+                            {(cob.costoInstalacion > 0 || cob.costoFlete > 0) && (
+                              <span className="text-[11px] text-slate-400">
+                                {" "}
+                                (Base {formatGuaranies(cob.costo ?? 0)}
+                                {cob.costoInstalacion > 0
+                                  ? ` + Inst. ${formatGuaranies(cob.costoInstalacion)}`
+                                  : ""}
+                                {cob.costoFlete > 0
+                                  ? ` + Flete ${formatGuaranies(cob.costoFlete)}`
+                                  : ""}
+                                )
+                              </span>
+                            )}{" "}
                             - Ganancia:{" "}
                             <strong className="text-[#27851B]">
                               <MontoPrivado
                                 valorFormateado={formatGuaranies(
-                                  cob.precio - cob.costo
+                                  cob.gananciaCalc ?? 0
                                 )}
                                 mascara="Gs. ******"
                               />
@@ -419,6 +588,38 @@ export default async function ClienteDetallePage({
                           </span>
                         )}
                       </div>
+
+                      {(cob.proveedor || cob.facturaNumero || cob.cobrador) && (
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
+                          {cob.proveedor && (
+                            <span className="inline-flex items-center gap-1">
+                              <Truck className="w-3 h-3 text-slate-400" />
+                              Proveedor:{" "}
+                              <strong className="text-slate-700">
+                                {cob.proveedor}
+                              </strong>
+                            </span>
+                          )}
+                          {cob.facturaNumero && (
+                            <span className="inline-flex items-center gap-1">
+                              <FileText className="w-3 h-3 text-slate-400" />
+                              Factura:{" "}
+                              <strong className="text-slate-700">
+                                {cob.facturaNumero}
+                              </strong>
+                            </span>
+                          )}
+                          {cob.cobrador && (
+                            <span className="inline-flex items-center gap-1">
+                              <UserCheck className="w-3 h-3 text-slate-400" />
+                              Cargado por:{" "}
+                              <strong className="text-slate-700">
+                                {cob.cobrador}
+                              </strong>
+                            </span>
+                          )}
+                        </div>
+                      )}
 
                       {cob.observacion && (
                         <p className="text-xs text-slate-500 italic pt-0.5">

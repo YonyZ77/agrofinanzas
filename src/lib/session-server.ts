@@ -12,3 +12,14 @@ export async function exigirSesion() {
 
   return sesion;
 }
+
+export async function exigirAdmin() {
+  const sesion = await exigirSesion();
+  const adminUser = process.env.AUTH_USER;
+
+  if (!adminUser || sesion.usuario !== adminUser) {
+    throw new Error("SOLO_ADMIN");
+  }
+
+  return sesion;
+}
