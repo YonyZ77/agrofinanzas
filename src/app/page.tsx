@@ -1,14 +1,10 @@
 import Link from "next/link";
 import {
-  Users,
-  Wallet,
-  TrendingUp,
   ArrowUpRight,
   CheckCircle2,
   Calendar,
   Clock,
   MessageCircle,
-  PieChart,
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { obtenerResumenFinanciero } from "@/services/resumen.service";
@@ -57,7 +53,6 @@ export default async function DashboardPage() {
   const {
     kpis,
     cobrosAgenda,
-    distribucionModalidades,
     ultimosCobros,
     mayoresDeudores,
     rankingDeudoresCliente,
@@ -217,7 +212,7 @@ export default async function DashboardPage() {
       </div>
 
       {/* 2. KPIs Principales */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <TarjetaSaldoDeudores
           saldoPendiente={kpis.saldoPendiente}
           cobranzasActivas={kpis.cobranzasActivas}
@@ -260,91 +255,9 @@ export default async function DashboardPage() {
             ({kpis.cantidadCobrosHoy} pagos)
           </p>
         </div>
-
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm">
-          <div className="flex items-center justify-between text-slate-500 text-sm font-medium">
-            <span>Ganancia Neta Est.</span>
-            <TrendingUp className="w-4 h-4 text-[#00A37E]" />
-          </div>
-          <p className="mt-2 text-2xl font-bold text-slate-900">
-            <MontoPrivado valorFormateado={formatGuaranies(kpis.gananciaEstimada)} />
-          </p>
-          <p className="mt-1 text-xs text-slate-500">
-            Calculada sobre {kpis.operacionesConCosto.toLocaleString("es-PY")} ventas
-            con costo
-          </p>
-        </div>
       </div>
 
-      {/* 3. Recuperacion Historica + Distribucion de Cartera por Plan */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm flex flex-col justify-between">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <div className="flex items-center gap-4 text-sm">
-              <Link
-                href="/clientes"
-                className="flex items-center gap-1.5 font-medium text-slate-700 hover:text-[#0058A8]"
-              >
-                <Users className="w-4 h-4 text-[#0058A8]" />
-                {kpis.totalClientes.toLocaleString("es-PY")} Clientes
-              </Link>
-              <span className="flex items-center gap-1.5 font-medium text-slate-700">
-                <Wallet className="w-4 h-4 text-[#128A2A]" />
-                {kpis.cobranzasPagadas.toLocaleString("es-PY")} Creditos liquidados
-              </span>
-            </div>
-            <span className="text-xs font-semibold text-[#0058A8] bg-blue-50 px-2.5 py-1 rounded-full">
-              Recuperacion historica: {kpis.porcentajeRecuperado}%
-            </span>
-          </div>
-          <div className="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
-            <div
-              className="h-2.5 rounded-full transition-all"
-              style={{
-                width: `${kpis.porcentajeRecuperado}%`,
-                background:
-                  "linear-gradient(90deg, #003B73 0%, #0058A8 40%, #00A37E 72%, #47B527 100%)",
-              }}
-            />
-          </div>
-        </div>
-
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-bold uppercase tracking-wide text-slate-600 flex items-center gap-1.5">
-              <PieChart className="w-4 h-4 text-[#0058A8]" />
-              Cartera Activa por Plan de Pago
-            </span>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {distribucionModalidades.map((mod) => (
-              <div
-                key={mod.modalidadId}
-                className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80"
-              >
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-slate-800">{mod.nombre}</span>
-                  <span className="text-[11px] font-bold text-[#0058A8]">
-                    {mod.porcentaje}%
-                  </span>
-                </div>
-                <p className="text-xs font-bold text-slate-900 mt-1 truncate">
-                  <MontoPrivado
-                    valorFormateado={formatGuaranies(mod.saldoPendiente)}
-                    mascara="Gs. ******"
-                  />
-                </p>
-                <span className="text-[11px] text-slate-500">
-                  {mod.cantidadCreditos} creditos
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* 4. Ultimos Cobros + Mayores Saldos Pendientes */}
+      {/* 3. Ultimos Cobros + Mayores Saldos Pendientes */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
           <div className="p-4 border-b border-slate-100 flex items-center justify-between">
