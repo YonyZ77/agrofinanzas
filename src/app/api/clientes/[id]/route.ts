@@ -14,10 +14,37 @@ function optStr(
   return trimmed ? trimmed : null;
 }
 
+function fechaOrNull(val: unknown): Date | null {
+  if (!val) return null;
+  const raw = String(val).trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
+  const d = new Date(`${raw}T00:00:00.000Z`);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function optFecha(
+  body: Record<string, unknown>,
+  key: string,
+  fallback: Date | null | undefined
+): Date | null {
+  if (body?.[key] === undefined) return fallback ?? null;
+  return fechaOrNull(body[key]);
+}
+
+function formatearFecha(val: Date | null | undefined): string {
+  if (!val) return "";
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toISOString().slice(0, 10);
+}
+
 interface GaranteInput {
   nombre: string;
   ci: string | null;
+  fechaNacimiento: Date | null;
   telefono: string | null;
+  ciFrenteUrl: string | null;
+  ciDorsoUrl: string | null;
 }
 
 interface CambioAuditoria {
@@ -29,18 +56,30 @@ interface CambioAuditoria {
 function normalizarGarantes(raw: unknown): GaranteInput[] {
   if (!Array.isArray(raw)) return [];
   return raw
-    .map((g) => ({
-      nombre: String((g as Record<string, unknown>)?.nombre ?? "").trim(),
-      ci: (g as Record<string, unknown>)?.ci
-        ? String((g as Record<string, unknown>).ci)
-            .replace(/[^\d]/g, "")
-            .trim() || null
-        : null,
-      telefono:
-        (g as Record<string, unknown>)?.telefono != null
-          ? String((g as Record<string, unknown>).telefono).trim() || null
+    .map((g) => {
+      const obj = g as Record<string, unknown>;
+      return {
+        nombre: String(obj?.nombre ?? "").trim(),
+        ci: obj?.ci
+          ? String(obj.ci)
+              .replace(/[^\d]/g, "")
+              .trim() || null
           : null,
-    }))
+        fechaNacimiento: fechaOrNull(obj?.fechaNacimiento),
+        telefono:
+          obj?.telefono != null
+            ? String(obj.telefono).trim() || null
+            : null,
+        ciFrenteUrl:
+          obj?.ciFrenteUrl != null
+            ? String(obj.ciFrenteUrl).trim() || null
+            : null,
+        ciDorsoUrl:
+          obj?.ciDorsoUrl != null
+            ? String(obj.ciDorsoUrl).trim() || null
+            : null,
+      };
+    })
     .filter((g) => g.nombre.length > 0);
 }
 
@@ -50,14 +89,25 @@ function formatearValor(val: string | null | undefined): string {
 }
 
 function formatearGarantes(
-  lista: Array<{ nombre: string; ci: string | null; telefono: string | null }>
+  lista: Array<{
+    nombre: string;
+    ci: string | null;
+    fechaNacimiento: Date | null;
+    telefono: string | null;
+    ciFrenteUrl: string | null;
+    ciDorsoUrl: string | null;
+  }>
 ): string {
   if (lista.length === 0) return "(sin garantes)";
   return lista
     .map((g) => {
       const partes = [g.nombre];
       if (g.ci) partes.push(`CI: ${g.ci}`);
+      const fnac = formatearFecha(g.fechaNacimiento);
+      if (fnac) partes.push(`Nac: ${fnac}`);
       if (g.telefono) partes.push(`Tel: ${g.telefono}`);
+      if (g.ciFrenteUrl) partes.push("CI Frente");
+      if (g.ciDorsoUrl) partes.push("CI Dorso");
       return partes.join(" - ");
     })
     .join(" | ");
@@ -67,6 +117,7 @@ function detectarCambiosCliente(
   anterior: {
     nombre: string;
     ci: string | null;
+    fechaNacimiento: Date | null;
     codigoFacturacion: string | null;
     telefono: string | null;
     email: string | null;
@@ -82,11 +133,19 @@ function detectarCambiosCliente(
     casaFotoUrl: string | null;
     enInforconf: boolean;
     activo: boolean;
-    garantes: Array<{ nombre: string; ci: string | null; telefono: string | null }>;
+    garantes: Array<{
+      nombre: string;
+      ci: string | null;
+      fechaNacimiento: Date | null;
+      telefono: string | null;
+      ciFrenteUrl: string | null;
+      ciDorsoUrl: string | null;
+    }>;
   },
   actualizado: {
     nombre: string;
     ci: string | null;
+    fechaNacimiento: Date | null;
     codigoFacturacion: string | null;
     telefono: string | null;
     email: string | null;
@@ -102,7 +161,14 @@ function detectarCambiosCliente(
     casaFotoUrl: string | null;
     enInforconf: boolean;
     activo: boolean;
-    garantes: Array<{ nombre: string; ci: string | null; telefono: string | null }>;
+    garantes: Array<{
+      nombre: string;
+      ci: string | null;
+      fechaNacimiento: Date | null;
+      telefono: string | null;
+      ciFrenteUrl: string | null;
+      ciDorsoUrl: string | null;
+    }>;
   }
 ): CambioAuditoria[] {
   const cambios: CambioAuditoria[] = [];
@@ -120,6 +186,16 @@ function detectarCambiosCliente(
       campo: "Estado",
       antes: anterior.activo ? "Activo" : "Inactivo / Archivado",
       despues: actualizado.activo ? "Activo" : "Inactivo / Archivado",
+    });
+  }
+
+  const fechaAntes = formatearFecha(anterior.fechaNacimiento);
+  const fechaDespues = formatearFecha(actualizado.fechaNacimiento);
+  if (fechaAntes !== fechaDespues) {
+    cambios.push({
+      campo: "Fecha de Nacimiento",
+      antes: formatearValor(fechaAntes),
+      despues: formatearValor(fechaDespues),
     });
   }
 
@@ -229,6 +305,12 @@ export async function PATCH(
           : null
         : anterior.ci;
 
+    const fechaNacimiento = optFecha(
+      body,
+      "fechaNacimiento",
+      anterior.fechaNacimiento
+    );
+
     const enviaArrayGarantes = Array.isArray(body?.garantes);
     const garantesNuevos = enviaArrayGarantes
       ? normalizarGarantes(body.garantes)
@@ -257,7 +339,10 @@ export async function PATCH(
               clienteId,
               nombre: g.nombre,
               ci: g.ci,
+              fechaNacimiento: g.fechaNacimiento,
               telefono: g.telefono,
+              ciFrenteUrl: g.ciFrenteUrl,
+              ciDorsoUrl: g.ciDorsoUrl,
             })),
           });
         }
@@ -268,6 +353,7 @@ export async function PATCH(
         data: {
           nombre,
           ci,
+          fechaNacimiento,
           codigoFacturacion: optStr(
             body,
             "codigoFacturacion",
