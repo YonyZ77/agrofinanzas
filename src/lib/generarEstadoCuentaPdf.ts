@@ -72,10 +72,12 @@ export function descargarEstadoCuentaPdf(data: CobranzaPdfData) {
       ? Math.round(data.precio / data.cantidadPagos)
       : data.precio;
 
-  doc.setFillColor(6, 27, 73);
+  // Cabecera Azul Oscuro Agrofinanzas (#003B73)
+  doc.setFillColor(0, 59, 115);
   doc.rect(0, 0, pageWidth, 34, "F");
 
-  doc.setFillColor(95, 209, 54);
+  // Línea de acento Verde Hoja (#47B527)
+  doc.setFillColor(71, 181, 39);
   doc.rect(0, 34, pageWidth, 1.8, "F");
 
   doc.setTextColor(255, 255, 255);
@@ -86,7 +88,7 @@ export function descargarEstadoCuentaPdf(data: CobranzaPdfData) {
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9.5);
   doc.setTextColor(203, 213, 225);
-  doc.text("Detalle de pagos y saldo por producto", marginX, 22);
+  doc.text("Agrofinanzas • Detalle de pagos y saldo por producto", marginX, 22);
 
   const fechaEmision = formatFechaPy(new Date());
   doc.setFontSize(9);
@@ -98,7 +100,7 @@ export function descargarEstadoCuentaPdf(data: CobranzaPdfData) {
   const badgeEstado =
     saldoPendiente === 0 || data.estado === "PAGADO" ? "PAGADO" : "ACTIVO";
   doc.setFont("helvetica", "bold");
-  doc.setTextColor(124, 232, 75);
+  doc.setTextColor(71, 181, 39);
   doc.text(`Estado: ${badgeEstado}`, pageWidth - marginX, 22, {
     align: "right",
   });
@@ -159,7 +161,7 @@ export function descargarEstadoCuentaPdf(data: CobranzaPdfData) {
   doc.roundedRect(card2X, cursorY, cardW, cardH, 2, 2, "FD");
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7.5);
-  doc.setTextColor(21, 128, 61);
+  doc.setTextColor(18, 138, 42);
   doc.text(
     `TOTAL PAGADO (${cobrosOrdenados.length} ${cobrosOrdenados.length === 1 ? "pago" : "pagos"})`,
     card2X + 4,
@@ -167,7 +169,7 @@ export function descargarEstadoCuentaPdf(data: CobranzaPdfData) {
   );
   doc.setFont("helvetica", "bold");
   doc.setFontSize(11);
-  doc.setTextColor(22, 101, 52);
+  doc.setTextColor(0, 107, 60);
   doc.text(formatGs(totalPagado), card2X + 4, cursorY + 14);
 
   const card3X = card2X + cardW + gap;
@@ -251,7 +253,7 @@ export function descargarEstadoCuentaPdf(data: CobranzaPdfData) {
     ],
     theme: "grid",
     headStyles: {
-      fillColor: [6, 27, 73],
+      fillColor: [0, 59, 115],
       textColor: [255, 255, 255],
       fontStyle: "bold",
       fontSize: 8.5,
@@ -284,7 +286,7 @@ export function descargarEstadoCuentaPdf(data: CobranzaPdfData) {
       doc.setFontSize(8);
       doc.setTextColor(148, 163, 184);
       doc.text(
-        `Comprobante generado por FinanPy  •  Pagina ${hookData.pageNumber} de ${totalPages}`,
+        `Comprobante generado por Agrofinanzas  •  Pagina ${hookData.pageNumber} de ${totalPages}`,
         pageWidth / 2,
         doc.internal.pageSize.getHeight() - 8,
         { align: "center" }

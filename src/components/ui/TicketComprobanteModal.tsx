@@ -54,10 +54,10 @@ export function construirTextoTicketWhatsapp(datos: DatosTicket): string {
 
   const titulo =
     datos.tipo === "COBRO"
-      ? "*COMPROBANTE DE PAGO - FINANPY*"
+      ? "*COMPROBANTE DE PAGO - AGROFINANZAS*"
       : esVentaContado
-      ? "*COMPROBANTE DE COMPRA AL CONTADO - FINANPY*"
-      : "*COMPROBANTE DE CREDITO - FINANPY*";
+      ? "*COMPROBANTE DE COMPRA AL CONTADO - AGROFINANZAS*"
+      : "*COMPROBANTE DE CREDITO - AGROFINANZAS*";
 
   const lineas: string[] = [
     titulo,
@@ -139,25 +139,25 @@ function generarImagenTicketPng(datos: DatosTicket): string {
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, width, height);
 
-  // Cabecera degradada FinanPy
+  // Cabecera degradada Agrofinanzas
   const grad = ctx.createLinearGradient(0, 0, width, 128);
-  grad.addColorStop(0, "#061B49");
-  grad.addColorStop(0.65, "#09359A");
-  grad.addColorStop(1, "#3EB844");
+  grad.addColorStop(0, "#003B73");
+  grad.addColorStop(0.55, "#0058A8");
+  grad.addColorStop(1, "#128A2A");
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, width, 128);
 
   // Titulo marca
   ctx.fillStyle = "#ffffff";
   ctx.font = "bold 28px sans-serif";
-  ctx.fillText("FINANPY", 36, 54);
+  ctx.fillText("AGROFINANZAS", 36, 54);
 
   ctx.fillStyle = "#dbeafe";
   ctx.font = "14px sans-serif";
-  ctx.fillText("COBRANZA DIGITAL - COMPROBANTE OFICIAL", 36, 80);
+  ctx.fillText("GESTION Y COBRANZAS - COMPROBANTE OFICIAL", 36, 80);
 
   // Badge tipo
-  ctx.fillStyle = "#7CE84B";
+  ctx.fillStyle = "#47B527";
   ctx.font = "bold 13px sans-serif";
   ctx.fillText(
     datos.tipo === "COBRO"
@@ -222,7 +222,7 @@ function generarImagenTicketPng(datos: DatosTicket): string {
     y + 4
   );
 
-  ctx.fillStyle = "#27851B";
+  ctx.fillStyle = "#006B3C";
   ctx.font = "bold 32px sans-serif";
   ctx.fillText(
     gs(datos.tipo === "COBRO" ? datos.montoAbonado : datos.montoTotalVenta),
@@ -265,7 +265,7 @@ function generarImagenTicketPng(datos: DatosTicket): string {
   ctx.font = "13px sans-serif";
   ctx.textAlign = "center";
   ctx.fillText(
-    "Gracias por su preferencia - Generado por FinanPy",
+    "Gracias por su preferencia - Generado por Agrofinanzas",
     width / 2,
     height - 34
   );
@@ -319,7 +319,7 @@ export function TicketComprobanteModal({
       ) {
         await navigator.share({
           files: [archivo],
-          title: "Comprobante FinanPy",
+          title: "Comprobante Agrofinanzas",
           text: `Comprobante - ${datos.clienteNombre}`,
         });
         return;
@@ -375,11 +375,11 @@ export function TicketComprobanteModal({
           className="px-4 sm:px-5 py-3.5 text-white flex items-center justify-between shrink-0"
           style={{
             background:
-              "linear-gradient(90deg, #061B49 0%, #09359A 70%, #269E68 100%)",
+              "linear-gradient(90deg, #003B73 0%, #0058A8 62%, #128A2A 100%)",
           }}
         >
           <div className="flex items-center gap-2">
-            <ReceiptText className="w-5 h-5 text-[#7CE84B]" />
+            <ReceiptText className="w-5 h-5 text-[#47B527]" />
             <div>
               <h3 className="text-sm sm:text-base font-bold">
                 Ticket Listo para Enviar
@@ -403,8 +403,8 @@ export function TicketComprobanteModal({
           <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-4 shadow-xs space-y-3">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
               <div>
-                <span className="text-xs font-extrabold tracking-wider text-[#061B49] block">
-                  FINANPY
+                <span className="text-xs font-extrabold tracking-wider text-[#0058A8] block">
+                  <span className="text-[#128A2A]">AGRO</span>FINANZAS
                 </span>
                 <span className="text-[11px] text-slate-400">
                   {datos.tipo === "COBRO"
@@ -414,7 +414,7 @@ export function TicketComprobanteModal({
                     : "Comprobante de Venta a Credito"}
                 </span>
               </div>
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#5FD136]/20 text-[#27851B]">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#47B527]/15 text-[#006B3C]">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 Registrado
               </span>
@@ -461,7 +461,7 @@ export function TicketComprobanteModal({
               <span className="text-xs font-semibold text-slate-600">
                 {datos.tipo === "COBRO" ? "Monto Abonado" : "Total Venta"}
               </span>
-              <span className="text-lg font-extrabold text-[#27851B]">
+              <span className="text-lg font-extrabold text-[#006B3C]">
                 {gs(
                   datos.tipo === "COBRO"
                     ? datos.montoAbonado
@@ -493,7 +493,7 @@ export function TicketComprobanteModal({
                           <span className="text-slate-500">
                             Fecha 1er pago:
                           </span>
-                          <span className="font-semibold text-[#061B49]">
+                          <span className="font-semibold text-[#003B73]">
                             {datos.fechaPrimerPago}
                           </span>
                         </div>
@@ -503,7 +503,7 @@ export function TicketComprobanteModal({
                           <span className="text-slate-500">
                             Siguiente cobro:
                           </span>
-                          <span className="font-semibold text-[#09359A]">
+                          <span className="font-semibold text-[#0058A8]">
                             {datos.siguienteFechaCobro}
                           </span>
                         </div>
@@ -529,7 +529,7 @@ export function TicketComprobanteModal({
                 <span
                   className={`font-bold ${
                     datos.saldoRestante === 0
-                      ? "text-[#27851B]"
+                      ? "text-[#006B3C]"
                       : "text-amber-700"
                   }`}
                 >
@@ -542,7 +542,7 @@ export function TicketComprobanteModal({
           </div>
 
           {avisoPc && (
-            <div className="p-2.5 rounded-xl bg-blue-50 border border-[#09359A]/25 text-[11px] text-[#061B49] font-medium text-center">
+            <div className="p-2.5 rounded-xl bg-blue-50 border border-[#0058A8]/25 text-[11px] text-[#003B73] font-medium text-center">
               Imagen copiada al portapapeles. Presiona{" "}
               <strong className="font-bold">Ctrl + V</strong> dentro del chat de
               WhatsApp Web para enviarla.
@@ -558,7 +558,7 @@ export function TicketComprobanteModal({
               className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-xs sm:text-sm font-bold text-white rounded-xl shadow-md hover:opacity-95 active:scale-[0.99] transition-all disabled:opacity-60"
               style={{
                 background:
-                  "linear-gradient(90deg, #1E7E34 0%, #25D366 100%)",
+                  "linear-gradient(90deg, #128A2A 0%, #25D366 100%)",
               }}
             >
               <Share2 className="w-4 h-4" />
@@ -571,7 +571,7 @@ export function TicketComprobanteModal({
               href={urlWhatsappTexto}
               target="_blank"
               rel="noopener noreferrer"
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-[#1E7E34] bg-[#25D366]/10 border border-[#25D366]/35 rounded-xl hover:bg-[#25D366]/20 transition-colors"
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-[#006B3C] bg-[#47B527]/10 border border-[#47B527]/35 rounded-xl hover:bg-[#47B527]/20 transition-colors"
             >
               <MessageCircle className="w-4 h-4" />
               {numeroWa
@@ -583,9 +583,9 @@ export function TicketComprobanteModal({
               <button
                 type="button"
                 onClick={handleDescargarImagen}
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#061B49] bg-white border border-slate-300 rounded-xl hover:bg-blue-50/40"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#003B73] bg-white border border-slate-300 rounded-xl hover:bg-blue-50/40"
               >
-                <Download className="w-3.5 h-3.5 text-[#09359A]" />
+                <Download className="w-3.5 h-3.5 text-[#0058A8]" />
                 Descargar PNG
               </button>
 
@@ -596,8 +596,8 @@ export function TicketComprobanteModal({
               >
                 {copiado ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-[#27851B]" />
-                    <span className="text-[#27851B]">Copiado</span>
+                    <Check className="w-3.5 h-3.5 text-[#006B3C]" />
+                    <span className="text-[#006B3C]">Copiado</span>
                   </>
                 ) : (
                   <>

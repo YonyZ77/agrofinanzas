@@ -71,8 +71,8 @@ export function Sidebar() {
 
   return (
     <>
-      {/* Sidebar fijo para Escritorio (Azul Cobalto Profundo) */}
-      <aside className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 bg-[#061B49] text-slate-100 border-r border-[#0D2E73] z-30">
+      {/* Sidebar fijo para Escritorio (Azul Oscuro Agrofinanzas) */}
+      <aside className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 bg-[#003B73] text-slate-100 border-r border-[#002D59] z-30">
         <div className="flex items-center px-5 h-18 py-4 border-b border-white/10">
           <Link
             href="/"
@@ -96,23 +96,8 @@ export function Sidebar() {
                 key={item.href}
                 href={item.href}
                 onClick={() => manejarSalidaAuditoria(item.href)}
-                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all ${
-                  activo
-                    ? "text-white shadow-md"
-                    : "text-blue-100/80 hover:bg-white/10 hover:text-white"
-                }`}
-                style={
-                  activo
-                    ? {
-                        background:
-                          "linear-gradient(90deg, #0B47B0 0%, #269E68 65%, #5FD136 100%)",
-                      }
-                    : undefined
-                }
-              >
-                <Icon
-                  className={`w-4 h-4 shrink-0 ${
-                    activo ? "text-white" : "text-[#5FD136]"
+                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all ${ activo ? "text-white shadow-md" : "text-blue-100/80 hover:bg-white/10 hover:text-white" }`} style={ activo ? { background: "linear-gradient(90deg, #0058A8 0\%, #00A37E 62\%, #47B527 100\%)", } : undefined } > <Icon className={`w-4 h-4 shrink-0 ${
+                    activo ? "text-white" : "text-[#47B527]"
                   }`}
                 />
                 {item.label}
@@ -124,8 +109,8 @@ export function Sidebar() {
         <div className="p-4 border-t border-white/10 space-y-3">
           <div className="px-2">
             <p className="text-xs font-medium text-blue-100">Encarnacion, PY</p>
-            <p className="text-[11px] text-[#7CE84B] flex items-center gap-1.5 mt-0.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#5FD136] inline-block" />
+            <p className="text-[11px] text-[#47B527] flex items-center gap-1.5 mt-0.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#47B527] inline-block" />
               Sincronizado con Supabase
             </p>
           </div>
@@ -135,7 +120,7 @@ export function Sidebar() {
       </aside>
 
       {/* Barra superior compacta en Movil */}
-      <header className="md:hidden sticky top-0 z-30 bg-[#061B49] text-white px-4 h-14 flex items-center justify-between border-b border-white/10 shadow-sm">
+      <header className="md:hidden sticky top-0 z-30 bg-[#003B73] text-white px-4 h-14 flex items-center justify-between border-b border-white/10 shadow-sm">
         <Link href="/" onClick={() => manejarSalidaAuditoria("/")}>
           <FinanpyBrand size="sm" showSubtitle={false} darkBg />
         </Link>
@@ -147,8 +132,8 @@ export function Sidebar() {
             title="Auditoria"
             className={`p-2 rounded-xl border transition-colors ${
               auditoriaActiva
-                ? "bg-[#5FD136] text-[#061B49] border-[#5FD136]"
-                : "bg-white/10 text-[#7CE84B] border-white/15 hover:bg-white/20"
+                ? "bg-[#47B527] text-[#003B73] border-[#47B527]"
+                : "bg-white/10 text-[#47B527] border-white/15 hover:bg-white/20"
             }`}
           >
             <ShieldCheck className="w-4 h-4" />
@@ -174,21 +159,14 @@ export function Sidebar() {
               key={item.href}
               href={item.href}
               onClick={() => manejarSalidaAuditoria(item.href)}
-              className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${
-                activo
-                  ? "text-[#09359A]"
-                  : "text-slate-500 hover:text-slate-900"
-              }`}
-            >
-              <div
-                className={`p-1.5 rounded-lg ${
+              className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${ activo ? "text-[#0058A8]" : "text-slate-500 hover:text-slate-900" }`} > <div className={`p-1.5 rounded-lg ${
                   activo ? "text-white shadow-sm" : ""
                 }`}
                 style={
                   activo
                     ? {
                         background:
-                          "linear-gradient(45deg, #09359A 0%, #5FD136 100%)",
+                          "linear-gradient(45deg, #0058A8 0%, #47B527 100%)",
                       }
                     : undefined
                 }
