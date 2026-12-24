@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
@@ -6,6 +7,7 @@ import { UIProvider } from "@/components/ui/UIProvider";
 import { PrivacidadProvider } from "@/components/ui/MontoPrivado";
 import { SplashScreen } from "@/components/ui/SplashScreen";
 import { OrientationLock } from "@/components/ui/OrientationLock";
+import { NavigationLoader } from "@/components/ui/NavigationLoader";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -47,6 +49,9 @@ export default function RootLayout({
       <body
         className={`${inter.className} bg-[#F4F8FB] text-slate-900 antialiased min-h-screen flex flex-col`}
       >
+        <Suspense fallback={null}>
+          <NavigationLoader />
+        </Suspense>
         <OrientationLock />
         <SplashScreen />
         <UIProvider>
