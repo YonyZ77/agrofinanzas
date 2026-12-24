@@ -31,9 +31,10 @@ model Cliente {
   mapsUrl           String?    // Nuevo: link o coordenadas de Google Maps
   lugarTrabajo      String?    // Nuevo
   referencias       String?    // Nuevo: ej. "Verónica González / Celeste González"
-  garanteNombre     String?    // Nuevo
-  garanteCi         String?    // Nuevo
-  garanteTelefono   String?    // Nuevo
+  garanteNombre     String?    // Se mantiene por compatibilidad
+  garanteCi         String?    // Se mantiene por compatibilidad
+  garanteTelefono   String?    // Se mantiene por compatibilidad
+  garantes          Garante[]  // Nuevo: múltiples garantes
   ciFrenteUrl       String?
   ciDorsoUrl        String?
   casaFotoUrl       String?
@@ -45,6 +46,18 @@ model Cliente {
 
   @@index([activo, nombre])
   @@index([ci])
+}
+
+model Garante {
+  id        Int      @id @default(autoincrement())
+  clienteId Int
+  cliente   Cliente  @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  nombre    String
+  ci        String?
+  telefono  String?
+  creadoEn  DateTime @default(now())
+
+  @@index([clienteId])
 }
 
 model Cobranza {

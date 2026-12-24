@@ -116,12 +116,8 @@ function separarCiYTelefono(
   };
 }
 
-function procesarObservacionYCosto(
-  obs?: string | null,
-  precioVenta?: number
-): {
+function procesarObservacionYCosto(obs?: string | null): {
   costo: number | null;
-  costoEsEstimado: boolean;
   observacionLimpia: string | null;
 } {
   const texto = obs ? String(obs).trim() : "";
@@ -158,17 +154,8 @@ function procesarObservacionYCosto(
     .replace(/\s{2,}/g, " ")
     .trim();
 
-  // Si no había costo en obs y el cliente indicó ~50% de ganancia sobre el costo:
-  // Precio = Costo * 1.5  =>  Costo = Precio / 1.5
-  let costoEsEstimado = false;
-  if (costo === null && precioVenta && precioVenta > 0) {
-    costo = Math.round(precioVenta / 1.5);
-    costoEsEstimado = true;
-  }
-
   return {
     costo,
-    costoEsEstimado,
     observacionLimpia: observacionLimpia.length > 0 ? observacionLimpia : null,
   };
 }
@@ -213,7 +200,6 @@ function parseArgs() {
   const args = process.argv.slice(2);
   const dryRun = args.includes("--dry-run");
   const confirmado = args.includes("--confirmar");
-  const sinEstimarCosto = args.includes("--no-estimar-costo");
   const fileArg = args.find((a) => a.startsWith("--archivo="));
   const archivoRelativo = fileArg
     ? fileArg.replace("--archivo=", "")
@@ -222,7 +208,6 @@ function parseArgs() {
   return {
     dryRun,
     confirmado,
-    sinEstimarCosto,
     archivoPath: path.resolve(process.cwd(), archivoRelativo),
   };
 }
@@ -230,13 +215,13 @@ function parseArgs() {
 // --- EJECUCION PRINCIPAL ---
 
 async function main() {
-  const { dryRun, confirmado, sinEstimarCosto, archivoPath } = parseArgs();
+  const { dryRun, confirmado, archivoPath } = parseArgs();
 
   console.log("==================================================");
   console.log("  FINANPY - MIGRACION Y LIMPIEZA DE DATOS");
   console.log("==================================================");
   console.log(`Modo:    ${dryRun ? "SIMULACION (--dry-run)" : "PRODUCCION (Sobrescribe DB)"}`);
-  console.log(`Costos:  ${sinEstimarCosto ? "Solo reales de obs" : "Reales de obs + fallback 50% ganancia"}`);
+  console.log("Costos:  Solo reales de obs (si no tiene, queda null)");
   console.log(`Archivo: ${archivoPath}`);
 
   if (!fs.existsSync(archivoPath)) {
@@ -247,7 +232,7 @@ async function main() {
   if (!dryRun && !confirmado) {
     console.error("\n[BLOQUEADO POR SEGURIDAD]");
     console.error("Agrega --confirmar para ejecutar en produccion:");
-    console.error("  npx tsx scripts/migrar-cliente.ts --confirmar");
+    console.error("  npx tsx scripts/migrar-cliente.ts --confirmar --archivo=prisma/backup/agrofinanza.json");
     process.exit(1);
   }
 
@@ -278,8 +263,10 @@ async function main() {
 
   let cisExtraidos = 0;
   let telefonosExtraidos = 0;
+  let obsClientesPreservadas = 0;
+  let cobrosConHoraPreservada = 0;
   let costosRealesObs = 0;
-  let costosEstimados50 = 0;
+  let creditosSinCosto = 0;
   let totalCobranzasCount = 0;
   let totalCobrosCount = 0;
   let montoTotalVendido = 0;
@@ -297,6 +284,16 @@ async function main() {
     if (ci) cisExtraidos++;
     if (telefono) telefonosExtraidos++;
 
+    // Preservar obs del cliente (referencias/negocios) concatenándola a direccion
+    const domBase = String(c.dom || c.direccion || c.domicilio || "").trim();
+    const obsCliente = c.obs ? String(c.obs).trim() : "";
+    if (obsCliente) obsClientesPreservadas++;
+
+    const direccionFinal =
+      [domBase, obsCliente ? `Ref: ${obsCliente}` : ""]
+        .filter(Boolean)
+        .join(" | ") || null;
+
     const cobranzasRaw = c.cobranzas || [];
     totalCobranzasCount += cobranzasRaw.length;
 
@@ -312,17 +309,16 @@ async function main() {
       const precio = Math.round(Number(cob.precio ?? 0));
       montoTotalVendido += precio;
 
-      const { costo, costoEsEstimado } = procesarObservacionYCosto(
-        cob.obs || cob.observacion || null,
-        sinEstimarCosto ? undefined : precio
-      );
+      const { costo } = procesarObservacionYCosto(cob.obs || cob.observacion || null);
       if (costo !== null) {
-        if (costoEsEstimado) costosEstimados50++;
-        else costosRealesObs++;
+        costosRealesObs++;
+      } else {
+        creditosSinCosto++;
       }
 
       totalCobrosCount += cobrosRaw.length;
       for (const p of cobrosRaw) {
+        if (p.fechaCobro && p.horaCobro) cobrosConHoraPreservada++;
         montoTotalCobrado += Math.round(Number(p.monto ?? 0));
       }
     }
@@ -332,7 +328,7 @@ async function main() {
       nombre: normalizarNombre(c.nombre),
       ci,
       telefono,
-      direccion: c.dom || c.direccion || c.domicilio || null,
+      direccion: direccionFinal,
       creadoEn: parseFecha(c.fechaAlta || c.createdAt || c.created_at),
       cobranzas: cobranzasRaw,
     });
@@ -342,10 +338,12 @@ async function main() {
   console.log(`Clientes procesados:       ${clientesLimpios.length}`);
   console.log(`Telefonos validados:       ${telefonosExtraidos}`);
   console.log(`CIs extraidos:             ${cisExtraidos}`);
+  console.log(`Refs (obs cliente) unidas: ${obsClientesPreservadas}`);
   console.log(`Creditos / Ventas:         ${totalCobranzasCount}`);
   console.log(`Costos reales (de obs):    ${costosRealesObs}`);
-  console.log(`Costos estimados (50%):    ${costosEstimados50}`);
+  console.log(`Creditos sin costo (null): ${creditosSinCosto}`);
   console.log(`Cobros historicos:         ${totalCobrosCount}`);
+  console.log(`Cobros con horaCobro:      ${cobrosConHoraPreservada}`);
   console.log(`Total vendido calculado:   Gs. ${montoTotalVendido.toLocaleString("es-PY")}`);
   console.log(`Total cobrado calculado:   Gs. ${montoTotalCobrado.toLocaleString("es-PY")}`);
   console.log("\n--- DISTRIBUCION POR MODALIDAD LIMPIA ---");
@@ -420,8 +418,7 @@ async function main() {
       );
 
       const { costo, observacionLimpia } = procesarObservacionYCosto(
-        cob.obs || cob.observacion || null,
-        sinEstimarCosto ? undefined : precio
+        cob.obs || cob.observacion || null
       );
 
       const nombreProducto = normalizarNombre(
@@ -470,13 +467,19 @@ async function main() {
       ? pago.cargos.reduce((acc: number, cg: any) => acc + Math.round(Number(cg.monto ?? 0)), 0)
       : 0;
 
+    // Conservar horaCobro cuando exista en el respaldo
+    const fechaHoraCobro =
+      pago.fechaCobro && pago.horaCobro
+        ? `${String(pago.fechaCobro).trim()} ${String(pago.horaCobro).trim()}`
+        : pago.fechaCobro || pago.fecha;
+
     cobrosData.push({
       legacyId: legacyCobroId,
       cobranzaId: dbCobranzaId,
       monto: Math.round(Number(pago.monto ?? 0)),
       cargoExtra: Math.round(Number(pago.cargoAdicional ?? pago.cargoExtra ?? cargoExtraCargos)),
-      fechaCobro: parseFecha(pago.fechaCobro || pago.fecha),
-      fechaRegistro: parseFecha(pago.fechaAlta || pago.fechaRegistro || pago.fechaCobro),
+      fechaCobro: parseFecha(fechaHoraCobro),
+      fechaRegistro: parseFecha(pago.fechaAlta || pago.fechaRegistro || fechaHoraCobro),
       latitud: parseCoord(pago.latitudCobro ?? pago.latitud),
       longitud: parseCoord(pago.longitudCobro ?? pago.longitud),
       observacion: pago.obs || pago.observacion || null,

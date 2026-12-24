@@ -97,6 +97,9 @@ export default async function ClienteDetallePage({
     prisma.cliente.findUnique({
       where: { id: clienteId },
       include: {
+        garantes: {
+          orderBy: { id: "asc" },
+        },
         cobranzas: {
           orderBy: [{ estado: "asc" }, { fechaCompra: "desc" }, { id: "desc" }],
           include: {
@@ -198,12 +201,23 @@ export default async function ClienteDetallePage({
     ubicacionPartes
   );
 
+  // Lista unificada de garantes (tabla Garante + fallback a los campos antiguos)
+  const listaGarantes =
+    cliente.garantes.length > 0
+      ? cliente.garantes
+      : cliente.garanteNombre || cliente.garanteCi || cliente.garanteTelefono
+      ? [
+          {
+            id: 0,
+            nombre: cliente.garanteNombre || "Sin nombre",
+            ci: cliente.garanteCi,
+            telefono: cliente.garanteTelefono,
+          },
+        ]
+      : [];
+
   const tieneDatosExtra = Boolean(
-    cliente.lugarTrabajo ||
-      cliente.referencias ||
-      cliente.garanteNombre ||
-      cliente.garanteCi ||
-      cliente.garanteTelefono
+    cliente.lugarTrabajo || cliente.referencias || listaGarantes.length > 0
   );
 
   return (
@@ -407,7 +421,7 @@ export default async function ClienteDetallePage({
             </div>
           </div>
 
-          {/* Datos laborales, referencias y garante */}
+          {/* Datos laborales, referencias y garantes */}
           {tieneDatosExtra && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-4 border-t border-slate-100">
               {cliente.lugarTrabajo && (
@@ -434,26 +448,25 @@ export default async function ClienteDetallePage({
                 </div>
               )}
 
-              {(cliente.garanteNombre ||
-                cliente.garanteCi ||
-                cliente.garanteTelefono) && (
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+              {listaGarantes.map((g, idx) => (
+                <div
+                  key={g.id || `legacy-${idx}`}
+                  className="p-3 rounded-xl bg-slate-50 border border-slate-200/80"
+                >
                   <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 uppercase mb-1">
                     <ShieldCheck className="w-3.5 h-3.5 text-[#27851B]" />
-                    Garante
+                    {listaGarantes.length === 1 ? "Garante" : `Garante ${idx + 1}`}
                   </span>
                   <p className="text-xs font-semibold text-slate-800">
-                    {cliente.garanteNombre || "Sin nombre"}
+                    {g.nombre || "Sin nombre"}
                   </p>
                   <p className="text-[11px] text-slate-600 mt-0.5">
-                    {cliente.garanteCi ? `CI: ${cliente.garanteCi}` : ""}
-                    {cliente.garanteCi && cliente.garanteTelefono ? " · " : ""}
-                    {cliente.garanteTelefono
-                      ? `Tel: ${cliente.garanteTelefono}`
-                      : ""}
+                    {g.ci ? `CI: ${g.ci}` : ""}
+                    {g.ci && g.telefono ? " · " : ""}
+                    {g.telefono ? `Tel: ${g.telefono}` : ""}
                   </p>
                 </div>
-              )}
+              ))}
             </div>
           )}
 
