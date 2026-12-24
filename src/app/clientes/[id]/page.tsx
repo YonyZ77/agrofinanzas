@@ -211,7 +211,10 @@ export default async function ClienteDetallePage({
             id: 0,
             nombre: cliente.garanteNombre || "Sin nombre",
             ci: cliente.garanteCi,
+            fechaNacimiento: null,
             telefono: cliente.garanteTelefono,
+            ciFrenteUrl: null,
+            ciDorsoUrl: null,
           },
         ]
       : [];
@@ -239,6 +242,9 @@ export default async function ClienteDetallePage({
               id: cliente.id,
               nombre: cliente.nombre,
               ci: cliente.ci,
+              fechaNacimiento: cliente.fechaNacimiento
+                ? cliente.fechaNacimiento.toISOString().slice(0, 10)
+                : null,
               codigoFacturacion: cliente.codigoFacturacion,
               telefono: cliente.telefono,
               email: cliente.email,
@@ -252,6 +258,17 @@ export default async function ClienteDetallePage({
               garanteNombre: cliente.garanteNombre,
               garanteCi: cliente.garanteCi,
               garanteTelefono: cliente.garanteTelefono,
+              garantes: cliente.garantes.map((g) => ({
+                id: g.id,
+                nombre: g.nombre,
+                ci: g.ci,
+                fechaNacimiento: g.fechaNacimiento
+                  ? g.fechaNacimiento.toISOString().slice(0, 10)
+                  : null,
+                telefono: g.telefono,
+                ciFrenteUrl: g.ciFrenteUrl,
+                ciDorsoUrl: g.ciDorsoUrl,
+              })),
               enInforconf: cliente.enInforconf,
               ciFrenteUrl: cliente.ciFrenteUrl,
               ciDorsoUrl: cliente.ciDorsoUrl,
@@ -320,6 +337,21 @@ export default async function ClienteDetallePage({
                     {cliente.ci || "No registrada"}
                   </strong>
                 </span>
+
+                {cliente.fechaNacimiento && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-[#09359A]" />
+                    Nac.:{" "}
+                    <strong className="text-slate-800">
+                      {cliente.fechaNacimiento
+                        .toISOString()
+                        .slice(0, 10)
+                        .split("-")
+                        .reverse()
+                        .join("/")}
+                    </strong>
+                  </span>
+                )}
 
                 {cliente.codigoFacturacion && (
                   <span className="inline-flex items-center gap-1.5">
