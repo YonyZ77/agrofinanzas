@@ -15,6 +15,7 @@ import { prisma } from "@/lib/prisma";
 import { formatGuaranies } from "@/lib/formatters";
 import { NuevoClienteModal } from "@/components/clientes/NuevoClienteModal";
 import { BuscadorClientes } from "@/components/clientes/BuscadorClientes";
+import { CumpleanosBotonModal } from "@/components/clientes/CumpleanosBotonModal";
 
 const POR_PAGINA = 100;
 
@@ -241,7 +242,7 @@ export default async function ClientesPage({
       {/* Buscador sin recarga de pagina */}
       <BuscadorClientes queryInicial={query} estadoFiltro={estadoFiltro} />
 
-      {/* Contador de rango, acceso discreto a Inforconf y paginacion */}
+      {/* Contador de rango, acceso discreto a Inforconf, cumpleanos y paginacion */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-1">
         <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-700">
           <Users className="w-4 h-4 text-[#09359A]" />
@@ -263,6 +264,8 @@ export default async function ClientesPage({
             <ShieldAlert className="w-3 h-3 text-amber-600" />
             Posibles Inforconf (+90d)
           </Link>
+
+          <CumpleanosBotonModal />
 
           {totalPaginas > 1 && (
             <span className="text-xs text-slate-500 font-medium">
