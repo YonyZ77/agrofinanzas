@@ -1,65 +1,29 @@
-import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
-import "./globals.css";
-import { Sidebar } from "@/components/layout/Sidebar";
-import { UIProvider } from "@/components/ui/UIProvider";
-import { PrivacidadProvider } from "@/components/ui/MontoPrivado";
-import { SplashScreen } from "@/components/ui/SplashScreen";
-import { OrientationLock } from "@/components/ui/OrientationLock";
+"use client";
 
-const inter = Inter({ subsets: ["latin"] });
+import { RotateCcw } from "lucide-react";
 
-export const metadata: Metadata = {
-  title: "Agrofinanzas - Gestión y Cobranzas",
-  description: "Sistema de gestion de creditos, ventas y cobranzas",
-  manifest: "/manifest.webmanifest",
-  icons: {
-    icon: [{ url: "/agrofinanzasicon.jpeg?v=1", type: "image/jpeg" }],
-    shortcut: ["/agrofinanzasicon.jpeg?v=1"],
-    apple: [
-      { url: "/agrofinanzasicon.jpeg?v=1", sizes: "500x500", type: "image/jpeg" },
-    ],
-  },
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: "black-translucent",
-    title: "Agrofinanzas",
-  },
-  formatDetection: {
-    telephone: false,
-  },
-};
-
-export const viewport: Viewport = {
-  themeColor: "#003B73",
-  width: "device-width",
-  initialScale: 1,
-  maximumScale: 1,
-};
-
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export function OrientationLock() {
   return (
-    <html lang="es">
-      <body
-        className={`${inter.className} bg-[#F4F8FB] text-slate-900 antialiased min-h-screen flex flex-col`}
-      >
-        <OrientationLock />
-        <SplashScreen />
-        <UIProvider>
-          <PrivacidadProvider>
-            <Sidebar />
-            <div className="md:pl-64 flex-1 flex flex-col min-w-0">
-              <main className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 lg:px-8 py-4 sm:py-6 pb-24 md:pb-8">
-                {children}
-              </main>
-            </div>
-          </PrivacidadProvider>
-        </UIProvider>
-      </body>
-    </html>
+    <div
+      className="fixed inset-0 z-[9999] hidden flex-col items-center justify-center p-6 text-center text-white [@media(orientation:landscape)_and_(max-height:600px)]:flex"
+      style={{
+        background:
+          "linear-gradient(135deg, #003B73 0%, #0058A8 60%, #006B3C 100%)",
+      }}
+    >
+      <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-white/20 bg-white/10 backdrop-blur-sm">
+        <RotateCcw className="h-8 w-8 text-[#47B527]" />
+      </div>
+
+      <h2 className="text-xl font-bold tracking-tight">
+        Gira tu teléfono
+      </h2>
+
+      <p className="mt-2 max-w-xs text-sm text-blue-100/90">
+        Agrofinanzas está diseñado para usarse en{" "}
+        <strong className="text-white">posición vertical</strong>. Por favor,
+        rota el dispositivo para continuar.
+      </p>
+    </div>
   );
 }
