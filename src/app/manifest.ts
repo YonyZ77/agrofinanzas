@@ -2,24 +2,24 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "FinanPy - Cobranza Digital",
-    short_name: "FinanPy",
+    name: "Agrofinanzas - Gestión y Cobranzas",
+    short_name: "Agrofinanzas",
     description: "Sistema de gestion de clientes, creditos y cobranzas",
     start_url: "/",
     display: "standalone",
-    background_color: "#061B49",
-    theme_color: "#061B49",
+    background_color: "#003B73",
+    theme_color: "#003B73",
     icons: [
       {
-        src: "/logo-finanpy.png?v=3",
+        src: "/agrofinanzasicon.jpeg?v=1",
         sizes: "500x500",
-        type: "image/png",
+        type: "image/jpeg",
         purpose: "any",
       },
       {
-        src: "/logo-finanpy.png?v=3",
+        src: "/agrofinanzasicon.jpeg?v=1",
         sizes: "500x500",
-        type: "image/png",
+        type: "image/jpeg",
         purpose: "maskable",
       },
     ],
