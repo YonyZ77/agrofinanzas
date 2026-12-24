@@ -10,6 +10,7 @@ import {
   MessageCircle,
   CheckCircle2,
   Clock,
+  ShieldAlert,
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { formatGuaranies } from "@/lib/formatters";
@@ -256,7 +257,7 @@ export default async function ClientesPage({
         </button>
       </form>
 
-      {/* Contador de rango y paginacion */}
+      {/* Contador de rango, acceso discreto a Inforconf y paginacion */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-1">
         <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-700">
           <Users className="w-4 h-4 text-[#09359A]" />
@@ -270,7 +271,15 @@ export default async function ClientesPage({
           </span>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/inforconf"
+            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-amber-700 bg-amber-50/80 border border-amber-200/80 rounded-lg hover:bg-amber-100 transition-colors"
+          >
+            <ShieldAlert className="w-3 h-3 text-amber-600" />
+            Posibles Inforconf (+90d)
+          </Link>
+
           {totalPaginas > 1 && (
             <span className="text-xs text-slate-500 font-medium">
               Pagina {paginaSegura} de {totalPaginas}
@@ -372,8 +381,6 @@ export default async function ClientesPage({
                       <MessageCircle className="w-4 h-4" />
                     </a>
                   )}
-
-                  
 
                   <Link
                     href={`/clientes/${c.id}`}

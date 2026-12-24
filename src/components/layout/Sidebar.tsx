@@ -8,7 +8,6 @@ import {
   Wallet,
   CalendarClock,
   BarChart3,
-  ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
 import { LogoutButton } from "./LogoutButton";
@@ -39,11 +38,6 @@ const navItems = [
     href: "/reportes",
     label: "Reportes",
     icon: BarChart3,
-  },
-  {
-    href: "/inforconf",
-    label: "Inforconf (+90d)",
-    icon: ShieldAlert,
   },
   {
     href: "/auditoria",
@@ -118,11 +112,7 @@ export function Sidebar() {
               >
                 <Icon
                   className={`w-4 h-4 shrink-0 ${
-                    activo
-                      ? "text-white"
-                      : item.href === "/inforconf"
-                      ? "text-amber-300"
-                      : "text-[#47B527]"
+                    activo ? "text-white" : "text-[#47B527]"
                   }`}
                 />
                 {item.label}
