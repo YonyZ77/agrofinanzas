@@ -121,6 +121,42 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // 1. Validar si ya existe un cliente con la misma CI
+    if (ci) {
+      const existentePorCi = await prisma.cliente.findFirst({
+        where: { ci },
+        select: { id: true, nombre: true, ci: true },
+      });
+
+      if (existentePorCi) {
+        return NextResponse.json(
+          {
+            error: `Ya existe un cliente registrado con la CI ${ci}: ${existentePorCi.nombre} (ID #${existentePorCi.id}).`,
+            clienteId: existentePorCi.id,
+          },
+          { status: 409 }
+        );
+      }
+    } else {
+      // 2. Si no cargó CI, validar si ya existe exactamente el mismo nombre
+      const existentePorNombre = await prisma.cliente.findFirst({
+        where: {
+          nombre: { equals: nombre, mode: "insensitive" },
+        },
+        select: { id: true, nombre: true },
+      });
+
+      if (existentePorNombre) {
+        return NextResponse.json(
+          {
+            error: `Ya existe un cliente con el nombre "${existentePorNombre.nombre}" (ID #${existentePorNombre.id}). Si es otra persona, agrega su número de CI.`,
+            clienteId: existentePorNombre.id,
+          },
+          { status: 409 }
+        );
+      }
+    }
+
     // Procesar garantes (array nuevo o fallback a campos legacy)
     let garantes = normalizarGarantes(body?.garantes);
     if (garantes.length === 0) {

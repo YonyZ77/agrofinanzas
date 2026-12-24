@@ -305,6 +305,26 @@ export async function PATCH(
           : null
         : anterior.ci;
 
+    // Validar que la CI no pertenezca a otro cliente distinto
+    if (ci) {
+      const duplicado = await prisma.cliente.findFirst({
+        where: {
+          ci,
+          id: { not: clienteId },
+        },
+        select: { id: true, nombre: true },
+      });
+
+      if (duplicado) {
+        return NextResponse.json(
+          {
+            error: `La CI ${ci} ya está asignada a ${duplicado.nombre} (ID #${duplicado.id}).`,
+          },
+          { status: 409 }
+        );
+      }
+    }
+
     const fechaNacimiento = optFecha(
       body,
       "fechaNacimiento",
