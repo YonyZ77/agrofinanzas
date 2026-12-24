@@ -20,6 +20,14 @@ const POR_PAGINA = 100;
 
 type FiltroEstado = "TODOS" | "ACTIVOS" | "AL_DIA";
 
+function normalizarTexto(texto: string | null | undefined): string {
+  return (texto ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
 export default async function ClientesPage({
   searchParams,
 }: {
@@ -27,6 +35,7 @@ export default async function ClientesPage({
 }) {
   const params = await searchParams;
   const query = (params.q || "").trim();
+  const queryNorm = normalizarTexto(query);
   const estadoRaw = (params.estado || "ACTIVOS").toUpperCase();
   const estadoFiltro: FiltroEstado =
     estadoRaw === "TODOS" || estadoRaw === "AL_DIA" ? estadoRaw : "ACTIVOS";
@@ -35,19 +44,7 @@ export default async function ClientesPage({
   const paginaActual =
     Number.isFinite(pageParsed) && pageParsed > 0 ? pageParsed : 1;
 
-  const whereBusqueda: any = query
-    ? {
-        OR: [
-          { nombre: { contains: query, mode: "insensitive" } },
-          { ci: { contains: query, mode: "insensitive" } },
-          { telefono: { contains: query, mode: "insensitive" } },
-          { direccion: { contains: query, mode: "insensitive" } },
-        ],
-      }
-    : {};
-
-  const clientesBase = await prisma.cliente.findMany({
-    where: whereBusqueda,
+  const clientesDb = await prisma.cliente.findMany({
     orderBy: [{ nombre: "asc" }],
     select: {
       id: true,
@@ -67,6 +64,18 @@ export default async function ClientesPage({
       },
     },
   });
+
+  // Filtrado en JS ignorando acentos y mayusculas
+  const clientesBase = queryNorm
+    ? clientesDb.filter((c) => {
+        return (
+          normalizarTexto(c.nombre).includes(queryNorm) ||
+          normalizarTexto(c.ci).includes(queryNorm) ||
+          normalizarTexto(c.telefono).includes(queryNorm) ||
+          normalizarTexto(c.direccion).includes(queryNorm)
+        );
+      })
+    : clientesDb;
 
   const clientesClasificados = clientesBase.map((c) => {
     let totalComprado = 0;
