@@ -17,12 +17,27 @@ import {
 } from "lucide-react";
 import { useUI } from "@/components/ui/UIProvider";
 import { CustomSelect } from "@/components/ui/CustomSelect";
-import { DocumentosClienteUploader } from "./DocumentosClienteUploader";
+import {
+  DocumentosClienteUploader,
+  DocumentosGaranteUploader,
+} from "./DocumentosClienteUploader";
 
 interface GaranteItem {
   nombre: string;
   ci: string;
   telefono: string;
+  ciFrenteUrl: string | null;
+  ciDorsoUrl: string | null;
+}
+
+function crearGaranteVacio(): GaranteItem {
+  return {
+    nombre: "",
+    ci: "",
+    telefono: "",
+    ciFrenteUrl: null,
+    ciDorsoUrl: null,
+  };
 }
 
 export function NuevoClienteModal() {
@@ -43,7 +58,7 @@ export function NuevoClienteModal() {
   const [lugarTrabajo, setLugarTrabajo] = useState("");
   const [referencias, setReferencias] = useState("");
   const [garantes, setGarantes] = useState<GaranteItem[]>([
-    { nombre: "", ci: "", telefono: "" },
+    crearGaranteVacio(),
   ]);
   const [ciFrenteUrl, setCiFrenteUrl] = useState<string | null>(null);
   const [ciDorsoUrl, setCiDorsoUrl] = useState<string | null>(null);
@@ -51,14 +66,43 @@ export function NuevoClienteModal() {
   const [estadoActivo, setEstadoActivo] = useState("true");
   const [guardando, setGuardando] = useState(false);
   const [leyendoCedula, setLeyendoCedula] = useState(false);
+  const [leyendoGaranteIdx, setLeyendoGaranteIdx] = useState<number | null>(
+    null
+  );
 
-  // Bloquea el scroll de la página de atrás mientras el modal está abierto
+  // Bloquea completamente el scroll de la página de atrás en móvil y PC
   useEffect(() => {
     if (!abierto) return;
-    const overflowAnterior = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+
+    const scrollY = window.scrollY;
+    const html = document.documentElement;
+    const body = document.body;
+
+    const prevHtmlOverflow = html.style.overflow;
+    const prevBodyPosition = body.style.position;
+    const prevBodyTop = body.style.top;
+    const prevBodyLeft = body.style.left;
+    const prevBodyRight = body.style.right;
+    const prevBodyWidth = body.style.width;
+    const prevBodyOverflow = body.style.overflow;
+
+    html.style.overflow = "hidden";
+    body.style.position = "fixed";
+    body.style.top = `-${scrollY}px`;
+    body.style.left = "0";
+    body.style.right = "0";
+    body.style.width = "100%";
+    body.style.overflow = "hidden";
+
     return () => {
-      document.body.style.overflow = overflowAnterior;
+      html.style.overflow = prevHtmlOverflow;
+      body.style.position = prevBodyPosition;
+      body.style.top = prevBodyTop;
+      body.style.left = prevBodyLeft;
+      body.style.right = prevBodyRight;
+      body.style.width = prevBodyWidth;
+      body.style.overflow = prevBodyOverflow;
+      window.scrollTo(0, scrollY);
     };
   }, [abierto]);
 
@@ -75,7 +119,7 @@ export function NuevoClienteModal() {
     setMapsUrl("");
     setLugarTrabajo("");
     setReferencias("");
-    setGarantes([{ nombre: "", ci: "", telefono: "" }]);
+    setGarantes([crearGaranteVacio()]);
     setCiFrenteUrl(null);
     setCiDorsoUrl(null);
     setCasaFotoUrl(null);
@@ -141,10 +185,73 @@ export function NuevoClienteModal() {
     }
   };
 
-  const actualizarGarante = (
+  const handleLeerCedulaGarante = async (idx: number) => {
+    const garante = garantes[idx];
+    if (!garante?.ciFrenteUrl && !garante?.ciDorsoUrl) {
+      toast.warning(
+        "Falta la foto",
+        "Sube primero la foto del frente de la cédula del garante."
+      );
+      return;
+    }
+
+    setLeyendoGaranteIdx(idx);
+    try {
+      const res = await fetch("/api/clientes/leer-cedula", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ciFrenteUrl: garante.ciFrenteUrl,
+          ciDorsoUrl: garante.ciDorsoUrl,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(
+          "No se pudo leer la cédula",
+          data.error || "Intenta con una foto más nítida."
+        );
+        return;
+      }
+
+      let camposCompletados = 0;
+      if (data.nombre) camposCompletados++;
+      if (data.ci) camposCompletados++;
+
+      setGarantes((prev) =>
+        prev.map((g, i) => {
+          if (i !== idx) return g;
+          return {
+            ...g,
+            nombre: data.nombre || g.nombre,
+            ci: data.ci || g.ci,
+          };
+        })
+      );
+
+      if (camposCompletados > 0) {
+        toast.success(
+          `Garante #${idx + 1} completado`,
+          "Revisa el nombre y la CI extraídos antes de guardar."
+        );
+      } else {
+        toast.warning(
+          "Sin datos legibles",
+          "No se encontraron datos claros en la foto."
+        );
+      }
+    } catch {
+      toast.error("Error de red", "No se pudo conectar con el servidor.");
+    } finally {
+      setLeyendoGaranteIdx(null);
+    }
+  };
+
+  const actualizarGarante = <K extends keyof GaranteItem>(
     idx: number,
-    campo: keyof GaranteItem,
-    valor: string
+    campo: K,
+    valor: GaranteItem[K]
   ) => {
     setGarantes((prev) =>
       prev.map((g, i) => (i === idx ? { ...g, [campo]: valor } : g))
@@ -152,12 +259,12 @@ export function NuevoClienteModal() {
   };
 
   const agregarGarante = () => {
-    setGarantes((prev) => [...prev, { nombre: "", ci: "", telefono: "" }]);
+    setGarantes((prev) => [...prev, crearGaranteVacio()]);
   };
 
   const quitarGarante = (idx: number) => {
     setGarantes((prev) => {
-      if (prev.length === 1) return [{ nombre: "", ci: "", telefono: "" }];
+      if (prev.length === 1) return [crearGaranteVacio()];
       return prev.filter((_, i) => i !== idx);
     });
   };
@@ -179,6 +286,8 @@ export function NuevoClienteModal() {
         nombre: g.nombre.trim(),
         ci: g.ci.replace(/[^\d]/g, "").trim() || null,
         telefono: g.telefono.trim() || null,
+        ciFrenteUrl: g.ciFrenteUrl,
+        ciDorsoUrl: g.ciDorsoUrl,
       }))
       .filter((g) => g.nombre.length > 0);
 
@@ -254,11 +363,11 @@ export function NuevoClienteModal() {
       </button>
 
       {abierto && (
-        <div className="fixed inset-0 z-50 bg-[#001F3F]/75 flex items-end sm:items-center justify-center p-0 sm:p-4 text-slate-900 overflow-hidden">
+        <div className="fixed inset-0 z-50 bg-[#001F3F]/75 flex items-end sm:items-center justify-center p-0 sm:p-4 text-slate-900 overflow-hidden touch-none">
           <div className="w-full sm:max-w-2xl bg-white text-slate-900 rounded-t-2xl sm:rounded-2xl border border-slate-200 shadow-2xl overflow-hidden text-left max-h-[92dvh] flex flex-col">
             {/* Encabezado Agrofinanzas */}
             <div
-              className="px-4 sm:px-5 py-3.5 sm:py-4 text-white flex items-center justify-between shrink-0"
+              className="px-4 sm:px-5 py-3.5 sm:py-4 text-white flex items-center justify-between shrink-0 touch-none"
               style={{
                 background:
                   "linear-gradient(120deg, #003B73 0%, #0058A8 58%, #006B3C 100%)",
@@ -266,6 +375,7 @@ export function NuevoClienteModal() {
             >
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-xl bg-white p-1.5 flex items-center justify-center shadow-sm shrink-0">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src="/agrofinanzasicon.jpeg?v=1"
                     alt="Agrofinanzas"
@@ -296,7 +406,7 @@ export function NuevoClienteModal() {
               className="flex-1 flex flex-col min-h-0"
             >
               {/* Cuerpo scrollable aislado */}
-              <div className="flex-1 p-4 sm:p-5 space-y-4 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch]">
+              <div className="flex-1 p-4 sm:p-5 space-y-4 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch]">
                 {/* 1. Identidad + Fotos de cédula juntas */}
                 <div className={cardClass}>
                   <div className="flex items-center justify-between gap-2">
@@ -309,7 +419,6 @@ export function NuevoClienteModal() {
                     </span>
                   </div>
 
-                  {/* Carga de imágenes arriba de Nombre y CI */}
                   <div className="space-y-2.5">
                     <DocumentosClienteUploader
                       ciFrenteUrl={ciFrenteUrl}
@@ -343,7 +452,6 @@ export function NuevoClienteModal() {
                     )}
                   </div>
 
-                  {/* Nombre y CI inmediatamente debajo para verificar */}
                   <div className="pt-2 border-t border-[#003B73]/10 space-y-3">
                     <div>
                       <label className={labelClass}>Nombre Completo *</label>
@@ -531,7 +639,7 @@ export function NuevoClienteModal() {
                   </div>
                 </div>
 
-                {/* 5. Múltiples Garantes */}
+                {/* 5. Múltiples Garantes con fotos guardadas y Escaneo IA */}
                 <div className={cardClass}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#003B73]">
@@ -549,82 +657,125 @@ export function NuevoClienteModal() {
                   </div>
 
                   <div className="space-y-3">
-                    {garantes.map((g, idx) => (
-                      <div
-                        key={idx}
-                        className="p-3 bg-white rounded-xl border border-slate-200 space-y-3"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-bold text-[#003B73]/70 uppercase">
-                            Garante #{idx + 1}
-                          </span>
-                          {(garantes.length > 1 ||
-                            g.nombre ||
-                            g.ci ||
-                            g.telefono) && (
+                    {garantes.map((g, idx) => {
+                      const escaneandoEste = leyendoGaranteIdx === idx;
+                      return (
+                        <div
+                          key={idx}
+                          className="p-3 bg-white rounded-xl border border-slate-200 space-y-3"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-bold text-[#003B73]/70 uppercase">
+                              Garante #{idx + 1}
+                            </span>
+
+                            {(garantes.length > 1 ||
+                              g.nombre ||
+                              g.ci ||
+                              g.telefono ||
+                              g.ciFrenteUrl ||
+                              g.ciDorsoUrl) && (
+                              <button
+                                type="button"
+                                onClick={() => quitarGarante(idx)}
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 hover:text-rose-700"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                Quitar
+                              </button>
+                            )}
+                          </div>
+
+                          <DocumentosGaranteUploader
+                            ciFrenteUrl={g.ciFrenteUrl}
+                            ciDorsoUrl={g.ciDorsoUrl}
+                            onChangeFrente={(url) =>
+                              actualizarGarante(idx, "ciFrenteUrl", url)
+                            }
+                            onChangeDorso={(url) =>
+                              actualizarGarante(idx, "ciDorsoUrl", url)
+                            }
+                            onError={(msg) =>
+                              toast.error("Error al subir foto", msg)
+                            }
+                          />
+
+                          {(g.ciFrenteUrl || g.ciDorsoUrl) && (
                             <button
                               type="button"
-                              onClick={() => quitarGarante(idx)}
-                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 hover:text-rose-700"
+                              onClick={() => handleLeerCedulaGarante(idx)}
+                              disabled={escaneandoEste}
+                              className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-bold text-[#003B73] bg-[#F4F8FB] border border-[#0058A8]/35 rounded-xl hover:bg-blue-50 transition-colors disabled:opacity-60"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
-                              Quitar
+                              {escaneandoEste ? (
+                                <>
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0058A8]" />
+                                  <span>Leyendo cédula del garante...</span>
+                                </>
+                              ) : (
+                                <>
+                                  <ScanText className="w-3.5 h-3.5 text-[#0058A8]" />
+                                  <span>
+                                    Autocompletar nombre y CI desde la foto
+                                  </span>
+                                </>
+                              )}
                             </button>
                           )}
-                        </div>
-
-                        <div>
-                          <label className={labelClass}>
-                            Nombre Completo del Garante
-                          </label>
-                          <input
-                            type="text"
-                            value={g.nombre}
-                            onChange={(e) =>
-                              actualizarGarante(idx, "nombre", e.target.value)
-                            }
-                            placeholder="Nombre y apellido"
-                            className={inputClass}
-                          />
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          <div>
-                            <label className={labelClass}>CI Garante</label>
-                            <input
-                              type="text"
-                              inputMode="numeric"
-                              value={g.ci}
-                              onChange={(e) =>
-                                actualizarGarante(idx, "ci", e.target.value)
-                              }
-                              placeholder="Ej: 4123456"
-                              className={inputClass}
-                            />
-                          </div>
 
                           <div>
                             <label className={labelClass}>
-                              Teléfono Garante
+                              Nombre Completo del Garante
                             </label>
                             <input
-                              type="tel"
-                              inputMode="tel"
-                              value={g.telefono}
+                              type="text"
+                              value={g.nombre}
                               onChange={(e) =>
-                                actualizarGarante(
-                                  idx,
-                                  "telefono",
-                                  e.target.value
-                                )
+                                actualizarGarante(idx, "nombre", e.target.value)
                               }
-                              placeholder="Ej: 0981 123 456"
+                              placeholder="Nombre y apellido"
                               className={inputClass}
                             />
                           </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                              <label className={labelClass}>CI Garante</label>
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                value={g.ci}
+                                onChange={(e) =>
+                                  actualizarGarante(idx, "ci", e.target.value)
+                                }
+                                placeholder="Ej: 4123456"
+                                className={inputClass}
+                              />
+                            </div>
+
+                            <div>
+                              <label className={labelClass}>
+                                Teléfono Garante
+                              </label>
+                              <input
+                                type="tel"
+                                inputMode="tel"
+                                value={g.telefono}
+                                onChange={(e) =>
+                                  actualizarGarante(
+                                    idx,
+                                    "telefono",
+                                    e.target.value
+                                  )
+                                }
+                                placeholder="Ej: 0981 123 456"
+                                className={inputClass}
+                              />
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -651,7 +802,7 @@ export function NuevoClienteModal() {
               </div>
 
               {/* Footer fijo para guardar siempre a mano */}
-              <div className="px-4 sm:px-5 py-3 bg-white border-t border-slate-200 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 shrink-0">
+              <div className="px-4 sm:px-5 py-3 bg-white border-t border-slate-200 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 shrink-0 touch-none">
                 <button
                   type="button"
                   onClick={() => setAbierto(false)}

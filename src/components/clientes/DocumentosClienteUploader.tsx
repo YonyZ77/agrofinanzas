@@ -13,7 +13,19 @@ interface Props {
   onError?: (msg: string) => void;
 }
 
-async function comprimirImagen(file: File, maxAncho = 1280, calidad = 0.78): Promise<File> {
+interface GaranteProps {
+  ciFrenteUrl: string | null;
+  ciDorsoUrl: string | null;
+  onChangeFrente: (url: string | null) => void;
+  onChangeDorso: (url: string | null) => void;
+  onError?: (msg: string) => void;
+}
+
+async function comprimirImagen(
+  file: File,
+  maxAncho = 1280,
+  calidad = 0.78
+): Promise<File> {
   if (!file.type.startsWith("image/")) return file;
 
   return new Promise((resolve) => {
@@ -42,7 +54,11 @@ async function comprimirImagen(file: File, maxAncho = 1280, calidad = 0.78): Pro
             resolve(file);
             return;
           }
-          resolve(new File([blob], file.name.replace(/\.[^.]+$/, ".jpg"), { type: "image/jpeg" }));
+          resolve(
+            new File([blob], file.name.replace(/\.[^.]+$/, ".jpg"), {
+              type: "image/jpeg",
+            })
+          );
         },
         "image/jpeg",
         calidad
@@ -124,7 +140,7 @@ function SlotFoto({
 
       {subiendo ? (
         <div className="h-24 rounded-lg border border-dashed border-slate-300 bg-white flex flex-col items-center justify-center gap-1 text-slate-500">
-          <Loader2 className="w-5 h-5 animate-spin text-[#09359A]" />
+          <Loader2 className="w-5 h-5 animate-spin text-[#0058A8]" />
           <span className="text-[11px]">Subiendo...</span>
         </div>
       ) : url ? (
@@ -147,8 +163,8 @@ function SlotFoto({
           />
         </label>
       ) : (
-        <label className="h-24 rounded-lg border border-dashed border-slate-300 bg-white hover:border-[#09359A] hover:bg-blue-50/30 transition-colors cursor-pointer flex flex-col items-center justify-center gap-1 text-slate-500">
-          <ImageIcon className="w-5 h-5 text-[#09359A]" />
+        <label className="h-24 rounded-lg border border-dashed border-slate-300 bg-white hover:border-[#0058A8] hover:bg-blue-50/30 transition-colors cursor-pointer flex flex-col items-center justify-center gap-1 text-slate-500">
+          <ImageIcon className="w-5 h-5 text-[#0058A8]" />
           <span className="text-[11px] font-medium text-center px-1">
             Subir foto
           </span>
@@ -201,6 +217,33 @@ export function DocumentosClienteUploader({
           onError={onError}
         />
       </div>
+    </div>
+  );
+}
+
+export function DocumentosGaranteUploader({
+  ciFrenteUrl,
+  ciDorsoUrl,
+  onChangeFrente,
+  onChangeDorso,
+  onError,
+}: GaranteProps) {
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <SlotFoto
+        titulo="CI Frente"
+        tipo="garante_ci_frente"
+        url={ciFrenteUrl}
+        onChange={onChangeFrente}
+        onError={onError}
+      />
+      <SlotFoto
+        titulo="CI Dorso"
+        tipo="garante_ci_dorso"
+        url={ciDorsoUrl}
+        onChange={onChangeDorso}
+        onError={onError}
+      />
     </div>
   );
 }

@@ -49,13 +49,15 @@ model Cliente {
 }
 
 model Garante {
-  id        Int      @id @default(autoincrement())
-  clienteId Int
-  cliente   Cliente  @relation(fields: [clienteId], references: [id], onDelete: Cascade)
-  nombre    String
-  ci        String?
-  telefono  String?
-  creadoEn  DateTime @default(now())
+  id          Int      @id @default(autoincrement())
+  clienteId   Int
+  cliente     Cliente  @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  nombre      String
+  ci          String?
+  telefono    String?
+  ciFrenteUrl String?
+  ciDorsoUrl  String?
+  creadoEn    DateTime @default(now())
 
   @@index([clienteId])
 }

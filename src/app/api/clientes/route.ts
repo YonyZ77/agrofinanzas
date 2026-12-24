@@ -13,18 +13,25 @@ interface GaranteInput {
   nombre: string;
   ci: string | null;
   telefono: string | null;
+  ciFrenteUrl: string | null;
+  ciDorsoUrl: string | null;
 }
 
 function normalizarGarantes(raw: unknown): GaranteInput[] {
   if (!Array.isArray(raw)) return [];
   return raw
-    .map((g) => ({
-      nombre: String((g as Record<string, unknown>)?.nombre ?? "").trim(),
-      ci: (g as Record<string, unknown>)?.ci
-        ? String((g as Record<string, unknown>).ci).replace(/[^\d]/g, "").trim() || null
-        : null,
-      telefono: strOrNull((g as Record<string, unknown>)?.telefono),
-    }))
+    .map((g) => {
+      const obj = g as Record<string, unknown>;
+      return {
+        nombre: String(obj?.nombre ?? "").trim(),
+        ci: obj?.ci
+          ? String(obj.ci).replace(/[^\d]/g, "").trim() || null
+          : null,
+        telefono: strOrNull(obj?.telefono),
+        ciFrenteUrl: strOrNull(obj?.ciFrenteUrl),
+        ciDorsoUrl: strOrNull(obj?.ciDorsoUrl),
+      };
+    })
     .filter((g) => g.nombre.length > 0);
 }
 
@@ -113,6 +120,8 @@ export async function POST(req: NextRequest) {
               ? String(body.garanteCi).replace(/[^\d]/g, "").trim() || null
               : null,
             telefono: strOrNull(body?.garanteTelefono),
+            ciFrenteUrl: null,
+            ciDorsoUrl: null,
           },
         ];
       }
@@ -145,6 +154,8 @@ export async function POST(req: NextRequest) {
                     nombre: g.nombre,
                     ci: g.ci,
                     telefono: g.telefono,
+                    ciFrenteUrl: g.ciFrenteUrl,
+                    ciDorsoUrl: g.ciDorsoUrl,
                   })),
                 }
               : undefined,
@@ -160,13 +171,17 @@ export async function POST(req: NextRequest) {
       });
 
       const tieneDocs = [ciFrenteUrl, ciDorsoUrl, casaFotoUrl].filter(Boolean).length;
+      const docsGarantes = garantes.reduce(
+        (acc, g) => acc + [g.ciFrenteUrl, g.ciDorsoUrl].filter(Boolean).length,
+        0
+      );
 
       await registrarAuditoria({
         usuario: sesion.usuario,
         accion: "CREAR_CLIENTE",
         entidad: "CLIENTE",
         entidadId: nuevoCliente.id,
-        descripcion: `Cliente registrado: ${nuevoCliente.nombre} (CI: ${nuevoCliente.ci || "Sin CI"}, ${tieneDocs} foto${tieneDocs === 1 ? "" : "s"}, ${garantes.length} garante${garantes.length === 1 ? "" : "s"}).`,
+        descripcion: `Cliente registrado: ${nuevoCliente.nombre} (CI: ${nuevoCliente.ci || "Sin CI"}, ${tieneDocs} foto${tieneDocs === 1 ? "" : "s"}, ${garantes.length} garante${garantes.length === 1 ? "" : "s"}${docsGarantes > 0 ? `, ${docsGarantes} foto${docsGarantes === 1 ? "" : "s"} de garante` : ""}).`,
         detalle: {
           clienteCreado: nuevoCliente,
         },
