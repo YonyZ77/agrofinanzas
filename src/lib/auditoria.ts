@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 
-export const AUDITORIA_COOKIE_NAME = "finanpy_auditoria_unlock";
+export const AUDITORIA_COOKIE_NAME = "agrofinanzas_auditoria_unlock";
 
 export type AccionAuditoria =
   | "REGISTRAR_COBRO"

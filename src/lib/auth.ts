@@ -1,6 +1,6 @@
 const encoder = new TextEncoder();
 
-export const SESSION_COOKIE_NAME = "finanpy_session";
+export const SESSION_COOKIE_NAME = "agrofinanzas_session";
 export const SESSION_MAX_AGE = 60 * 60 * 24 * 7; // 7 dias
 
 function getSecret(): string {
@@ -9,7 +9,7 @@ function getSecret(): string {
     if (process.env.NODE_ENV === "production") {
       throw new Error("AUTH_SECRET no configurado o demasiado corto en produccion.");
     }
-    return "finanpy_solo_desarrollo_local_minimo_32_caracteres";
+    return "agrofinanzas_solo_desarrollo_local_minimo_32_caracteres";
   }
   return secret;
 }
