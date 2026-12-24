@@ -1,8 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   Users,
@@ -51,15 +50,6 @@ const mobileBottomItems = navItems.slice(0, 5);
 
 export function Sidebar() {
   const pathname = usePathname();
-  const router = useRouter();
-
-  const navRef = useRef<HTMLElement | null>(null);
-  const draggingRef = useRef(false);
-  const activeIdxRef = useRef<number | null>(null);
-
-  const [dragX, setDragX] = useState<number | null>(null);
-  const [navWidth, setNavWidth] = useState(0);
-  const [activeDragIdx, setActiveDragIdx] = useState<number | null>(null);
 
   if (pathname.startsWith("/login")) {
     return null;
@@ -77,99 +67,6 @@ export function Sidebar() {
         keepalive: true,
       }).catch(() => {});
     }
-  };
-
-  const calcularIndice = (clientX: number) => {
-    const rect = navRef.current?.getBoundingClientRect();
-    if (!rect || rect.width === 0) return { x: 0, width: 0, idx: 0 };
-
-    const x = Math.max(0, Math.min(rect.width, clientX - rect.left));
-    const idx = Math.min(
-      mobileBottomItems.length - 1,
-      Math.max(0, Math.floor((x / rect.width) * mobileBottomItems.length))
-    );
-
-    return { x, width: rect.width, idx };
-  };
-
-  const handlePointerDown = (e: React.PointerEvent<HTMLElement>) => {
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {}
-
-    const { x, width, idx } = calcularIndice(e.clientX);
-    draggingRef.current = true;
-    activeIdxRef.current = idx;
-    setNavWidth(width);
-    setDragX(x);
-    setActiveDragIdx(idx);
-  };
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {
-    if (!draggingRef.current) return;
-    const { x, width, idx } = calcularIndice(e.clientX);
-    setNavWidth(width);
-    setDragX(x);
-
-    if (idx !== activeIdxRef.current) {
-      activeIdxRef.current = idx;
-      setActiveDragIdx(idx);
-      if (typeof navigator !== "undefined" && "vibrate" in navigator) {
-        navigator.vibrate(8);
-      }
-    }
-  };
-
-  const finalizarGesto = (
-    navegar: boolean,
-    e?: React.PointerEvent<HTMLElement>
-  ) => {
-    if (e) {
-      try {
-        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-          e.currentTarget.releasePointerCapture(e.pointerId);
-        }
-      } catch {}
-    }
-
-    const idxFinal =
-      e && navegar ? calcularIndice(e.clientX).idx : activeIdxRef.current;
-
-    draggingRef.current = false;
-    activeIdxRef.current = null;
-    setDragX(null);
-    setActiveDragIdx(null);
-
-    if (navegar && idxFinal !== null) {
-      const destino = mobileBottomItems[idxFinal];
-      if (destino && destino.href !== pathname) {
-        manejarSalidaAuditoria(destino.href);
-        router.push(destino.href);
-      }
-    }
-  };
-
-  const getMagnification = (idx: number) => {
-    if (dragX === null || navWidth === 0) {
-      return { scale: 1, lift: 0 };
-    }
-
-    const itemWidth = navWidth / mobileBottomItems.length;
-    const itemCenter = itemWidth * idx + itemWidth / 2;
-    const distance = Math.abs(dragX - itemCenter);
-    const maxDistance = itemWidth * 1.35;
-
-    if (distance >= maxDistance) {
-      return { scale: 1, lift: 0 };
-    }
-
-    const ratio = 1 - distance / maxDistance;
-    const eased = ratio * ratio;
-
-    return {
-      scale: 1 + eased * 0.35,
-      lift: eased * 10,
-    };
   };
 
   return (
@@ -267,64 +164,41 @@ export function Sidebar() {
         </div>
       </header>
 
-      {/* Navegacion inferior scrubbable (efecto Dock) en Movil */}
-      <nav
-        ref={navRef}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={(e) => finalizarGesto(true, e)}
-        onPointerCancel={(e) => finalizarGesto(false, e)}
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 grid grid-cols-5 h-16 shadow-lg touch-none select-none overflow-visible"
-      >
-        {mobileBottomItems.map((item, idx) => {
+      {/* Navegacion inferior fija en Movil (5 pestanas) */}
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 grid grid-cols-5 h-16 shadow-lg">
+        {mobileBottomItems.map((item) => {
           const Icon = item.icon;
-          const esRutaActual =
+          const activo =
             item.href === "/"
               ? pathname === "/"
               : pathname.startsWith(item.href);
-          const resaltado =
-            activeDragIdx !== null ? activeDragIdx === idx : esRutaActual;
-          const { scale, lift } = getMagnification(idx);
 
           return (
-            <button
+            <Link
               key={item.href}
-              type="button"
-              aria-label={item.label}
-              className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold outline-none ${
-                resaltado ? "text-[#0058A8]" : "text-slate-500"
+              href={item.href}
+              onClick={() => manejarSalidaAuditoria(item.href)}
+              className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${
+                activo ? "text-[#0058A8]" : "text-slate-500 hover:text-slate-900"
               }`}
             >
               <div
-                className="flex flex-col items-center justify-center gap-0.5 will-change-transform"
-                style={{
-                  transform: `translateY(-${lift}px) scale(${scale})`,
-                  transition:
-                    dragX === null
-                      ? "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)"
-                      : "transform 60ms linear",
-                }}
+                className={`p-1.5 rounded-lg ${
+                  activo ? "text-white shadow-sm" : ""
+                }`}
+                style={
+                  activo
+                    ? {
+                        background:
+                          "linear-gradient(45deg, #0058A8 0%, #47B527 100%)",
+                      }
+                    : undefined
+                }
               >
-                <div
-                  className={`p-1.5 rounded-xl ${
-                    resaltado ? "text-white shadow-md" : ""
-                  }`}
-                  style={
-                    resaltado
-                      ? {
-                          background:
-                            "linear-gradient(45deg, #0058A8 0%, #47B527 100%)",
-                        }
-                      : undefined
-                  }
-                >
-                  <Icon className="w-4 h-4" />
-                </div>
-                <span className={resaltado ? "font-bold" : ""}>
-                  {item.label}
-                </span>
+                <Icon className="w-4 h-4" />
               </div>
-            </button>
+              <span>{item.label}</span>
+            </Link>
           );
         })}
       </nav>
