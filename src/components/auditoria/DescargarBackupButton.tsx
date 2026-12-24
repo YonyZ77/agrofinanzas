@@ -40,7 +40,7 @@ export function DescargarBackupButton() {
       const a = document.createElement("a");
       const fecha = new Date().toISOString().slice(0, 10);
       a.href = url;
-      a.download = `finanpy_backup_${fecha}.zip`;
+      a.download = `agrofinanzas_backup_${fecha}.zip`;
       document.body.appendChild(a);
       a.click();
       a.remove();

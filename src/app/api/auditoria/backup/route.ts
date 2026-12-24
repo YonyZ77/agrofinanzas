@@ -36,6 +36,7 @@ export async function GET() {
     const [
       modalidades,
       clientes,
+      garantes,
       cobranzas,
       cobros,
       historialModalidad,
@@ -43,6 +44,7 @@ export async function GET() {
     ] = await Promise.all([
       prisma.modalidadPago.findMany({ orderBy: { id: "asc" } }),
       prisma.cliente.findMany({ orderBy: { id: "asc" } }),
+      prisma.garante.findMany({ orderBy: { id: "asc" } }),
       prisma.cobranza.findMany({ orderBy: { id: "asc" } }),
       prisma.cobro.findMany({ orderBy: { id: "asc" } }),
       prisma.historialModalidad.findMany({ orderBy: { id: "asc" } }),
@@ -140,10 +142,11 @@ export async function GET() {
     }
 
     const payloadBackup = {
-      version: "2.0",
+      version: "2.1",
       exportadoEn: new Date().toISOString(),
       resumen: {
         clientes: clientes.length,
+        garantes: garantes.length,
         cobranzas: cobranzas.length,
         cobros: cobros.length,
         imagenesEmpaquetadas: tareasImagenes.length - erroresDescarga.length,
@@ -153,6 +156,7 @@ export async function GET() {
       data: {
         modalidades,
         clientes: clientesConMapaLocal,
+        garantes,
         cobranzas,
         cobros,
         historialModalidad,
@@ -174,7 +178,7 @@ export async function GET() {
       status: 200,
       headers: {
         "Content-Type": "application/zip",
-        "Content-Disposition": `attachment; filename="finanpy_backup_${fechaStr}.zip"`,
+        "Content-Disposition": `attachment; filename="agrofinanzas_backup_${fechaStr}.zip"`,
         "Cache-Control": "no-store",
       },
     });
