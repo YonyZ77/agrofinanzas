@@ -9,20 +9,20 @@ import { SplashScreen } from "@/components/ui/SplashScreen";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "FinanPy - Cobranza Digital",
+  title: "Agrofinanzas - Gestión y Cobranzas",
   description: "Sistema de gestion de creditos, ventas y cobranzas",
   manifest: "/manifest.webmanifest",
   icons: {
-    icon: [{ url: "/logo-finanpy.png?v=3", type: "image/png" }],
-    shortcut: ["/logo-finanpy.png?v=3"],
+    icon: [{ url: "/agrofinanzasicon.jpeg?v=1", type: "image/jpeg" }],
+    shortcut: ["/agrofinanzasicon.jpeg?v=1"],
     apple: [
-      { url: "/logo-finanpy.png?v=3", sizes: "500x500", type: "image/png" },
+      { url: "/agrofinanzasicon.jpeg?v=1", sizes: "500x500", type: "image/jpeg" },
     ],
   },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "FinanPy",
+    title: "Agrofinanzas",
   },
   formatDetection: {
     telephone: false,
@@ -30,7 +30,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#061B49",
+  themeColor: "#003B73",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
@@ -44,7 +44,7 @@ export default function RootLayout({
   return (
     <html lang="es">
       <body
-        className={`${inter.className} bg-[#F4F7FC] text-slate-900 antialiased min-h-screen flex flex-col`}
+        className={`${inter.className} bg-[#F4F8FB] text-slate-900 antialiased min-h-screen flex flex-col`}
       >
         <SplashScreen />
         <UIProvider>

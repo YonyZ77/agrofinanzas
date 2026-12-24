@@ -42,7 +42,7 @@ export default function LoginPage() {
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
       style={{
         background:
-          "radial-gradient(circle at top right, #1953B8 0%, #061B49 55%, #030D26 100%)",
+          "radial-gradient(circle at top right, #0058A8 0%, #003B73 55%, #02203F 100%)",
       }}
     >
       <div className="w-full max-w-sm bg-white rounded-2xl shadow-2xl border border-white/15 overflow-hidden">
@@ -50,7 +50,7 @@ export default function LoginPage() {
           className="p-6 text-center flex flex-col items-center"
           style={{
             background:
-              "linear-gradient(125deg, #061B49 0%, #093B9E 62%, #3EB844 100%)",
+              "linear-gradient(125deg, #003B73 0%, #0058A8 50%, #006B3C 85%, #128A2A 100%)",
           }}
         >
           <FinanpyBrand size="lg" showSubtitle darkBg />
@@ -81,7 +81,7 @@ export default function LoginPage() {
                 value={usuario}
                 onChange={(e) => setUsuario(e.target.value)}
                 placeholder="Ingresa tu usuario"
-                className="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                className="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0058A8]"
               />
             </div>
           </div>
@@ -98,7 +98,7 @@ export default function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                className="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0058A8]"
               />
             </div>
           </div>
@@ -109,7 +109,7 @@ export default function LoginPage() {
             className="w-full py-2.5 px-4 disabled:opacity-50 text-white font-semibold text-sm rounded-xl transition-opacity hover:opacity-95 shadow-md"
             style={{
               background:
-                "linear-gradient(90deg, #09359A 0%, #269E68 65%, #5FD136 100%)",
+                "linear-gradient(90deg, #0058A8 0%, #00A37E 55%, #47B527 100%)",
             }}
           >
             {cargando ? "Verificando..." : "Ingresar al Sistema"}
