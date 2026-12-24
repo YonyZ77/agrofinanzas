@@ -1,6 +1,7 @@
 "use client";
 
-import { FileText } from "lucide-react";
+import { useState } from "react";
+import { FileText, Loader2 } from "lucide-react";
 import type { ReporteFinanciero } from "@/services/reporte.service";
 
 interface ExportarPdfButtonProps {
@@ -24,35 +25,185 @@ function formatearFechaPy(fecha: Date | string) {
   });
 }
 
-function escaparHtml(texto: string | null | undefined) {
-  return String(texto ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
 export function ExportarPdfButton({
   rango,
   desdeFormateado,
   hastaFormateado,
 }: ExportarPdfButtonProps) {
-  const handleExportarPdf = () => {
-    const ventana = window.open("", "_blank", "width=1024,height=768");
-    if (!ventana) {
-      alert("Permite las ventanas emergentes para generar el PDF.");
-      return;
-    }
+  const [generando, setGenerando] = useState(false);
 
-    const fechaEmision = new Date().toLocaleString("es-PY", {
-      timeZone: "America/Asuncion",
-    });
+  const handleExportarPdf = async () => {
+    setGenerando(true);
+    try {
+      const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+        import("jspdf"),
+        import("jspdf-autotable"),
+      ]);
 
-    const filasVentas =
-      rango.ventasDetalle.length === 0
-        ? `<tr><td colspan="5" style="text-align:center;color:#64748b;padding:14px;">Sin ventas registradas en este período.</td></tr>`
-        : rango.ventasDetalle
-            .map((v) => {
+      const doc = new jsPDF({
+        orientation: "portrait",
+        unit: "mm",
+        format: "a4",
+      });
+
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const marginX = 14;
+      const contentWidth = pageWidth - marginX * 2;
+
+      const fechaEmision = new Date().toLocaleString("es-PY", {
+        timeZone: "America/Asuncion",
+      });
+
+      // Encabezado Agrofinanzas
+      doc.setFillColor(0, 59, 115); // #003B73
+      doc.roundedRect(marginX, 12, contentWidth, 24, 3, 3, "F");
+
+      doc.setTextColor(255, 255, 255);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(14);
+      doc.text("AGROFINANZAS - Cierre de Caja", marginX + 6, 22);
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9);
+      doc.text(
+        `Período: ${desdeFormateado} al ${hastaFormateado}`,
+        marginX + 6,
+        29
+      );
+
+      doc.setFontSize(8);
+      doc.text("Reporte generado", pageWidth - marginX - 6, 21, {
+        align: "right",
+      });
+      doc.setFont("helvetica", "bold");
+      doc.text(fechaEmision, pageWidth - marginX - 6, 27, {
+        align: "right",
+      });
+
+      // Tarjetas de resumen
+      const cardGap = 4;
+      const cardWidth = (contentWidth - cardGap) / 2;
+      const cardsY = 41;
+
+      // Card 1: Ventas
+      doc.setFillColor(248, 250, 252);
+      doc.setDrawColor(226, 232, 240);
+      doc.roundedRect(marginX, cardsY, cardWidth, 20, 2, 2, "FD");
+      doc.setTextColor(100, 116, 139);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8);
+      doc.text("VENTAS DEL PERÍODO", marginX + 5, cardsY + 6);
+      doc.setTextColor(0, 59, 115);
+      doc.setFontSize(13);
+      doc.text(gs(rango.totalVendidoRango), marginX + 5, cardsY + 13);
+      doc.setTextColor(100, 116, 139);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7.5);
+      doc.text(
+        `${rango.cantidadVentasRango} ventas registradas (contado + crédito)`,
+        marginX + 5,
+        cardsY + 17.5
+      );
+
+      // Card 2: Cobros
+      const card2X = marginX + cardWidth + cardGap;
+      doc.setFillColor(248, 250, 252);
+      doc.setDrawColor(226, 232, 240);
+      doc.roundedRect(card2X, cardsY, cardWidth, 20, 2, 2, "FD");
+      doc.setTextColor(100, 116, 139);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8);
+      doc.text("COBRADO EN CAJA", card2X + 5, cardsY + 6);
+      doc.setTextColor(0, 107, 60); // #006B3C
+      doc.setFontSize(13);
+      doc.text(gs(rango.totalCobradoRango), card2X + 5, cardsY + 13);
+      doc.setTextColor(100, 116, 139);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7.5);
+      doc.text(
+        `${rango.cantidadPagosRango} recibos (incluye cuotas anteriores)`,
+        card2X + 5,
+        cardsY + 17.5
+      );
+
+      // Sección 1: Detalle de Cobros
+      let cursorY = 69;
+      doc.setTextColor(0, 59, 115);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(11);
+      doc.text(
+        `Detalle de Cobros (${rango.cantidadPagosRango})`,
+        marginX,
+        cursorY
+      );
+
+      const filasCobros =
+        rango.cobrosDetalle.length === 0
+          ? [["-", "Sin cobros registrados en este período.", "-", "-", "-"]]
+          : rango.cobrosDetalle.map((c) => {
+              const origen = c.esDeVentaDelRango
+                ? "Venta del período"
+                : "Cuota anterior";
+              const nota = c.observacion ? ` · ${c.observacion}` : "";
+              return [
+                formatearFechaPy(c.fechaCobro),
+                c.clienteNombre,
+                c.concepto,
+                `${origen}${nota}`,
+                `+${gs(c.monto)}`,
+              ];
+            });
+
+      autoTable(doc, {
+        startY: cursorY + 3,
+        margin: { left: marginX, right: marginX, bottom: 18 },
+        head: [["Fecha", "Cliente", "Producto", "Origen / Nota", "Monto"]],
+        body: filasCobros,
+        theme: "striped",
+        styles: {
+          fontSize: 8,
+          cellPadding: 2.5,
+          textColor: [15, 23, 42],
+          overflow: "linebreak",
+        },
+        headStyles: {
+          fillColor: [0, 107, 60],
+          textColor: [255, 255, 255],
+          fontStyle: "bold",
+          fontSize: 8,
+        },
+        columnStyles: {
+          0: { cellWidth: 20 },
+          1: { cellWidth: 42 },
+          4: { halign: "right", fontStyle: "bold", cellWidth: 28 },
+        },
+      });
+
+      // Sección 2: Detalle de Ventas
+      const lastTableY =
+        (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable
+          ?.finalY ?? cursorY + 20;
+
+      cursorY = lastTableY + 10;
+      if (cursorY > pageHeight - 35) {
+        doc.addPage();
+        cursorY = 18;
+      }
+
+      doc.setTextColor(0, 59, 115);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(11);
+      doc.text(
+        `Detalle de Ventas (${rango.cantidadVentasRango})`,
+        marginX,
+        cursorY
+      );
+
+      const filasVentas =
+        rango.ventasDetalle.length === 0
+          ? [["-", "Sin ventas registradas en este período.", "-", "-", "-"]]
+          : rango.ventasDetalle.map((v) => {
               const esPagado = v.saldoPendiente === 0 || v.estado === "PAGADO";
               const estado = esPagado
                 ? "Pagado / Contado"
@@ -60,204 +211,85 @@ export function ExportarPdfButton({
                 ? "Cobro parcial"
                 : "A crédito";
 
-              return `
-                <tr>
-                  <td>${formatearFechaPy(v.fechaCompra)}</td>
-                  <td><strong>${escaparHtml(v.clienteNombre)}</strong></td>
-                  <td>${escaparHtml(v.concepto)}<br><small style="color:#64748b;">${escaparHtml(v.modalidadNombre)}</small></td>
-                  <td>${estado}</td>
-                  <td style="text-align:right;font-weight:700;color:#003B73;">${gs(v.precio)}</td>
-                </tr>
-              `;
-            })
-            .join("");
+              return [
+                formatearFechaPy(v.fechaCompra),
+                v.clienteNombre,
+                `${v.concepto}\n(${v.modalidadNombre})`,
+                estado,
+                gs(v.precio),
+              ];
+            });
 
-    const filasCobros =
-      rango.cobrosDetalle.length === 0
-        ? `<tr><td colspan="5" style="text-align:center;color:#64748b;padding:14px;">Sin cobros registrados en este período.</td></tr>`
-        : rango.cobrosDetalle
-            .map((c) => {
-              const origen = c.esDeVentaDelRango
-                ? "Venta del período"
-                : "Cuota anterior";
+      autoTable(doc, {
+        startY: cursorY + 3,
+        margin: { left: marginX, right: marginX, bottom: 18 },
+        head: [["Fecha", "Cliente", "Producto", "Estado", "Total Venta"]],
+        body: filasVentas,
+        theme: "striped",
+        styles: {
+          fontSize: 8,
+          cellPadding: 2.5,
+          textColor: [15, 23, 42],
+          overflow: "linebreak",
+        },
+        headStyles: {
+          fillColor: [0, 59, 115],
+          textColor: [255, 255, 255],
+          fontStyle: "bold",
+          fontSize: 8,
+        },
+        columnStyles: {
+          0: { cellWidth: 20 },
+          1: { cellWidth: 42 },
+          3: { cellWidth: 28 },
+          4: { halign: "right", fontStyle: "bold", cellWidth: 28 },
+        },
+      });
 
-              return `
-                <tr>
-                  <td>${formatearFechaPy(c.fechaCobro)}</td>
-                  <td><strong>${escaparHtml(c.clienteNombre)}</strong></td>
-                  <td>${escaparHtml(c.concepto)}</td>
-                  <td>${origen}${c.observacion ? ` · <small style="color:#64748b;">${escaparHtml(c.observacion)}</small>` : ""}</td>
-                  <td style="text-align:right;font-weight:700;color:#006B3C;">+${gs(c.monto)}</td>
-                </tr>
-              `;
-            })
-            .join("");
+      // Numeración de páginas en pie de página
+      const totalPages = doc.getNumberOfPages();
+      for (let i = 1; i <= totalPages; i++) {
+        doc.setPage(i);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(8);
+        doc.setTextColor(100, 116, 139);
+        doc.text(
+          "Agrofinanzas - Gestión y Cobranzas",
+          marginX,
+          pageHeight - 8
+        );
+        doc.text(
+          `Página ${i} de ${totalPages}`,
+          pageWidth - marginX,
+          pageHeight - 8,
+          { align: "right" }
+        );
+      }
 
-    const html = `<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="UTF-8" />
-  <title>Agrofinanzas - Cierre de Caja (${desdeFormateado} al ${hastaFormateado})</title>
-  <style>
-    @page { size: A4 portrait; margin: 14mm; }
-    * { box-sizing: border-box; }
-    body {
-      font-family: Arial, Helvetica, sans-serif;
-      color: #0f172a;
-      margin: 0;
-      padding: 0;
-      font-size: 11px;
+      const desdeFile = desdeFormateado.replace(/\//g, "-");
+      const hastaFile = hastaFormateado.replace(/\//g, "-");
+      doc.save(`agrofinanzas_cierre_caja_${desdeFile}_al_${hastaFile}.pdf`);
+    } catch (error) {
+      console.error("Error generando PDF:", error);
+      alert("No se pudo generar el PDF. Intenta de nuevo.");
+    } finally {
+      setGenerando(false);
     }
-    .header {
-      background: linear-gradient(120deg, #003B73 0%, #0058A8 60%, #006B3C 100%);
-      color: #fff;
-      padding: 18px 22px;
-      border-radius: 12px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 16px;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
-    }
-    .header h1 { margin: 0; font-size: 18px; letter-spacing: 0.5px; }
-    .header p { margin: 4px 0 0; font-size: 11px; opacity: 0.9; }
-    .resumen {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-      margin-bottom: 18px;
-    }
-    .card {
-      border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      padding: 12px 14px;
-      background: #f8fafc;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
-    }
-    .card .label { font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase; }
-    .card .value { font-size: 17px; font-weight: 800; margin-top: 4px; }
-    .card .sub { font-size: 10px; color: #64748b; margin-top: 2px; }
-    h2 {
-      font-size: 13px;
-      color: #003B73;
-      margin: 18px 0 8px;
-      padding-bottom: 4px;
-      border-bottom: 2px solid #003B73;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-bottom: 10px;
-    }
-    th {
-      background: #f1f5f9;
-      color: #475569;
-      font-size: 10px;
-      text-transform: uppercase;
-      text-align: left;
-      padding: 7px 8px;
-      border-bottom: 1px solid #cbd5e1;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
-    }
-    td {
-      padding: 6px 8px;
-      border-bottom: 1px solid #e2e8f0;
-      vertical-align: top;
-    }
-    .footer {
-      margin-top: 18px;
-      padding-top: 8px;
-      border-top: 1px solid #e2e8f0;
-      font-size: 9px;
-      color: #64748b;
-      display: flex;
-      justify-content: space-between;
-    }
-  </style>
-</head>
-<body>
-  <div class="header">
-    <div>
-      <h1>AGROFINANZAS — Cierre de Caja</h1>
-      <p>Período: ${desdeFormateado} al ${hastaFormateado}</p>
-    </div>
-    <div style="text-align:right;font-size:10px;opacity:0.9;">
-      <div>Reporte generado</div>
-      <strong>${fechaEmision}</strong>
-    </div>
-  </div>
-
-  <div class="resumen">
-    <div class="card">
-      <div class="label">Ventas del Período</div>
-      <div class="value" style="color:#003B73;">${gs(rango.totalVendidoRango)}</div>
-      <div class="sub">${rango.cantidadVentasRango} ventas registradas (contado + crédito)</div>
-    </div>
-    <div class="card">
-      <div class="label">Cobrado en Caja</div>
-      <div class="value" style="color:#006B3C;">${gs(rango.totalCobradoRango)}</div>
-      <div class="sub">${rango.cantidadPagosRango} recibos (incluye cuotas anteriores)</div>
-    </div>
-  </div>
-
-  <h2>Detalle de Cobros (${rango.cantidadPagosRango})</h2>
-  <table>
-    <thead>
-      <tr>
-        <th style="width:78px;">Fecha</th>
-        <th>Cliente</th>
-        <th>Producto</th>
-        <th>Origen / Nota</th>
-        <th style="text-align:right;width:110px;">Monto</th>
-      </tr>
-    </thead>
-    <tbody>${filasCobros}</tbody>
-  </table>
-
-  <h2>Detalle de Ventas (${rango.cantidadVentasRango})</h2>
-  <table>
-    <thead>
-      <tr>
-        <th style="width:78px;">Fecha</th>
-        <th>Cliente</th>
-        <th>Producto</th>
-        <th style="width:110px;">Estado</th>
-        <th style="text-align:right;width:110px;">Total Venta</th>
-      </tr>
-    </thead>
-    <tbody>${filasVentas}</tbody>
-  </table>
-
-  <div class="footer">
-    <span>Agrofinanzas - Gestión y Cobranzas</span>
-    <span>Documento generado automáticamente</span>
-  </div>
-
-  <script>
-    window.onload = function () {
-      window.focus();
-      window.print();
-    };
-  </script>
-</body>
-</html>`;
-
-    ventana.document.open();
-    ventana.document.write(html);
-    ventana.document.close();
   };
 
   return (
     <button
       type="button"
       onClick={handleExportarPdf}
-      className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl hover:bg-rose-100 transition-colors"
+      disabled={generando}
+      className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl hover:bg-rose-100 transition-colors disabled:opacity-60"
     >
-      <FileText className="w-3.5 h-3.5" />
-      <span>Exportar PDF</span>
+      {generando ? (
+        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+      ) : (
+        <FileText className="w-3.5 h-3.5" />
+      )}
+      <span>{generando ? "Generando PDF..." : "Exportar PDF"}</span>
     </button>
   );
 }
