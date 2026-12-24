@@ -5,6 +5,7 @@ import { Sidebar } from "@/components/layout/Sidebar";
 import { UIProvider } from "@/components/ui/UIProvider";
 import { PrivacidadProvider } from "@/components/ui/MontoPrivado";
 import { SplashScreen } from "@/components/ui/SplashScreen";
+import { OrientationLock } from "@/components/ui/OrientationLock";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -46,6 +47,7 @@ export default function RootLayout({
       <body
         className={`${inter.className} bg-[#F4F8FB] text-slate-900 antialiased min-h-screen flex flex-col`}
       >
+        <OrientationLock />
         <SplashScreen />
         <UIProvider>
           <PrivacidadProvider>
