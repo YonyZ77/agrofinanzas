@@ -29,6 +29,7 @@ import {
 import type { ReporteFinanciero } from "@/services/reporte.service";
 import { ExportarCsvButton } from "./ExportarCsvButton";
 import { MontoPrivado } from "@/components/ui/MontoPrivado";
+import { ExportarPdfButton } from "./ExportarPdfButton";
 
 function gs(valor: number) {
   return `Gs. ${Math.round(valor).toLocaleString("es-PY")}`;
@@ -84,7 +85,7 @@ function InputFechaParaguay({
             if ("showPicker" in e.currentTarget) {
               try {
                 e.currentTarget.showPicker();
-              } catch {}
+              } catch { }
             }
           }}
           className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
@@ -209,48 +210,42 @@ export function ReportesDashboardClient({
             <button
               type="button"
               onClick={() => handleCambiarTab("analytics")}
-              className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
-                tab === "analytics"
+              className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${tab === "analytics"
                   ? "bg-white text-[#003B73] shadow-sm"
                   : "text-blue-100 hover:text-white"
-              }`}
+                }`}
             >
               <BarChart3
-                className={`w-3.5 h-3.5 ${
-                  tab === "analytics" ? "text-[#006B3C]" : "text-[#47B527]"
-                }`}
+                className={`w-3.5 h-3.5 ${tab === "analytics" ? "text-[#006B3C]" : "text-[#47B527]"
+                  }`}
               />
               Resumen Visual
             </button>
             <button
               type="button"
               onClick={() => handleCambiarTab("productos")}
-              className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
-                tab === "productos"
+              className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${tab === "productos"
                   ? "bg-white text-[#003B73] shadow-sm"
                   : "text-blue-100 hover:text-white"
-              }`}
+                }`}
             >
               <Award
-                className={`w-3.5 h-3.5 ${
-                  tab === "productos" ? "text-amber-600" : "text-amber-300"
-                }`}
+                className={`w-3.5 h-3.5 ${tab === "productos" ? "text-amber-600" : "text-amber-300"
+                  }`}
               />
               Productos
             </button>
             <button
               type="button"
               onClick={() => handleCambiarTab("caja")}
-              className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
-                tab === "caja"
+              className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${tab === "caja"
                   ? "bg-white text-[#003B73] shadow-sm"
                   : "text-blue-100 hover:text-white"
-              }`}
+                }`}
             >
               <Wallet
-                className={`w-3.5 h-3.5 ${
-                  tab === "caja" ? "text-[#0058A8]" : "text-blue-200"
-                }`}
+                className={`w-3.5 h-3.5 ${tab === "caja" ? "text-[#0058A8]" : "text-blue-200"
+                  }`}
               />
               Cierre de Caja
             </button>
@@ -571,9 +566,8 @@ export function ReportesDashboardClient({
       {/* PESTANA 3: CIERRE DE CAJA (VENTAS VS COBROS) */}
       {tab === "caja" && (
         <div
-          className={`space-y-4 transition-opacity ${
-            isPending ? "opacity-60" : "opacity-100"
-          }`}
+          className={`space-y-4 transition-opacity ${isPending ? "opacity-60" : "opacity-100"
+            }`}
         >
           {/* Barra de Filtros */}
           <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-end justify-between gap-4">
@@ -624,6 +618,12 @@ export function ReportesDashboardClient({
                 desde={formatearFechaParaguay(reporte.rango.desde).replace(/\//g, "-")}
                 hasta={formatearFechaParaguay(reporte.rango.hasta).replace(/\//g, "-")}
               />
+              <ExportarPdfButton
+                rango={reporte.rango}
+                desdeFormateado={formatearFechaParaguay(reporte.rango.desde)}
+                hastaFormateado={formatearFechaParaguay(reporte.rango.hasta)}
+              />
+
             </div>
           </div>
 
@@ -734,11 +734,10 @@ export function ReportesDashboardClient({
                 <button
                   type="button"
                   onClick={() => setVistaCaja("ventas")}
-                  className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
-                    vistaCaja === "ventas"
+                  className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${vistaCaja === "ventas"
                       ? "bg-white text-[#003B73] shadow-xs"
                       : "text-slate-600 hover:text-slate-900"
-                  }`}
+                    }`}
                 >
                   <ShoppingBag className="w-3.5 h-3.5" />
                   Ventas ({reporte.rango.cantidadVentasRango})
@@ -746,11 +745,10 @@ export function ReportesDashboardClient({
                 <button
                   type="button"
                   onClick={() => setVistaCaja("cobros")}
-                  className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
-                    vistaCaja === "cobros"
+                  className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${vistaCaja === "cobros"
                       ? "bg-white text-[#006B3C] shadow-xs"
                       : "text-slate-600 hover:text-slate-900"
-                  }`}
+                    }`}
                 >
                   <Receipt className="w-3.5 h-3.5" />
                   Cobros ({reporte.rango.cantidadPagosRango})
@@ -758,9 +756,8 @@ export function ReportesDashboardClient({
               </div>
 
               <span
-                className={`text-sm font-bold ${
-                  vistaCaja === "ventas" ? "text-[#003B73]" : "text-[#006B3C]"
-                }`}
+                className={`text-sm font-bold ${vistaCaja === "ventas" ? "text-[#003B73]" : "text-[#006B3C]"
+                  }`}
               >
                 {vistaCaja === "ventas"
                   ? `Total Vendido: ${gs(reporte.rango.totalVendidoRango)}`
