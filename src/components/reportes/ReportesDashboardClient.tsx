@@ -14,6 +14,9 @@ import {
   Search,
   Wallet,
   Calendar,
+  ShoppingBag,
+  ArrowLeftRight,
+  Percent,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -112,6 +115,7 @@ export function ReportesDashboardClient({
     tabParam === "productos" || tabParam === "caja" ? tabParam : "analytics";
 
   const [tab, setTab] = useState<"analytics" | "productos" | "caja">(initialTab);
+  const [vistaCaja, setVistaCaja] = useState<"ventas" | "cobros">("ventas");
   const [desde, setDesde] = useState(reporte.rango.desde);
   const [hasta, setHasta] = useState(reporte.rango.hasta);
   const [filtroProducto, setFiltroProducto] = useState("");
@@ -168,6 +172,32 @@ export function ReportesDashboardClient({
   }));
 
   const maxDia = Math.max(...dataDias.map((d) => d.Recaudado), 1);
+
+  // Metricas comparativas de Ventas vs Cobros en el rango
+  const diferenciaCaja =
+    reporte.rango.totalCobradoRango - reporte.rango.totalVendidoRango;
+  const porcentajeCobradoSobreVentas =
+    reporte.rango.totalVendidoRango > 0
+      ? Math.round(
+          (reporte.rango.totalCobradoRango / reporte.rango.totalVendidoRango) *
+            100
+        )
+      : reporte.rango.totalCobradoRango > 0
+      ? 100
+      : 0;
+
+  const dataComparativaRango = [
+    {
+      categoria: "Ventas del Periodo",
+      Monto: reporte.rango.totalVendidoRango,
+      color: "#003B73",
+    },
+    {
+      categoria: "Cobros en Caja",
+      Monto: reporte.rango.totalCobradoRango,
+      color: "#47B527",
+    },
+  ];
 
   return (
     <div className="space-y-6">
@@ -553,9 +583,14 @@ export function ReportesDashboardClient({
         </div>
       )}
 
-      {/* PESTANA 3: CIERRE DE CAJA DIARIO Y EXPORTACION EXCEL */}
+      {/* PESTANA 3: CIERRE DE CAJA (VENTAS VS COBROS) */}
       {tab === "caja" && (
-        <div className="space-y-4">
+        <div
+          className={`space-y-4 transition-opacity ${
+            isPending ? "opacity-60" : "opacity-100"
+          }`}
+        >
+          {/* Barra de Filtros */}
           <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-end justify-between gap-4">
             <form onSubmit={handleAplicarFiltro} className="flex flex-wrap items-end gap-3">
               <InputFechaParaguay
@@ -607,74 +642,329 @@ export function ReportesDashboardClient({
             </div>
           </div>
 
-          <div
-            className={`bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden transition-opacity ${
-              isPending ? "opacity-60" : "opacity-100"
-            }`}
-          >
-            <div className="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Receipt className="w-4 h-4 text-[#0058A8]" />
-                <span className="font-semibold text-slate-900 text-sm">
-                  Movimientos del {formatearFechaParaguay(reporte.rango.desde)} al{" "}
-                  {formatearFechaParaguay(reporte.rango.hasta)}
+          {/* 4 Tarjetas Resumen: Ventas vs. Cobros */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+              <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
+                <span>Ventas del Periodo</span>
+                <ShoppingBag className="w-4 h-4 text-[#003B73]" />
+              </div>
+              <p className="mt-2 text-xl font-bold text-[#003B73]">
+                {gs(reporte.rango.totalVendidoRango)}
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                {reporte.rango.cantidadVentasRango}{" "}
+                {reporte.rango.cantidadVentasRango === 1
+                  ? "venta registrada"
+                  : "ventas registradas"}{" "}
+                (contado + credito)
+              </p>
+            </div>
+
+            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+              <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
+                <span>Cobrado en Caja</span>
+                <Banknote className="w-4 h-4 text-[#128A2A]" />
+              </div>
+              <p className="mt-2 text-xl font-bold text-[#006B3C]">
+                {gs(reporte.rango.totalCobradoRango)}
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                {reporte.rango.cantidadPagosRango}{" "}
+                {reporte.rango.cantidadPagosRango === 1 ? "recibo" : "recibos"}{" "}
+                (incluye cuotas anteriores)
+              </p>
+            </div>
+
+            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+              <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
+                <span>Cobros vs. Ventas</span>
+                <ArrowLeftRight className="w-4 h-4 text-[#0058A8]" />
+              </div>
+              <p
+                className={`mt-2 text-xl font-bold ${
+                  diferenciaCaja >= 0 ? "text-[#006B3C]" : "text-amber-700"
+                }`}
+              >
+                {diferenciaCaja >= 0 ? "+" : ""}
+                {gs(diferenciaCaja)}
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                {diferenciaCaja >= 0
+                  ? "Entro mas caja que lo vendido"
+                  : "Se vendio mas a credito que lo cobrado"}
+              </p>
+            </div>
+
+            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+              <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
+                <span>% Cobrado vs. Vendido</span>
+                <Percent className="w-4 h-4 text-[#00A37E]" />
+              </div>
+              <p className="mt-2 text-xl font-bold text-slate-900">
+                {porcentajeCobradoSobreVentas}%
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Cobrado de ventas del periodo:{" "}
+                <strong>{gs(reporte.rango.totalCobradoDeVentasRango)}</strong>
+              </p>
+            </div>
+          </div>
+
+          {/* Grafico Comparativo: Ventas vs. Cobros */}
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <h2 className="font-semibold text-slate-900 text-sm">
+                  Comparativo Ventas vs. Cobros ({formatearFechaParaguay(reporte.rango.desde)} al{" "}
+                  {formatearFechaParaguay(reporte.rango.hasta)})
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Total colocado en ventas frente al dinero real ingresado en caja
+                </p>
+              </div>
+              <div className="flex items-center gap-4 text-xs">
+                <span className="flex items-center gap-1.5 text-slate-600">
+                  <span className="w-3 h-3 rounded bg-[#003B73] inline-block" />
+                  Ventas
                 </span>
-                <span className="px-2 py-0.5 text-xs font-semibold bg-blue-50 text-[#0058A8] rounded-full">
-                  {reporte.rango.cantidadPagosRango}
+                <span className="flex items-center gap-1.5 text-slate-600">
+                  <span className="w-3 h-3 rounded bg-[#47B527] inline-block" />
+                  Cobros
                 </span>
               </div>
-              <span className="text-sm font-bold text-[#006B3C]">
-                Total: {gs(reporte.rango.totalCobradoRango)}
+            </div>
+
+            <div className="h-52 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={dataComparativaRango}
+                  layout="vertical"
+                  margin={{ top: 4, right: 24, left: 10, bottom: 4 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e2e8f0" />
+                  <XAxis
+                    type="number"
+                    tickFormatter={gsCorto}
+                    tick={{ fontSize: 12, fill: "#64748b" }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    type="category"
+                    dataKey="categoria"
+                    tick={{ fontSize: 12, fill: "#334155", fontWeight: 600 }}
+                    axisLine={false}
+                    tickLine={false}
+                    width={132}
+                  />
+                  <Tooltip
+                    formatter={(value) => gs(Number(value ?? 0))}
+                    contentStyle={{
+                      borderRadius: "12px",
+                      border: "1px solid #e2e8f0",
+                      fontSize: "12px",
+                    }}
+                  />
+                  <Bar dataKey="Monto" radius={[0, 8, 8, 0]} barSize={32}>
+                    {dataComparativaRango.map((entry, idx) => (
+                      <Cell key={`comp-${idx}`} fill={entry.color} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          {/* Tabla Dual: Ventas / Cobros */}
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div className="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+              <div className="inline-flex p-1 bg-slate-100 rounded-xl border border-slate-200/80">
+                <button
+                  type="button"
+                  onClick={() => setVistaCaja("ventas")}
+                  className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
+                    vistaCaja === "ventas"
+                      ? "bg-white text-[#003B73] shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <ShoppingBag className="w-3.5 h-3.5" />
+                  Ventas ({reporte.rango.cantidadVentasRango})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVistaCaja("cobros")}
+                  className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
+                    vistaCaja === "cobros"
+                      ? "bg-white text-[#006B3C] shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <Receipt className="w-3.5 h-3.5" />
+                  Cobros ({reporte.rango.cantidadPagosRango})
+                </button>
+              </div>
+
+              <span
+                className={`text-sm font-bold ${
+                  vistaCaja === "ventas" ? "text-[#003B73]" : "text-[#006B3C]"
+                }`}
+              >
+                {vistaCaja === "ventas"
+                  ? `Total Vendido: ${gs(reporte.rango.totalVendidoRango)}`
+                  : `Total Cobrado: ${gs(reporte.rango.totalCobradoRango)}`}
               </span>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                    <th className="py-3 px-4">Fecha</th>
-                    <th className="py-3 px-4">Cliente</th>
-                    <th className="py-3 px-4">Producto</th>
-                    <th className="py-3 px-4">Nota</th>
-                    <th className="py-3 px-4 text-right">Monto</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-sm">
-                  {reporte.rango.cobrosDetalle.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="py-10 text-center text-slate-500">
-                        No hay cobros registrados en estas fechas. Prueba seleccionar otro rango arriba.
-                      </td>
+            {vistaCaja === "ventas" ? (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                      <th className="py-3 px-4">Fecha</th>
+                      <th className="py-3 px-4">Cliente</th>
+                      <th className="py-3 px-4">Producto</th>
+                      <th className="py-3 px-4">Estado</th>
+                      <th className="py-3 px-4 text-right">Cobrado (Periodo)</th>
+                      <th className="py-3 px-4 text-right">Total Venta</th>
                     </tr>
-                  ) : (
-                    reporte.rango.cobrosDetalle.map((cobro) => (
-                      <tr key={cobro.id} className="hover:bg-[#D9E4EC]/25">
-                        <td className="py-3 px-4 text-xs text-slate-600 whitespace-nowrap">
-                          {formatearFechaParaguay(cobro.fechaCobro)}
-                        </td>
-                        <td className="py-3 px-4">
-                          <Link
-                            href={`/clientes/${cobro.clienteId}`}
-                            className="font-medium text-slate-900 hover:text-[#0058A8]"
-                          >
-                            {cobro.clienteNombre}
-                          </Link>
-                        </td>
-                        <td className="py-3 px-4 text-xs text-slate-600">
-                          {cobro.concepto}
-                        </td>
-                        <td className="py-3 px-4 text-xs text-slate-400">
-                          {cobro.observacion || "-"}
-                        </td>
-                        <td className="py-3 px-4 text-right font-semibold text-[#006B3C] whitespace-nowrap">
-                          +{gs(cobro.monto)}
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-sm">
+                    {reporte.rango.ventasDetalle.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="py-10 text-center text-slate-500">
+                          No hay ventas registradas en estas fechas. Prueba seleccionar otro rango arriba.
                         </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
+                    ) : (
+                      reporte.rango.ventasDetalle.map((venta) => {
+                        const esPagado =
+                          venta.saldoPendiente === 0 || venta.estado === "PAGADO";
+                        const tienePagoParcial =
+                          !esPagado && venta.totalPagado > 0;
+
+                        return (
+                          <tr key={venta.id} className="hover:bg-[#D9E4EC]/25">
+                            <td className="py-3 px-4 text-xs text-slate-600 whitespace-nowrap">
+                              {formatearFechaParaguay(venta.fechaCompra)}
+                            </td>
+                            <td className="py-3 px-4">
+                              <Link
+                                href={`/clientes/${venta.clienteId}`}
+                                className="font-medium text-slate-900 hover:text-[#0058A8]"
+                              >
+                                {venta.clienteNombre}
+                              </Link>
+                            </td>
+                            <td className="py-3 px-4 text-xs text-slate-600">
+                              <span className="block font-medium text-slate-800">
+                                {venta.concepto}
+                              </span>
+                              <span className="text-[11px] text-slate-400">
+                                {venta.modalidadNombre}
+                              </span>
+                            </td>
+                            <td className="py-3 px-4 whitespace-nowrap">
+                              {esPagado ? (
+                                <span className="px-2.5 py-0.5 text-[11px] font-semibold bg-[#47B527]/15 text-[#006B3C] rounded-full">
+                                  Pagado / Contado
+                                </span>
+                              ) : tienePagoParcial ? (
+                                <span className="px-2.5 py-0.5 text-[11px] font-semibold bg-blue-50 text-[#0058A8] rounded-full">
+                                  Cobro parcial
+                                </span>
+                              ) : (
+                                <span className="px-2.5 py-0.5 text-[11px] font-semibold bg-amber-50 text-amber-700 rounded-full">
+                                  A credito (Sin pago)
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-3 px-4 text-right text-xs font-semibold whitespace-nowrap">
+                              {venta.pagadoEnRango > 0 ? (
+                                <span className="text-[#006B3C]">
+                                  {gs(venta.pagadoEnRango)}
+                                </span>
+                              ) : (
+                                <span className="text-slate-400">Gs. 0</span>
+                              )}
+                              {!esPagado && (
+                                <span className="block text-[11px] font-normal text-amber-700">
+                                  Saldo: {gs(venta.saldoPendiente)}
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-3 px-4 text-right font-bold text-[#003B73] whitespace-nowrap">
+                              {gs(venta.precio)}
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                      <th className="py-3 px-4">Fecha</th>
+                      <th className="py-3 px-4">Cliente</th>
+                      <th className="py-3 px-4">Producto</th>
+                      <th className="py-3 px-4">Origen</th>
+                      <th className="py-3 px-4">Nota</th>
+                      <th className="py-3 px-4 text-right">Monto</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-sm">
+                    {reporte.rango.cobrosDetalle.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="py-10 text-center text-slate-500">
+                          No hay cobros registrados en estas fechas. Prueba seleccionar otro rango arriba.
+                        </td>
+                      </tr>
+                    ) : (
+                      reporte.rango.cobrosDetalle.map((cobro) => (
+                        <tr key={cobro.id} className="hover:bg-[#D9E4EC]/25">
+                          <td className="py-3 px-4 text-xs text-slate-600 whitespace-nowrap">
+                            {formatearFechaParaguay(cobro.fechaCobro)}
+                          </td>
+                          <td className="py-3 px-4">
+                            <Link
+                              href={`/clientes/${cobro.clienteId}`}
+                              className="font-medium text-slate-900 hover:text-[#0058A8]"
+                            >
+                              {cobro.clienteNombre}
+                            </Link>
+                          </td>
+                          <td className="py-3 px-4 text-xs text-slate-600">
+                            {cobro.concepto}
+                          </td>
+                          <td className="py-3 px-4 whitespace-nowrap">
+                            {cobro.esDeVentaDelRango ? (
+                              <span className="px-2 py-0.5 text-[11px] font-semibold bg-[#47B527]/15 text-[#006B3C] rounded-full">
+                                Venta del periodo
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 text-[11px] font-semibold bg-blue-50 text-[#0058A8] rounded-full">
+                                Cuota anterior
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-xs text-slate-400">
+                            {cobro.observacion || "-"}
+                          </td>
+                          <td className="py-3 px-4 text-right font-semibold text-[#006B3C] whitespace-nowrap">
+                            +{gs(cobro.monto)}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
       )}

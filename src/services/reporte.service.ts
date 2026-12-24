@@ -11,6 +11,23 @@ export interface CobroDetalleReporte {
   clienteNombre: string;
   clienteCi: string | null;
   concepto: string;
+  fechaCompra: Date;
+  esDeVentaDelRango: boolean;
+}
+
+export interface VentaDetalleReporte {
+  id: number;
+  clienteId: number;
+  clienteNombre: string;
+  clienteCi: string | null;
+  concepto: string;
+  modalidadNombre: string;
+  fechaCompra: Date;
+  precio: number;
+  pagadoEnRango: number;
+  totalPagado: number;
+  saldoPendiente: number;
+  estado: string;
 }
 
 export interface FlujoMensualItem {
@@ -74,6 +91,11 @@ export interface ReporteFinanciero {
     totalCargosExtraRango: number;
     cantidadPagosRango: number;
     cobrosDetalle: CobroDetalleReporte[];
+    totalVendidoRango: number;
+    cantidadVentasRango: number;
+    totalCobradoDeVentasRango: number;
+    totalPendienteDeVentasRango: number;
+    ventasDetalle: VentaDetalleReporte[];
   };
   flujoMensual: FlujoMensualItem[];
   topProductos: ProductoRankingItem[];
@@ -113,6 +135,7 @@ export async function obtenerReporteFinanciero({
   const [
     kpisGlobalesRaw,
     cobrosRangoRaw,
+    ventasRangoRaw,
     cobrosMensualRaw,
     ventasMensualRaw,
     topProductosRaw,
@@ -152,6 +175,8 @@ export async function obtenerReporteFinanciero({
         clienteNombre: string;
         clienteCi: string | null;
         concepto: string;
+        fechaCompra: Date;
+        esDeVentaDelRango: boolean;
       }>
     >`
       SELECT
@@ -163,13 +188,63 @@ export async function obtenerReporteFinanciero({
         cl.id AS "clienteId",
         cl.nombre AS "clienteNombre",
         cl.ci AS "clienteCi",
-        c.concepto
+        c.concepto,
+        c."fechaCompra",
+        (
+          TO_CHAR(c."fechaCompra" AT TIME ZONE 'UTC' AT TIME ZONE 'America/Asuncion', 'YYYY-MM-DD') >= ${fechaDesdeStr}
+          AND TO_CHAR(c."fechaCompra" AT TIME ZONE 'UTC' AT TIME ZONE 'America/Asuncion', 'YYYY-MM-DD') <= ${fechaHastaStr}
+        ) AS "esDeVentaDelRango"
       FROM "Cobro" p
       INNER JOIN "Cobranza" c ON c.id = p."cobranzaId"
       INNER JOIN "Cliente" cl ON cl.id = c."clienteId"
       WHERE TO_CHAR(p."fechaCobro" AT TIME ZONE 'UTC' AT TIME ZONE 'America/Asuncion', 'YYYY-MM-DD') >= ${fechaDesdeStr}
         AND TO_CHAR(p."fechaCobro" AT TIME ZONE 'UTC' AT TIME ZONE 'America/Asuncion', 'YYYY-MM-DD') <= ${fechaHastaStr}
       ORDER BY p."fechaCobro" DESC, p.id DESC
+    `,
+
+    prisma.$queryRaw<
+      Array<{
+        id: number;
+        clienteId: number;
+        clienteNombre: string;
+        clienteCi: string | null;
+        concepto: string;
+        modalidadNombre: string;
+        fechaCompra: Date;
+        precio: number;
+        estado: string;
+        pagadoEnRango: bigint;
+        totalPagado: bigint;
+      }>
+    >`
+      SELECT
+        c.id,
+        cl.id AS "clienteId",
+        cl.nombre AS "clienteNombre",
+        cl.ci AS "clienteCi",
+        c.concepto,
+        mp.nombre AS "modalidadNombre",
+        c."fechaCompra",
+        c.precio,
+        c.estado,
+        COALESCE((
+          SELECT SUM(p.monto)
+          FROM "Cobro" p
+          WHERE p."cobranzaId" = c.id
+            AND TO_CHAR(p."fechaCobro" AT TIME ZONE 'UTC' AT TIME ZONE 'America/Asuncion', 'YYYY-MM-DD') >= ${fechaDesdeStr}
+            AND TO_CHAR(p."fechaCobro" AT TIME ZONE 'UTC' AT TIME ZONE 'America/Asuncion', 'YYYY-MM-DD') <= ${fechaHastaStr}
+        ), 0) AS "pagadoEnRango",
+        COALESCE((
+          SELECT SUM(p.monto)
+          FROM "Cobro" p
+          WHERE p."cobranzaId" = c.id
+        ), 0) AS "totalPagado"
+      FROM "Cobranza" c
+      INNER JOIN "Cliente" cl ON cl.id = c."clienteId"
+      INNER JOIN "ModalidadPago" mp ON mp.id = c."modalidadPagoId"
+      WHERE TO_CHAR(c."fechaCompra" AT TIME ZONE 'UTC' AT TIME ZONE 'America/Asuncion', 'YYYY-MM-DD') >= ${fechaDesdeStr}
+        AND TO_CHAR(c."fechaCompra" AT TIME ZONE 'UTC' AT TIME ZONE 'America/Asuncion', 'YYYY-MM-DD') <= ${fechaHastaStr}
+      ORDER BY c."fechaCompra" DESC, c.id DESC
     `,
 
     prisma.$queryRaw<
@@ -318,11 +393,42 @@ export async function obtenerReporteFinanciero({
     clienteNombre: r.clienteNombre,
     clienteCi: r.clienteCi,
     concepto: r.concepto,
+    fechaCompra: r.fechaCompra,
+    esDeVentaDelRango: Boolean(r.esDeVentaDelRango),
   }));
+
+  const ventasDetalle: VentaDetalleReporte[] = ventasRangoRaw.map((v) => {
+    const precio = Number(v.precio);
+    const totalPagado = Number(v.totalPagado);
+    const pagadoEnRango = Number(v.pagadoEnRango);
+    return {
+      id: Number(v.id),
+      clienteId: Number(v.clienteId),
+      clienteNombre: v.clienteNombre,
+      clienteCi: v.clienteCi,
+      concepto: v.concepto,
+      modalidadNombre: v.modalidadNombre,
+      fechaCompra: v.fechaCompra,
+      precio,
+      pagadoEnRango,
+      totalPagado,
+      saldoPendiente: Math.max(0, precio - totalPagado),
+      estado: v.estado,
+    };
+  });
 
   const totalCobradoRango = cobrosDetalle.reduce((acc, item) => acc + item.monto, 0);
   const totalCargosExtraRango = cobrosDetalle.reduce(
     (acc, item) => acc + item.cargoExtra,
+    0
+  );
+  const totalVendidoRango = ventasDetalle.reduce((acc, item) => acc + item.precio, 0);
+  const totalCobradoDeVentasRango = ventasDetalle.reduce(
+    (acc, item) => acc + item.pagadoEnRango,
+    0
+  );
+  const totalPendienteDeVentasRango = ventasDetalle.reduce(
+    (acc, item) => acc + item.saldoPendiente,
     0
   );
 
@@ -434,6 +540,11 @@ export async function obtenerReporteFinanciero({
       totalCargosExtraRango,
       cantidadPagosRango: cobrosDetalle.length,
       cobrosDetalle,
+      totalVendidoRango,
+      cantidadVentasRango: ventasDetalle.length,
+      totalCobradoDeVentasRango,
+      totalPendienteDeVentasRango,
+      ventasDetalle,
     },
     flujoMensual,
     topProductos,
