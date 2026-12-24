@@ -25,6 +25,7 @@ import {
 interface GaranteItem {
   nombre: string;
   ci: string;
+  fechaNacimiento: string;
   telefono: string;
   ciFrenteUrl: string | null;
   ciDorsoUrl: string | null;
@@ -34,6 +35,7 @@ function crearGaranteVacio(): GaranteItem {
   return {
     nombre: "",
     ci: "",
+    fechaNacimiento: "",
     telefono: "",
     ciFrenteUrl: null,
     ciDorsoUrl: null,
@@ -47,6 +49,7 @@ export function NuevoClienteModal() {
   const [abierto, setAbierto] = useState(false);
   const [nombre, setNombre] = useState("");
   const [ci, setCi] = useState("");
+  const [fechaNacimiento, setFechaNacimiento] = useState("");
   const [codigoFacturacion, setCodigoFacturacion] = useState("");
   const [telefono, setTelefono] = useState("");
   const [email, setEmail] = useState("");
@@ -109,6 +112,7 @@ export function NuevoClienteModal() {
   const resetForm = () => {
     setNombre("");
     setCi("");
+    setFechaNacimiento("");
     setCodigoFacturacion("");
     setTelefono("");
     setEmail("");
@@ -162,6 +166,10 @@ export function NuevoClienteModal() {
         if (!codigoFacturacion.trim()) setCodigoFacturacion(data.ci);
         camposCompletados++;
       }
+      if (data.fechaNacimiento) {
+        setFechaNacimiento(data.fechaNacimiento);
+        camposCompletados++;
+      }
       if (data.direccion && !direccion.trim()) {
         setDireccion(data.direccion);
         camposCompletados++;
@@ -170,7 +178,7 @@ export function NuevoClienteModal() {
       if (camposCompletados > 0) {
         toast.success(
           "Datos extraídos",
-          "Revisa el nombre y la CI autocompletados antes de guardar."
+          "Revisa los campos autocompletados antes de guardar."
         );
       } else {
         toast.warning(
@@ -218,6 +226,7 @@ export function NuevoClienteModal() {
       let camposCompletados = 0;
       if (data.nombre) camposCompletados++;
       if (data.ci) camposCompletados++;
+      if (data.fechaNacimiento) camposCompletados++;
 
       setGarantes((prev) =>
         prev.map((g, i) => {
@@ -226,6 +235,7 @@ export function NuevoClienteModal() {
             ...g,
             nombre: data.nombre || g.nombre,
             ci: data.ci || g.ci,
+            fechaNacimiento: data.fechaNacimiento || g.fechaNacimiento,
           };
         })
       );
@@ -233,7 +243,7 @@ export function NuevoClienteModal() {
       if (camposCompletados > 0) {
         toast.success(
           `Garante #${idx + 1} completado`,
-          "Revisa el nombre y la CI extraídos antes de guardar."
+          "Revisa los datos extraídos antes de guardar."
         );
       } else {
         toast.warning(
@@ -285,6 +295,7 @@ export function NuevoClienteModal() {
       .map((g) => ({
         nombre: g.nombre.trim(),
         ci: g.ci.replace(/[^\d]/g, "").trim() || null,
+        fechaNacimiento: g.fechaNacimiento || null,
         telefono: g.telefono.trim() || null,
         ciFrenteUrl: g.ciFrenteUrl,
         ciDorsoUrl: g.ciDorsoUrl,
@@ -299,6 +310,7 @@ export function NuevoClienteModal() {
         body: JSON.stringify({
           nombre: nombre.trim(),
           ci: ciLimpio,
+          fechaNacimiento: fechaNacimiento || null,
           codigoFacturacion: codigoFacturacion.trim() || ciLimpio,
           telefono: telefono.trim() || null,
           email: email.trim() || null,
@@ -445,7 +457,7 @@ export function NuevoClienteModal() {
                         ) : (
                           <>
                             <ScanText className="w-4 h-4 text-[#0058A8]" />
-                            <span>Autocompletar nombre y CI desde la foto</span>
+                            <span>Autocompletar datos desde la foto</span>
                           </>
                         )}
                       </button>
@@ -465,7 +477,7 @@ export function NuevoClienteModal() {
                       />
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
                         <label className={labelClass}>Cédula (CI)</label>
                         <input
@@ -474,6 +486,18 @@ export function NuevoClienteModal() {
                           value={ci}
                           onChange={(e) => setCi(e.target.value)}
                           placeholder="Ej: 5061299"
+                          className={inputClass}
+                        />
+                      </div>
+
+                      <div>
+                        <label className={labelClass}>
+                          Fecha de Nacimiento
+                        </label>
+                        <input
+                          type="date"
+                          value={fechaNacimiento}
+                          onChange={(e) => setFechaNacimiento(e.target.value)}
                           className={inputClass}
                         />
                       </div>
@@ -672,6 +696,7 @@ export function NuevoClienteModal() {
                             {(garantes.length > 1 ||
                               g.nombre ||
                               g.ci ||
+                              g.fechaNacimiento ||
                               g.telefono ||
                               g.ciFrenteUrl ||
                               g.ciDorsoUrl) && (
@@ -715,9 +740,7 @@ export function NuevoClienteModal() {
                               ) : (
                                 <>
                                   <ScanText className="w-3.5 h-3.5 text-[#0058A8]" />
-                                  <span>
-                                    Autocompletar nombre y CI desde la foto
-                                  </span>
+                                  <span>Autocompletar datos desde la foto</span>
                                 </>
                               )}
                             </button>
@@ -738,7 +761,7 @@ export function NuevoClienteModal() {
                             />
                           </div>
 
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <div>
                               <label className={labelClass}>CI Garante</label>
                               <input
@@ -749,6 +772,24 @@ export function NuevoClienteModal() {
                                   actualizarGarante(idx, "ci", e.target.value)
                                 }
                                 placeholder="Ej: 4123456"
+                                className={inputClass}
+                              />
+                            </div>
+
+                            <div>
+                              <label className={labelClass}>
+                                Fecha de Nacimiento
+                              </label>
+                              <input
+                                type="date"
+                                value={g.fechaNacimiento}
+                                onChange={(e) =>
+                                  actualizarGarante(
+                                    idx,
+                                    "fechaNacimiento",
+                                    e.target.value
+                                  )
+                                }
                                 className={inputClass}
                               />
                             </div>

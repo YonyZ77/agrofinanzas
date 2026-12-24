@@ -47,10 +47,12 @@ export async function POST(req: NextRequest) {
     const parts: Array<Record<string, unknown>> = [
       {
         text: `Extrae los datos de esta cédula de identidad paraguaya.
+Ignora el campo "UBICACION" del dorso (es un código administrativo, no la dirección). Devuelve "direccion": null si no aparece una calle real.
 Responde ÚNICAMENTE con un objeto JSON válido con esta estructura exacta (sin markdown ni texto extra):
 {
   "nombre": "Apellido, Nombre" o null si no se lee,
   "ci": "solo dígitos sin puntos" o null si no se lee,
+  "fechaNacimiento": "YYYY-MM-DD" o null si no se lee,
   "direccion": "texto de dirección o null si no aparece"
 }`,
       },
@@ -114,9 +116,18 @@ Responde ÚNICAMENTE con un objeto JSON válido con esta estructura exacta (sin 
         ? parsed.ci.replace(/[^\d]/g, "") || null
         : null;
 
+    const fechaRaw =
+      typeof parsed?.fechaNacimiento === "string"
+        ? parsed.fechaNacimiento.trim()
+        : "";
+    const fechaNacimiento = /^\d{4}-\d{2}-\d{2}$/.test(fechaRaw)
+      ? fechaRaw
+      : null;
+
     return NextResponse.json({
       nombre: typeof parsed?.nombre === "string" ? parsed.nombre.trim() : null,
       ci: ciLimpio,
+      fechaNacimiento,
       direccion:
         typeof parsed?.direccion === "string" ? parsed.direccion.trim() : null,
     });

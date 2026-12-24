@@ -9,9 +9,18 @@ function strOrNull(val: unknown): string | null {
   return trimmed ? trimmed : null;
 }
 
+function fechaOrNull(val: unknown): Date | null {
+  if (!val) return null;
+  const raw = String(val).trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
+  const d = new Date(`${raw}T00:00:00.000Z`);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
 interface GaranteInput {
   nombre: string;
   ci: string | null;
+  fechaNacimiento: Date | null;
   telefono: string | null;
   ciFrenteUrl: string | null;
   ciDorsoUrl: string | null;
@@ -27,6 +36,7 @@ function normalizarGarantes(raw: unknown): GaranteInput[] {
         ci: obj?.ci
           ? String(obj.ci).replace(/[^\d]/g, "").trim() || null
           : null,
+        fechaNacimiento: fechaOrNull(obj?.fechaNacimiento),
         telefono: strOrNull(obj?.telefono),
         ciFrenteUrl: strOrNull(obj?.ciFrenteUrl),
         ciDorsoUrl: strOrNull(obj?.ciDorsoUrl),
@@ -84,7 +94,10 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const nombre = String(body?.nombre ?? "").trim();
-    const ci = body?.ci ? String(body.ci).replace(/[^\d]/g, "").trim() || null : null;
+    const ci = body?.ci
+      ? String(body.ci).replace(/[^\d]/g, "").trim() || null
+      : null;
+    const fechaNacimiento = fechaOrNull(body?.fechaNacimiento);
     const codigoFacturacion = strOrNull(body?.codigoFacturacion) ?? ci;
     const telefono = strOrNull(body?.telefono);
     const email = strOrNull(body?.email);
@@ -119,6 +132,7 @@ export async function POST(req: NextRequest) {
             ci: body?.garanteCi
               ? String(body.garanteCi).replace(/[^\d]/g, "").trim() || null
               : null,
+            fechaNacimiento: null,
             telefono: strOrNull(body?.garanteTelefono),
             ciFrenteUrl: null,
             ciDorsoUrl: null,
@@ -134,6 +148,7 @@ export async function POST(req: NextRequest) {
         data: {
           nombre,
           ci,
+          fechaNacimiento,
           codigoFacturacion,
           telefono,
           email,
@@ -153,6 +168,7 @@ export async function POST(req: NextRequest) {
                   create: garantes.map((g) => ({
                     nombre: g.nombre,
                     ci: g.ci,
+                    fechaNacimiento: g.fechaNacimiento,
                     telefono: g.telefono,
                     ciFrenteUrl: g.ciFrenteUrl,
                     ciDorsoUrl: g.ciDorsoUrl,
@@ -170,7 +186,9 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      const tieneDocs = [ciFrenteUrl, ciDorsoUrl, casaFotoUrl].filter(Boolean).length;
+      const tieneDocs = [ciFrenteUrl, ciDorsoUrl, casaFotoUrl].filter(
+        Boolean
+      ).length;
       const docsGarantes = garantes.reduce(
         (acc, g) => acc + [g.ciFrenteUrl, g.ciDorsoUrl].filter(Boolean).length,
         0
