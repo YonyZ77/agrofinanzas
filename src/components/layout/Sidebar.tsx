@@ -8,6 +8,7 @@ import {
   Wallet,
   CalendarClock,
   BarChart3,
+  ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
 import { LogoutButton } from "./LogoutButton";
@@ -40,6 +41,11 @@ const navItems = [
     icon: BarChart3,
   },
   {
+    href: "/inforconf",
+    label: "Inforconf (+90d)",
+    icon: ShieldAlert,
+  },
+  {
     href: "/auditoria",
     label: "Auditoria",
     icon: ShieldCheck,
@@ -55,6 +61,7 @@ export function Sidebar() {
     return null;
   }
 
+  const inforconfActivo = pathname.startsWith("/inforconf");
   const auditoriaActiva = pathname.startsWith("/auditoria");
 
   const manejarSalidaAuditoria = (destinoHref: string) => {
@@ -96,8 +103,27 @@ export function Sidebar() {
                 key={item.href}
                 href={item.href}
                 onClick={() => manejarSalidaAuditoria(item.href)}
-                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all ${ activo ? "text-white shadow-md" : "text-blue-100/80 hover:bg-white/10 hover:text-white" }`} style={ activo ? { background: "linear-gradient(90deg, #0058A8 0\%, #00A37E 62\%, #47B527 100\%)", } : undefined } > <Icon className={`w-4 h-4 shrink-0 ${
-                    activo ? "text-white" : "text-[#47B527]"
+                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all ${
+                  activo
+                    ? "text-white shadow-md"
+                    : "text-blue-100/80 hover:bg-white/10 hover:text-white"
+                }`}
+                style={
+                  activo
+                    ? {
+                        background:
+                          "linear-gradient(90deg, #0058A8 0%, #00A37E 62%, #47B527 100%)",
+                      }
+                    : undefined
+                }
+              >
+                <Icon
+                  className={`w-4 h-4 shrink-0 ${
+                    activo
+                      ? "text-white"
+                      : item.href === "/inforconf"
+                      ? "text-amber-300"
+                      : "text-[#47B527]"
                   }`}
                 />
                 {item.label}
@@ -126,6 +152,20 @@ export function Sidebar() {
         </Link>
 
         <div className="flex items-center gap-2">
+          <Link
+            href="/inforconf"
+            onClick={() => manejarSalidaAuditoria("/inforconf")}
+            aria-label="Alertas Inforconf (+90 días)"
+            title="Inforconf (+90d)"
+            className={`p-2 rounded-xl border transition-colors ${
+              inforconfActivo
+                ? "bg-amber-400 text-[#003B73] border-amber-400"
+                : "bg-white/10 text-amber-300 border-white/15 hover:bg-white/20"
+            }`}
+          >
+            <ShieldAlert className="w-4 h-4" />
+          </Link>
+
           <Link
             href="/auditoria"
             aria-label="Registro de Auditoria"
@@ -159,7 +199,12 @@ export function Sidebar() {
               key={item.href}
               href={item.href}
               onClick={() => manejarSalidaAuditoria(item.href)}
-              className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${ activo ? "text-[#0058A8]" : "text-slate-500 hover:text-slate-900" }`} > <div className={`p-1.5 rounded-lg ${
+              className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${
+                activo ? "text-[#0058A8]" : "text-slate-500 hover:text-slate-900"
+              }`}
+            >
+              <div
+                className={`p-1.5 rounded-lg ${
                   activo ? "text-white shadow-sm" : ""
                 }`}
                 style={
