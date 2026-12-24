@@ -1,6 +1,5 @@
 import Link from "next/link";
 import {
-  Search,
   Users,
   Phone,
   CreditCard,
@@ -15,7 +14,7 @@ import {
 import { prisma } from "@/lib/prisma";
 import { formatGuaranies } from "@/lib/formatters";
 import { NuevoClienteModal } from "@/components/clientes/NuevoClienteModal";
-import { EliminarClienteButton } from "@/components/clientes/EliminarClienteButton";
+import { BuscadorClientes } from "@/components/clientes/BuscadorClientes";
 
 const POR_PAGINA = 100;
 
@@ -130,10 +129,11 @@ export default async function ClientesPage({
 
   const buildUrl = (
     nuevaPagina: number,
-    nuevoEstado: FiltroEstado = estadoFiltro
+    nuevoEstado: FiltroEstado = estadoFiltro,
+    nuevaQuery: string = query
   ) => {
     const sp = new URLSearchParams();
-    if (query) sp.set("q", query);
+    if (nuevaQuery) sp.set("q", nuevaQuery);
     sp.set("estado", nuevoEstado);
     if (nuevaPagina > 1) sp.set("page", String(nuevaPagina));
     return `/clientes?${sp.toString()}`;
@@ -229,33 +229,8 @@ export default async function ClientesPage({
         </Link>
       </div>
 
-      {/* Buscador */}
-      <form
-        action="/clientes"
-        method="GET"
-        className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5"
-      >
-        <input type="hidden" name="estado" value={estadoFiltro} />
-
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            name="q"
-            defaultValue={query}
-            placeholder="Buscar por nombre, CI, telefono o barrio..."
-            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-          />
-        </div>
-
-        <button
-          type="submit"
-          className="inline-flex items-center justify-center gap-1.5 px-5 py-2 text-sm font-semibold bg-[#061B49] text-white rounded-xl hover:bg-[#09359A] transition-colors shrink-0"
-        >
-          <Search className="w-4 h-4" />
-          <span>Buscar</span>
-        </button>
-      </form>
+      {/* Buscador sin recarga de pagina */}
+      <BuscadorClientes queryInicial={query} estadoFiltro={estadoFiltro} />
 
       {/* Contador de rango, acceso discreto a Inforconf y paginacion */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-1">
@@ -287,10 +262,7 @@ export default async function ClientesPage({
           )}
           {query && (
             <Link
-              href={buildUrl(1, estadoFiltro).replace(
-                `q=${encodeURIComponent(query)}&`,
-                ""
-              )}
+              href={buildUrl(1, estadoFiltro, "")}
               className="text-xs font-semibold text-[#09359A] hover:underline"
             >
               Limpiar busqueda

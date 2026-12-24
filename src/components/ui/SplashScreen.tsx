@@ -2,11 +2,20 @@
 
 import { useEffect, useState } from "react";
 
+const SPLASH_KEY = "agrofinanzas_splash_visto";
+
 export function SplashScreen() {
-  const [visible, setVisible] = useState(true);
+  const [visible, setVisible] = useState(false);
   const [saliendo, setSaliendo] = useState(false);
 
   useEffect(() => {
+    if (typeof window !== "undefined" && sessionStorage.getItem(SPLASH_KEY)) {
+      return;
+    }
+
+    sessionStorage.setItem(SPLASH_KEY, "1");
+    setVisible(true);
+
     // Inicia el desvanecimiento a los 1150ms y desmonta a los 1650ms
     const timerSalida = setTimeout(() => setSaliendo(true), 1150);
     const timerOcultar = setTimeout(() => setVisible(false), 1650);
