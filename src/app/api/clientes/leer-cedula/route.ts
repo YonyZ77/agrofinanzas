@@ -3,15 +3,18 @@ import { exigirSesion } from "@/lib/session-server";
 
 export const dynamic = "force-dynamic";
 
-async function urlABase64(url: string): Promise<{ mimeType: string; data: string }> {
+async function urlABase64(
+  url: string
+): Promise<{ mimeType: string; data: string }> {
   const res = await fetch(url);
   if (!res.ok) {
     throw new Error("No se pudo descargar la imagen de la cédula.");
   }
-  const contentType = res.headers.get("content-type") || "image/jpeg";
+  const rawType = (res.headers.get("content-type") || "").split(";")[0].trim();
+  const mimeType = rawType.startsWith("image/") ? rawType : "image/jpeg";
   const buffer = await res.arrayBuffer();
   const base64 = Buffer.from(buffer).toString("base64");
-  return { mimeType: contentType.split(";")[0], data: base64 };
+  return { mimeType, data: base64 };
 }
 
 export async function POST(req: NextRequest) {
@@ -21,7 +24,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
     return NextResponse.json(
       { error: "Falta configurar GEMINI_API_KEY en el servidor." },
@@ -88,11 +91,17 @@ Responde ÚNICAMENTE con un objeto JSON válido con esta estructura exacta (sin 
 
     if (!geminiRes.ok) {
       const errText = await geminiRes.text();
-      console.error("Error de Gemini Vision:", errText);
-      return NextResponse.json(
-        { error: "No se pudo analizar la imagen con IA." },
-        { status: 502 }
-      );
+      console.error("Error de Gemini Vision:", geminiRes.status, errText);
+
+      let detalle = `Error ${geminiRes.status} de Gemini`;
+      try {
+        const errJson = JSON.parse(errText);
+        if (errJson?.error?.message) {
+          detalle = errJson.error.message;
+        }
+      } catch {}
+
+      return NextResponse.json({ error: detalle }, { status: 502 });
     }
 
     const geminiData = await geminiRes.json();
