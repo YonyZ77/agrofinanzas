@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { exigirSesion } from "@/lib/session-server";
-import { registrarAuditoria } from "@/lib/auditoria";
+import { registrarAuditoria, type AccionAuditoria } from "@/lib/auditoria";
 
 function optStr(
   body: Record<string, unknown>,
@@ -20,13 +20,21 @@ interface GaranteInput {
   telefono: string | null;
 }
 
+interface CambioAuditoria {
+  campo: string;
+  antes: string;
+  despues: string;
+}
+
 function normalizarGarantes(raw: unknown): GaranteInput[] {
   if (!Array.isArray(raw)) return [];
   return raw
     .map((g) => ({
       nombre: String((g as Record<string, unknown>)?.nombre ?? "").trim(),
       ci: (g as Record<string, unknown>)?.ci
-        ? String((g as Record<string, unknown>).ci).replace(/[^\d]/g, "").trim() || null
+        ? String((g as Record<string, unknown>).ci)
+            .replace(/[^\d]/g, "")
+            .trim() || null
         : null,
       telefono:
         (g as Record<string, unknown>)?.telefono != null
@@ -34,6 +42,143 @@ function normalizarGarantes(raw: unknown): GaranteInput[] {
           : null,
     }))
     .filter((g) => g.nombre.length > 0);
+}
+
+function formatearValor(val: string | null | undefined): string {
+  const limpio = (val ?? "").trim();
+  return limpio || "(vacío)";
+}
+
+function formatearGarantes(
+  lista: Array<{ nombre: string; ci: string | null; telefono: string | null }>
+): string {
+  if (lista.length === 0) return "(sin garantes)";
+  return lista
+    .map((g) => {
+      const partes = [g.nombre];
+      if (g.ci) partes.push(`CI: ${g.ci}`);
+      if (g.telefono) partes.push(`Tel: ${g.telefono}`);
+      return partes.join(" - ");
+    })
+    .join(" | ");
+}
+
+function detectarCambiosCliente(
+  anterior: {
+    nombre: string;
+    ci: string | null;
+    codigoFacturacion: string | null;
+    telefono: string | null;
+    email: string | null;
+    departamento: string | null;
+    ciudad: string | null;
+    barrio: string | null;
+    direccion: string | null;
+    mapsUrl: string | null;
+    lugarTrabajo: string | null;
+    referencias: string | null;
+    ciFrenteUrl: string | null;
+    ciDorsoUrl: string | null;
+    casaFotoUrl: string | null;
+    enInforconf: boolean;
+    activo: boolean;
+    garantes: Array<{ nombre: string; ci: string | null; telefono: string | null }>;
+  },
+  actualizado: {
+    nombre: string;
+    ci: string | null;
+    codigoFacturacion: string | null;
+    telefono: string | null;
+    email: string | null;
+    departamento: string | null;
+    ciudad: string | null;
+    barrio: string | null;
+    direccion: string | null;
+    mapsUrl: string | null;
+    lugarTrabajo: string | null;
+    referencias: string | null;
+    ciFrenteUrl: string | null;
+    ciDorsoUrl: string | null;
+    casaFotoUrl: string | null;
+    enInforconf: boolean;
+    activo: boolean;
+    garantes: Array<{ nombre: string; ci: string | null; telefono: string | null }>;
+  }
+): CambioAuditoria[] {
+  const cambios: CambioAuditoria[] = [];
+
+  if (anterior.enInforconf !== actualizado.enInforconf) {
+    cambios.push({
+      campo: "Inforconf",
+      antes: anterior.enInforconf ? "En Inforconf" : "Sin marca",
+      despues: actualizado.enInforconf ? "En Inforconf" : "Sin marca",
+    });
+  }
+
+  if (anterior.activo !== actualizado.activo) {
+    cambios.push({
+      campo: "Estado",
+      antes: anterior.activo ? "Activo" : "Inactivo / Archivado",
+      despues: actualizado.activo ? "Activo" : "Inactivo / Archivado",
+    });
+  }
+
+  const camposTexto: Array<[keyof typeof anterior, string]> = [
+    ["nombre", "Nombre"],
+    ["ci", "CI"],
+    ["codigoFacturacion", "Código Facturación"],
+    ["telefono", "Teléfono"],
+    ["email", "Email"],
+    ["departamento", "Departamento"],
+    ["ciudad", "Ciudad"],
+    ["barrio", "Barrio"],
+    ["direccion", "Dirección"],
+    ["mapsUrl", "Google Maps"],
+    ["lugarTrabajo", "Lugar de Trabajo"],
+    ["referencias", "Referencias"],
+  ];
+
+  for (const [key, label] of camposTexto) {
+    const a = (anterior[key] as string | null) ?? "";
+    const d = (actualizado[key] as string | null) ?? "";
+    if (a !== d) {
+      cambios.push({
+        campo: label,
+        antes: formatearValor(a),
+        despues: formatearValor(d),
+      });
+    }
+  }
+
+  const camposFotos: Array<[keyof typeof anterior, string]> = [
+    ["ciFrenteUrl", "Foto CI Frente"],
+    ["ciDorsoUrl", "Foto CI Dorso"],
+    ["casaFotoUrl", "Foto Casa"],
+  ];
+
+  for (const [key, label] of camposFotos) {
+    const a = (anterior[key] as string | null) ?? "";
+    const d = (actualizado[key] as string | null) ?? "";
+    if (a !== d) {
+      cambios.push({
+        campo: label,
+        antes: a ? "Con imagen" : "Sin imagen",
+        despues: d ? "Imagen actualizada" : "Imagen quitada",
+      });
+    }
+  }
+
+  const garantesAntesStr = formatearGarantes(anterior.garantes);
+  const garantesDespuesStr = formatearGarantes(actualizado.garantes);
+  if (garantesAntesStr !== garantesDespuesStr) {
+    cambios.push({
+      campo: "Garantes",
+      antes: garantesAntesStr,
+      despues: garantesDespuesStr,
+    });
+  }
+
+  return cambios;
 }
 
 export async function PATCH(
@@ -51,7 +196,10 @@ export async function PATCH(
     const { id } = await params;
     const clienteId = Number(id);
     if (!Number.isInteger(clienteId) || clienteId <= 0) {
-      return NextResponse.json({ error: "ID de cliente invalido" }, { status: 400 });
+      return NextResponse.json(
+        { error: "ID de cliente invalido" },
+        { status: 400 }
+      );
     }
 
     const body = await req.json();
@@ -68,7 +216,10 @@ export async function PATCH(
       include: { garantes: { orderBy: { id: "asc" } } },
     });
     if (!anterior) {
-      return NextResponse.json({ error: "Cliente no encontrado" }, { status: 404 });
+      return NextResponse.json(
+        { error: "Cliente no encontrado" },
+        { status: 404 }
+      );
     }
 
     const ci =
@@ -79,7 +230,9 @@ export async function PATCH(
         : anterior.ci;
 
     const enviaArrayGarantes = Array.isArray(body?.garantes);
-    const garantesNuevos = enviaArrayGarantes ? normalizarGarantes(body.garantes) : [];
+    const garantesNuevos = enviaArrayGarantes
+      ? normalizarGarantes(body.garantes)
+      : [];
 
     const garanteNombreLegacy = enviaArrayGarantes
       ? garantesNuevos[0]?.nombre ?? null
@@ -115,7 +268,11 @@ export async function PATCH(
         data: {
           nombre,
           ci,
-          codigoFacturacion: optStr(body, "codigoFacturacion", anterior.codigoFacturacion),
+          codigoFacturacion: optStr(
+            body,
+            "codigoFacturacion",
+            anterior.codigoFacturacion
+          ),
           telefono: optStr(body, "telefono", anterior.telefono),
           email: optStr(body, "email", anterior.email),
           departamento: optStr(body, "departamento", anterior.departamento),
@@ -132,27 +289,51 @@ export async function PATCH(
           ciDorsoUrl: optStr(body, "ciDorsoUrl", anterior.ciDorsoUrl),
           casaFotoUrl: optStr(body, "casaFotoUrl", anterior.casaFotoUrl),
           enInforconf:
-            typeof body?.enInforconf === "boolean" ? body.enInforconf : anterior.enInforconf,
-          activo: typeof body?.activo === "boolean" ? body.activo : anterior.activo,
+            typeof body?.enInforconf === "boolean"
+              ? body.enInforconf
+              : anterior.enInforconf,
+          activo:
+            typeof body?.activo === "boolean" ? body.activo : anterior.activo,
         },
         include: { garantes: { orderBy: { id: "asc" } } },
       });
     });
 
+    const cambios = detectarCambiosCliente(anterior, actualizado);
+    const cambioInforconf = anterior.enInforconf !== actualizado.enInforconf;
+
+    let accion: AccionAuditoria = "EDITAR_CLIENTE";
+    let descripcion = `Ficha de cliente actualizada: ${actualizado.nombre} (ID #${clienteId}).`;
+
+    if (cambioInforconf && cambios.length === 1) {
+      accion = actualizado.enInforconf
+        ? "MARCAR_INFORCONF"
+        : "QUITAR_INFORCONF";
+      descripcion = actualizado.enInforconf
+        ? `Cliente marcado en Inforconf: ${actualizado.nombre} (ID #${clienteId}).`
+        : `Cliente quitado de Inforconf: ${actualizado.nombre} (ID #${clienteId}).`;
+    } else if (cambios.length > 0) {
+      const listaCampos = cambios.map((c) => c.campo).join(", ");
+      descripcion = `Ficha de cliente actualizada: ${actualizado.nombre} (ID #${clienteId}) — Cambios: ${listaCampos}.`;
+    }
+
     await registrarAuditoria({
       usuario: sesion.usuario,
-      accion: "EDITAR_CLIENTE",
+      accion,
       entidad: "CLIENTE",
       entidadId: clienteId,
-      descripcion: `Ficha de cliente actualizada: ${actualizado.nombre} (ID #${clienteId}).`,
-      detalle: { antes: anterior, despues: actualizado },
+      descripcion,
+      detalle: { cambios, antes: anterior, despues: actualizado },
       req,
     });
 
     return NextResponse.json(actualizado);
   } catch (error) {
     console.error("Error actualizando cliente:", error);
-    return NextResponse.json({ error: "No se pudo actualizar el cliente" }, { status: 500 });
+    return NextResponse.json(
+      { error: "No se pudo actualizar el cliente" },
+      { status: 500 }
+    );
   }
 }
 
@@ -171,7 +352,10 @@ export async function DELETE(
     const { id } = await params;
     const clienteId = Number(id);
     if (!Number.isInteger(clienteId) || clienteId <= 0) {
-      return NextResponse.json({ error: "ID de cliente invalido" }, { status: 400 });
+      return NextResponse.json(
+        { error: "ID de cliente invalido" },
+        { status: 400 }
+      );
     }
 
     const body = await req.json().catch(() => ({}));
@@ -202,13 +386,17 @@ export async function DELETE(
     await prisma.$transaction(async (tx) => {
       const cliente = await tx.cliente.findUnique({
         where: { id: clienteId },
-        include: { cobranzas: { select: { id: true, concepto: true, precio: true } } },
+        include: {
+          cobranzas: { select: { id: true, concepto: true, precio: true } },
+        },
       });
 
       const cobranzaIds = cliente?.cobranzas.map((c) => c.id) ?? [];
 
       if (cobranzaIds.length > 0) {
-        await tx.historialModalidad.deleteMany({ where: { cobranzaId: { in: cobranzaIds } } });
+        await tx.historialModalidad.deleteMany({
+          where: { cobranzaId: { in: cobranzaIds } },
+        });
         await tx.cobro.deleteMany({ where: { cobranzaId: { in: cobranzaIds } } });
         await tx.cobranza.deleteMany({ where: { clienteId } });
       }
@@ -220,7 +408,11 @@ export async function DELETE(
         accion: "ELIMINAR_CLIENTE",
         entidad: "CLIENTE",
         entidadId: clienteId,
-        descripcion: `Cliente eliminado permanentemente: ${cliente?.nombre || `ID #${clienteId}`} (CI: ${cliente?.ci || "Sin CI"}, ${cobranzaIds.length} operaciones borradas).`,
+        descripcion: `Cliente eliminado permanentemente: ${
+          cliente?.nombre || `ID #${clienteId}`
+        } (CI: ${cliente?.ci || "Sin CI"}, ${
+          cobranzaIds.length
+        } operaciones borradas).`,
         detalle: {
           clienteEliminado: cliente,
         },
@@ -232,6 +424,9 @@ export async function DELETE(
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error("Error eliminando cliente:", error);
-    return NextResponse.json({ error: "No se pudo eliminar el cliente" }, { status: 500 });
+    return NextResponse.json(
+      { error: "No se pudo eliminar el cliente" },
+      { status: 500 }
+    );
   }
 }
