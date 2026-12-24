@@ -1,8 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { UserPlus, X, MapPin, Plus, Trash2 } from "lucide-react";
+import {
+  UserPlus,
+  X,
+  MapPin,
+  Plus,
+  Trash2,
+  ScanText,
+  Loader2,
+} from "lucide-react";
 import { useUI } from "@/components/ui/UIProvider";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { DocumentosClienteUploader } from "./DocumentosClienteUploader";
@@ -38,6 +46,17 @@ export function NuevoClienteModal() {
   const [casaFotoUrl, setCasaFotoUrl] = useState<string | null>(null);
   const [estadoActivo, setEstadoActivo] = useState("true");
   const [guardando, setGuardando] = useState(false);
+  const [leyendoCedula, setLeyendoCedula] = useState(false);
+
+  // Bloquea el scroll de la página de atrás mientras el modal está abierto
+  useEffect(() => {
+    if (!abierto) return;
+    const overflowAnterior = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = overflowAnterior;
+    };
+  }, [abierto]);
 
   const resetForm = () => {
     setNombre("");
@@ -57,6 +76,65 @@ export function NuevoClienteModal() {
     setCiDorsoUrl(null);
     setCasaFotoUrl(null);
     setEstadoActivo("true");
+  };
+
+  const handleLeerCedula = async () => {
+    if (!ciFrenteUrl && !ciDorsoUrl) {
+      toast.warning(
+        "Falta la foto",
+        "Sube primero la foto del frente de la cédula."
+      );
+      return;
+    }
+
+    setLeyendoCedula(true);
+    try {
+      const res = await fetch("/api/clientes/leer-cedula", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ciFrenteUrl, ciDorsoUrl }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(
+          "No se pudo leer la cédula",
+          data.error || "Intenta con una foto más nítida."
+        );
+        return;
+      }
+
+      let camposCompletados = 0;
+      if (data.nombre) {
+        setNombre(data.nombre);
+        camposCompletados++;
+      }
+      if (data.ci) {
+        setCi(data.ci);
+        if (!codigoFacturacion.trim()) setCodigoFacturacion(data.ci);
+        camposCompletados++;
+      }
+      if (data.direccion && !direccion.trim()) {
+        setDireccion(data.direccion);
+        camposCompletados++;
+      }
+
+      if (camposCompletados > 0) {
+        toast.success(
+          "Datos extraídos",
+          "Revisa los campos autocompletados antes de guardar."
+        );
+      } else {
+        toast.warning(
+          "Sin datos legibles",
+          "No se encontraron datos claros en la foto."
+        );
+      }
+    } catch {
+      toast.error("Error de red", "No se pudo conectar con el servidor.");
+    } finally {
+      setLeyendoCedula(false);
+    }
   };
 
   const actualizarGarante = (
@@ -170,7 +248,7 @@ export function NuevoClienteModal() {
       </button>
 
       {abierto && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4 text-slate-900">
+        <div className="fixed inset-0 z-50 bg-slate-950/75 flex items-end sm:items-center justify-center p-0 sm:p-4 text-slate-900 overflow-hidden">
           <div className="w-full sm:max-w-2xl bg-white text-slate-900 rounded-t-2xl sm:rounded-2xl border border-slate-200 shadow-2xl overflow-hidden text-left max-h-[92dvh] flex flex-col">
             <div className="px-4 sm:px-5 py-3.5 sm:py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2">
@@ -195,8 +273,42 @@ export function NuevoClienteModal() {
 
             <form
               onSubmit={handleSubmit}
-              className="p-4 sm:p-5 space-y-5 overflow-y-auto"
+              className="flex-1 p-4 sm:p-5 space-y-5 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch]"
             >
+              {/* Fotos de cédula y casa + lectura automática */}
+              <div className="space-y-2.5">
+                <DocumentosClienteUploader
+                  ciFrenteUrl={ciFrenteUrl}
+                  ciDorsoUrl={ciDorsoUrl}
+                  casaFotoUrl={casaFotoUrl}
+                  onChangeFrente={setCiFrenteUrl}
+                  onChangeDorso={setCiDorsoUrl}
+                  onChangeCasa={setCasaFotoUrl}
+                  onError={(msg) => toast.error("Error al subir foto", msg)}
+                />
+
+                {(ciFrenteUrl || ciDorsoUrl) && (
+                  <button
+                    type="button"
+                    onClick={handleLeerCedula}
+                    disabled={leyendoCedula}
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-[#003B73] bg-blue-50 border border-blue-200 rounded-xl hover:bg-blue-100 transition-colors disabled:opacity-60"
+                  >
+                    {leyendoCedula ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Leyendo datos de la cédula...</span>
+                      </>
+                    ) : (
+                      <>
+                        <ScanText className="w-4 h-4" />
+                        <span>Autocompletar datos desde la cédula</span>
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+
               {/* Datos personales y contacto */}
               <div className="space-y-3">
                 <div>
@@ -204,7 +316,6 @@ export function NuevoClienteModal() {
                   <input
                     type="text"
                     required
-                    autoFocus
                     value={nombre}
                     onChange={(e) => setNombre(e.target.value)}
                     placeholder="Ej: Quintana, Mirian Rosana"
@@ -391,7 +502,10 @@ export function NuevoClienteModal() {
                         <span className="text-[11px] font-bold text-slate-500 uppercase">
                           Garante #{idx + 1}
                         </span>
-                        {(garantes.length > 1 || g.nombre || g.ci || g.telefono) && (
+                        {(garantes.length > 1 ||
+                          g.nombre ||
+                          g.ci ||
+                          g.telefono) && (
                           <button
                             type="button"
                             onClick={() => quitarGarante(idx)}
@@ -451,17 +565,6 @@ export function NuevoClienteModal() {
                   ))}
                 </div>
               </div>
-
-              {/* Fotos de cédula y casa */}
-              <DocumentosClienteUploader
-                ciFrenteUrl={ciFrenteUrl}
-                ciDorsoUrl={ciDorsoUrl}
-                casaFotoUrl={casaFotoUrl}
-                onChangeFrente={setCiFrenteUrl}
-                onChangeDorso={setCiDorsoUrl}
-                onChangeCasa={setCasaFotoUrl}
-                onError={(msg) => toast.error("Error al subir foto", msg)}
-              />
 
               {/* Estado en Cartera */}
               <div>
