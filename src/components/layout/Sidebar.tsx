@@ -61,7 +61,6 @@ export function Sidebar() {
     return null;
   }
 
-  const inforconfActivo = pathname.startsWith("/inforconf");
   const auditoriaActiva = pathname.startsWith("/auditoria");
 
   const manejarSalidaAuditoria = (destinoHref: string) => {
@@ -78,7 +77,7 @@ export function Sidebar() {
 
   return (
     <>
-      {/* Sidebar fijo para Escritorio (Azul Oscuro Agrofinanzas) */}
+      {/* Sidebar fijo para Escritorio */}
       <aside className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 bg-[#003B73] text-slate-100 border-r border-[#002D59] z-30">
         <div className="flex items-center px-5 h-18 py-4 border-b border-white/10">
           <Link
@@ -145,27 +144,17 @@ export function Sidebar() {
         </div>
       </aside>
 
-      {/* Barra superior compacta en Movil */}
-      <header className="md:hidden sticky top-0 z-30 bg-[#003B73] text-white px-4 h-14 flex items-center justify-between border-b border-white/10 shadow-sm">
-        <Link href="/" onClick={() => manejarSalidaAuditoria("/")}>
+      {/* Barra superior limpia en Movil */}
+      <header className="md:hidden sticky top-0 z-30 bg-[#003B73] text-white px-4 h-14 flex items-center justify-between gap-3 border-b border-white/10 shadow-sm">
+        <Link
+          href="/"
+          onClick={() => manejarSalidaAuditoria("/")}
+          className="shrink-0"
+        >
           <FinanpyBrand size="sm" showSubtitle={false} darkBg />
         </Link>
 
-        <div className="flex items-center gap-2">
-          <Link
-            href="/inforconf"
-            onClick={() => manejarSalidaAuditoria("/inforconf")}
-            aria-label="Alertas Inforconf (+90 días)"
-            title="Inforconf (+90d)"
-            className={`p-2 rounded-xl border transition-colors ${
-              inforconfActivo
-                ? "bg-amber-400 text-[#003B73] border-amber-400"
-                : "bg-white/10 text-amber-300 border-white/15 hover:bg-white/20"
-            }`}
-          >
-            <ShieldAlert className="w-4 h-4" />
-          </Link>
-
+        <div className="flex items-center gap-2 shrink-0">
           <Link
             href="/auditoria"
             aria-label="Registro de Auditoria"
@@ -179,7 +168,7 @@ export function Sidebar() {
             <ShieldCheck className="w-4 h-4" />
           </Link>
 
-          <div className="w-32">
+          <div className="shrink-0">
             <LogoutButton />
           </div>
         </div>
