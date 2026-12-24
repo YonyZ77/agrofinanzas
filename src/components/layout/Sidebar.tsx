@@ -54,6 +54,9 @@ export function Sidebar() {
   const router = useRouter();
 
   const navRef = useRef<HTMLElement | null>(null);
+  const draggingRef = useRef(false);
+  const activeIdxRef = useRef<number | null>(null);
+
   const [dragX, setDragX] = useState<number | null>(null);
   const [navWidth, setNavWidth] = useState(0);
   const [activeDragIdx, setActiveDragIdx] = useState<number | null>(null);
@@ -90,20 +93,26 @@ export function Sidebar() {
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLElement>) => {
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {}
+
     const { x, width, idx } = calcularIndice(e.clientX);
+    draggingRef.current = true;
+    activeIdxRef.current = idx;
     setNavWidth(width);
     setDragX(x);
     setActiveDragIdx(idx);
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {
-    if (dragX === null) return;
+    if (!draggingRef.current) return;
     const { x, width, idx } = calcularIndice(e.clientX);
     setNavWidth(width);
     setDragX(x);
 
-    if (idx !== activeDragIdx) {
+    if (idx !== activeIdxRef.current) {
+      activeIdxRef.current = idx;
       setActiveDragIdx(idx);
       if (typeof navigator !== "undefined" && "vibrate" in navigator) {
         navigator.vibrate(8);
@@ -111,8 +120,23 @@ export function Sidebar() {
     }
   };
 
-  const finalizarGesto = (navegar: boolean) => {
-    const idxFinal = activeDragIdx;
+  const finalizarGesto = (
+    navegar: boolean,
+    e?: React.PointerEvent<HTMLElement>
+  ) => {
+    if (e) {
+      try {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      } catch {}
+    }
+
+    const idxFinal =
+      e && navegar ? calcularIndice(e.clientX).idx : activeIdxRef.current;
+
+    draggingRef.current = false;
+    activeIdxRef.current = null;
     setDragX(null);
     setActiveDragIdx(null);
 
@@ -248,8 +272,8 @@ export function Sidebar() {
         ref={navRef}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
-        onPointerUp={() => finalizarGesto(true)}
-        onPointerCancel={() => finalizarGesto(false)}
+        onPointerUp={(e) => finalizarGesto(true, e)}
+        onPointerCancel={(e) => finalizarGesto(false, e)}
         className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 grid grid-cols-5 h-16 shadow-lg touch-none select-none overflow-visible"
       >
         {mobileBottomItems.map((item, idx) => {
