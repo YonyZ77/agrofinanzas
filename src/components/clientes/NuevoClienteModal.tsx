@@ -2,14 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  UserPlus,
-  X,
-  MapPin,
-  AlertTriangle,
-  Plus,
-  Trash2,
-} from "lucide-react";
+import { UserPlus, X, MapPin, Plus, Trash2 } from "lucide-react";
 import { useUI } from "@/components/ui/UIProvider";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { DocumentosClienteUploader } from "./DocumentosClienteUploader";
@@ -40,7 +33,6 @@ export function NuevoClienteModal() {
   const [garantes, setGarantes] = useState<GaranteItem[]>([
     { nombre: "", ci: "", telefono: "" },
   ]);
-  const [enInforconf, setEnInforconf] = useState(false);
   const [ciFrenteUrl, setCiFrenteUrl] = useState<string | null>(null);
   const [ciDorsoUrl, setCiDorsoUrl] = useState<string | null>(null);
   const [casaFotoUrl, setCasaFotoUrl] = useState<string | null>(null);
@@ -61,7 +53,6 @@ export function NuevoClienteModal() {
     setLugarTrabajo("");
     setReferencias("");
     setGarantes([{ nombre: "", ci: "", telefono: "" }]);
-    setEnInforconf(false);
     setCiFrenteUrl(null);
     setCiDorsoUrl(null);
     setCasaFotoUrl(null);
@@ -131,7 +122,6 @@ export function NuevoClienteModal() {
           garanteNombre: garantesLimpios[0]?.nombre ?? null,
           garanteCi: garantesLimpios[0]?.ci ?? null,
           garanteTelefono: garantesLimpios[0]?.telefono ?? null,
-          enInforconf,
           ciFrenteUrl,
           ciDorsoUrl,
           casaFotoUrl,
@@ -473,45 +463,25 @@ export function NuevoClienteModal() {
                 onError={(msg) => toast.error("Error al subir foto", msg)}
               />
 
-              {/* Estado e Inforconf */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
-                <div>
-                  <label className={labelClass}>Estado en Cartera</label>
-                  <CustomSelect
-                    value={estadoActivo}
-                    onChange={setEstadoActivo}
-                    options={[
-                      {
-                        value: "true",
-                        label: "Activo",
-                        sublabel: "Visible en listados y nuevas ventas",
-                      },
-                      {
-                        value: "false",
-                        label: "Inactivo / Archivado",
-                        sublabel: "Oculto en selecciones rapidas",
-                      },
-                    ]}
-                  />
-                </div>
-
-                <label className="flex items-start gap-2.5 p-3 rounded-xl border border-amber-200 bg-amber-50/70 cursor-pointer sm:mt-5">
-                  <input
-                    type="checkbox"
-                    checked={enInforconf}
-                    onChange={(e) => setEnInforconf(e.target.checked)}
-                    className="mt-0.5 w-4 h-4 accent-amber-600 rounded"
-                  />
-                  <div className="text-xs leading-tight">
-                    <span className="font-semibold text-amber-900 inline-flex items-center gap-1">
-                      <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-                      Marcado en Inforconf
-                    </span>
-                    <p className="text-[11px] text-amber-800/80 mt-0.5">
-                      Seguimiento manual para clientes en mora (+90 días).
-                    </p>
-                  </div>
-                </label>
+              {/* Estado en Cartera */}
+              <div>
+                <label className={labelClass}>Estado en Cartera</label>
+                <CustomSelect
+                  value={estadoActivo}
+                  onChange={setEstadoActivo}
+                  options={[
+                    {
+                      value: "true",
+                      label: "Activo",
+                      sublabel: "Visible en listados y nuevas ventas",
+                    },
+                    {
+                      value: "false",
+                      label: "Inactivo / Archivado",
+                      sublabel: "Oculto en selecciones rapidas",
+                    },
+                  ]}
+                />
               </div>
 
               <div className="pt-3 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 border-t border-slate-100">
