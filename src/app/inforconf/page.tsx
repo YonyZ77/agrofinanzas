@@ -1,13 +1,16 @@
 import { redirect } from "next/navigation";
-import { obtenerSesion } from "@/lib/session-server";
+import { exigirSesion } from "@/lib/session-server";
 import { obtenerAlertasInforconf } from "@/services/inforconf.service";
 import { ListaInforconfClient } from "@/components/inforconf/ListaInforconfClient";
 
 export const dynamic = "force-dynamic";
 
 export default async function InforconfPage() {
-  const sesion = await obtenerSesion();
-  if (!sesion) redirect("/login");
+  try {
+    await exigirSesion();
+  } catch {
+    redirect("/login");
+  }
 
   const resumen = await obtenerAlertasInforconf(90);
 
