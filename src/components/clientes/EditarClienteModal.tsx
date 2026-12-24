@@ -2,10 +2,17 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Pencil, X, MapPin, AlertTriangle } from "lucide-react";
+import { Pencil, X, MapPin, AlertTriangle, Plus, Trash2 } from "lucide-react";
 import { useUI } from "@/components/ui/UIProvider";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { DocumentosClienteUploader } from "./DocumentosClienteUploader";
+
+interface GaranteItem {
+  id?: number;
+  nombre: string;
+  ci: string;
+  telefono: string;
+}
 
 interface ClienteEditable {
   id: number;
@@ -24,11 +31,38 @@ interface ClienteEditable {
   garanteNombre?: string | null;
   garanteCi?: string | null;
   garanteTelefono?: string | null;
+  garantes?: Array<{
+    id?: number;
+    nombre: string;
+    ci: string | null;
+    telefono: string | null;
+  }>;
   enInforconf?: boolean;
   ciFrenteUrl: string | null;
   ciDorsoUrl: string | null;
   casaFotoUrl: string | null;
   activo: boolean;
+}
+
+function inicializarGarantes(cliente: ClienteEditable): GaranteItem[] {
+  if (cliente.garantes && cliente.garantes.length > 0) {
+    return cliente.garantes.map((g) => ({
+      id: g.id,
+      nombre: g.nombre || "",
+      ci: g.ci || "",
+      telefono: g.telefono || "",
+    }));
+  }
+  if (cliente.garanteNombre || cliente.garanteCi || cliente.garanteTelefono) {
+    return [
+      {
+        nombre: cliente.garanteNombre || "",
+        ci: cliente.garanteCi || "",
+        telefono: cliente.garanteTelefono || "",
+      },
+    ];
+  }
+  return [{ nombre: "", ci: "", telefono: "" }];
 }
 
 export function EditarClienteModal({ cliente }: { cliente: ClienteEditable }) {
@@ -50,10 +84,8 @@ export function EditarClienteModal({ cliente }: { cliente: ClienteEditable }) {
   const [mapsUrl, setMapsUrl] = useState(cliente.mapsUrl || "");
   const [lugarTrabajo, setLugarTrabajo] = useState(cliente.lugarTrabajo || "");
   const [referencias, setReferencias] = useState(cliente.referencias || "");
-  const [garanteNombre, setGaranteNombre] = useState(cliente.garanteNombre || "");
-  const [garanteCi, setGaranteCi] = useState(cliente.garanteCi || "");
-  const [garanteTelefono, setGaranteTelefono] = useState(
-    cliente.garanteTelefono || ""
+  const [garantes, setGarantes] = useState<GaranteItem[]>(() =>
+    inicializarGarantes(cliente)
   );
   const [enInforconf, setEnInforconf] = useState(Boolean(cliente.enInforconf));
   const [ciFrenteUrl, setCiFrenteUrl] = useState<string | null>(
@@ -83,15 +115,34 @@ export function EditarClienteModal({ cliente }: { cliente: ClienteEditable }) {
     setMapsUrl(cliente.mapsUrl || "");
     setLugarTrabajo(cliente.lugarTrabajo || "");
     setReferencias(cliente.referencias || "");
-    setGaranteNombre(cliente.garanteNombre || "");
-    setGaranteCi(cliente.garanteCi || "");
-    setGaranteTelefono(cliente.garanteTelefono || "");
+    setGarantes(inicializarGarantes(cliente));
     setEnInforconf(Boolean(cliente.enInforconf));
     setCiFrenteUrl(cliente.ciFrenteUrl);
     setCiDorsoUrl(cliente.ciDorsoUrl);
     setCasaFotoUrl(cliente.casaFotoUrl);
     setEstadoActivo(cliente.activo ? "true" : "false");
     setAbierto(true);
+  };
+
+  const actualizarGarante = (
+    idx: number,
+    campo: keyof Omit<GaranteItem, "id">,
+    valor: string
+  ) => {
+    setGarantes((prev) =>
+      prev.map((g, i) => (i === idx ? { ...g, [campo]: valor } : g))
+    );
+  };
+
+  const agregarGarante = () => {
+    setGarantes((prev) => [...prev, { nombre: "", ci: "", telefono: "" }]);
+  };
+
+  const quitarGarante = (idx: number) => {
+    setGarantes((prev) => {
+      if (prev.length === 1) return [{ nombre: "", ci: "", telefono: "" }];
+      return prev.filter((_, i) => i !== idx);
+    });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -106,6 +157,13 @@ export function EditarClienteModal({ cliente }: { cliente: ClienteEditable }) {
     }
 
     const ciLimpio = ci.replace(/[^\d]/g, "").trim() || null;
+    const garantesLimpios = garantes
+      .map((g) => ({
+        nombre: g.nombre.trim(),
+        ci: g.ci.replace(/[^\d]/g, "").trim() || null,
+        telefono: g.telefono.trim() || null,
+      }))
+      .filter((g) => g.nombre.length > 0);
 
     setGuardando(true);
     try {
@@ -125,9 +183,10 @@ export function EditarClienteModal({ cliente }: { cliente: ClienteEditable }) {
           mapsUrl: mapsUrl.trim() || null,
           lugarTrabajo: lugarTrabajo.trim() || null,
           referencias: referencias.trim() || null,
-          garanteNombre: garanteNombre.trim() || null,
-          garanteCi: garanteCi.replace(/[^\d]/g, "").trim() || null,
-          garanteTelefono: garanteTelefono.trim() || null,
+          garantes: garantesLimpios,
+          garanteNombre: garantesLimpios[0]?.nombre ?? null,
+          garanteCi: garantesLimpios[0]?.ci ?? null,
+          garanteTelefono: garantesLimpios[0]?.telefono ?? null,
           enInforconf,
           ciFrenteUrl,
           ciDorsoUrl,
@@ -362,47 +421,90 @@ export function EditarClienteModal({ cliente }: { cliente: ClienteEditable }) {
                 </div>
               </div>
 
-              {/* Garante */}
+              {/* Múltiples Garantes */}
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
-                <span className="text-[11px] font-bold uppercase tracking-wide text-slate-600 block">
-                  Garante (Opcional)
-                </span>
-
-                <div>
-                  <label className={labelClass}>Nombre Completo del Garante</label>
-                  <input
-                    type="text"
-                    value={garanteNombre}
-                    onChange={(e) => setGaranteNombre(e.target.value)}
-                    placeholder="Nombre y apellido"
-                    className={inputClass}
-                  />
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wide text-slate-600">
+                    Garantes (Opcional)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={agregarGarante}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg hover:bg-emerald-100 transition-colors"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Agregar otro garante
+                  </button>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className={labelClass}>CI Garante</label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={garanteCi}
-                      onChange={(e) => setGaranteCi(e.target.value)}
-                      placeholder="Ej: 4123456"
-                      className={inputClass}
-                    />
-                  </div>
+                <div className="space-y-3">
+                  {garantes.map((g, idx) => (
+                    <div
+                      key={idx}
+                      className="p-3 bg-white rounded-lg border border-slate-200 space-y-3"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-bold text-slate-500 uppercase">
+                          Garante #{idx + 1}
+                        </span>
+                        {(garantes.length > 1 || g.nombre || g.ci || g.telefono) && (
+                          <button
+                            type="button"
+                            onClick={() => quitarGarante(idx)}
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-600 hover:text-red-700"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            Quitar
+                          </button>
+                        )}
+                      </div>
 
-                  <div>
-                    <label className={labelClass}>Teléfono Garante</label>
-                    <input
-                      type="tel"
-                      inputMode="tel"
-                      value={garanteTelefono}
-                      onChange={(e) => setGaranteTelefono(e.target.value)}
-                      placeholder="Ej: 0981 123 456"
-                      className={inputClass}
-                    />
-                  </div>
+                      <div>
+                        <label className={labelClass}>
+                          Nombre Completo del Garante
+                        </label>
+                        <input
+                          type="text"
+                          value={g.nombre}
+                          onChange={(e) =>
+                            actualizarGarante(idx, "nombre", e.target.value)
+                          }
+                          placeholder="Nombre y apellido"
+                          className={inputClass}
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className={labelClass}>CI Garante</label>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            value={g.ci}
+                            onChange={(e) =>
+                              actualizarGarante(idx, "ci", e.target.value)
+                            }
+                            placeholder="Ej: 4123456"
+                            className={inputClass}
+                          />
+                        </div>
+
+                        <div>
+                          <label className={labelClass}>Teléfono Garante</label>
+                          <input
+                            type="tel"
+                            inputMode="tel"
+                            value={g.telefono}
+                            onChange={(e) =>
+                              actualizarGarante(idx, "telefono", e.target.value)
+                            }
+                            placeholder="Ej: 0981 123 456"
+                            className={inputClass}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
 

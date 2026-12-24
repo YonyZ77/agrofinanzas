@@ -15,8 +15,6 @@ import {
   Wallet,
   Calendar,
   ShoppingBag,
-  ArrowLeftRight,
-  Percent,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -172,19 +170,6 @@ export function ReportesDashboardClient({
   }));
 
   const maxDia = Math.max(...dataDias.map((d) => d.Recaudado), 1);
-
-  // Metricas comparativas de Ventas vs Cobros en el rango
-  const diferenciaCaja =
-    reporte.rango.totalCobradoRango - reporte.rango.totalVendidoRango;
-  const porcentajeCobradoSobreVentas =
-    reporte.rango.totalVendidoRango > 0
-      ? Math.round(
-          (reporte.rango.totalCobradoRango / reporte.rango.totalVendidoRango) *
-            100
-        )
-      : reporte.rango.totalCobradoRango > 0
-      ? 100
-      : 0;
 
   const dataComparativaRango = [
     {
@@ -642,8 +627,8 @@ export function ReportesDashboardClient({
             </div>
           </div>
 
-          {/* 4 Tarjetas Resumen: Ventas vs. Cobros */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {/* 2 Tarjetas Resumen: Ventas y Cobros */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
               <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
                 <span>Ventas del Periodo</span>
@@ -673,40 +658,6 @@ export function ReportesDashboardClient({
                 {reporte.rango.cantidadPagosRango}{" "}
                 {reporte.rango.cantidadPagosRango === 1 ? "recibo" : "recibos"}{" "}
                 (incluye cuotas anteriores)
-              </p>
-            </div>
-
-            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-              <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
-                <span>Cobros vs. Ventas</span>
-                <ArrowLeftRight className="w-4 h-4 text-[#0058A8]" />
-              </div>
-              <p
-                className={`mt-2 text-xl font-bold ${
-                  diferenciaCaja >= 0 ? "text-[#006B3C]" : "text-amber-700"
-                }`}
-              >
-                {diferenciaCaja >= 0 ? "+" : ""}
-                {gs(diferenciaCaja)}
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                {diferenciaCaja >= 0
-                  ? "Entro mas caja que lo vendido"
-                  : "Se vendio mas a credito que lo cobrado"}
-              </p>
-            </div>
-
-            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-              <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
-                <span>% Cobrado vs. Vendido</span>
-                <Percent className="w-4 h-4 text-[#00A37E]" />
-              </div>
-              <p className="mt-2 text-xl font-bold text-slate-900">
-                {porcentajeCobradoSobreVentas}%
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Cobrado de ventas del periodo:{" "}
-                <strong>{gs(reporte.rango.totalCobradoDeVentasRango)}</strong>
               </p>
             </div>
           </div>

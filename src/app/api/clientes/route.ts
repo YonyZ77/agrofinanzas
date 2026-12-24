@@ -9,6 +9,25 @@ function strOrNull(val: unknown): string | null {
   return trimmed ? trimmed : null;
 }
 
+interface GaranteInput {
+  nombre: string;
+  ci: string | null;
+  telefono: string | null;
+}
+
+function normalizarGarantes(raw: unknown): GaranteInput[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((g) => ({
+      nombre: String((g as Record<string, unknown>)?.nombre ?? "").trim(),
+      ci: (g as Record<string, unknown>)?.ci
+        ? String((g as Record<string, unknown>).ci).replace(/[^\d]/g, "").trim() || null
+        : null,
+      telefono: strOrNull((g as Record<string, unknown>)?.telefono),
+    }))
+    .filter((g) => g.nombre.length > 0);
+}
+
 export async function GET(req: NextRequest) {
   try {
     await exigirSesion();
@@ -30,6 +49,9 @@ export async function GET(req: NextRequest) {
             ],
           }
         : undefined,
+      include: {
+        garantes: { orderBy: { id: "asc" } },
+      },
       orderBy: { nombre: "asc" },
       take: 100,
     });
@@ -66,12 +88,8 @@ export async function POST(req: NextRequest) {
     const mapsUrl = strOrNull(body?.mapsUrl);
     const lugarTrabajo = strOrNull(body?.lugarTrabajo);
     const referencias = strOrNull(body?.referencias);
-    const garanteNombre = strOrNull(body?.garanteNombre);
-    const garanteCi = body?.garanteCi
-      ? String(body.garanteCi).replace(/[^\d]/g, "").trim() || null
-      : null;
-    const garanteTelefono = strOrNull(body?.garanteTelefono);
     const enInforconf = Boolean(body?.enInforconf);
+    const activo = typeof body?.activo === "boolean" ? body.activo : true;
     const ciFrenteUrl = strOrNull(body?.ciFrenteUrl);
     const ciDorsoUrl = strOrNull(body?.ciDorsoUrl);
     const casaFotoUrl = strOrNull(body?.casaFotoUrl);
@@ -82,6 +100,25 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+
+    // Procesar garantes (array nuevo o fallback a campos legacy)
+    let garantes = normalizarGarantes(body?.garantes);
+    if (garantes.length === 0) {
+      const legacyNombre = strOrNull(body?.garanteNombre);
+      if (legacyNombre) {
+        garantes = [
+          {
+            nombre: legacyNombre,
+            ci: body?.garanteCi
+              ? String(body.garanteCi).replace(/[^\d]/g, "").trim() || null
+              : null,
+            telefono: strOrNull(body?.garanteTelefono),
+          },
+        ];
+      }
+    }
+
+    const primerGarante = garantes[0] ?? null;
 
     const cliente = await prisma.$transaction(async (tx) => {
       const nuevoCliente = await tx.cliente.create({
@@ -98,14 +135,27 @@ export async function POST(req: NextRequest) {
           mapsUrl,
           lugarTrabajo,
           referencias,
-          garanteNombre,
-          garanteCi,
-          garanteTelefono,
+          garanteNombre: primerGarante?.nombre ?? null,
+          garanteCi: primerGarante?.ci ?? null,
+          garanteTelefono: primerGarante?.telefono ?? null,
+          garantes:
+            garantes.length > 0
+              ? {
+                  create: garantes.map((g) => ({
+                    nombre: g.nombre,
+                    ci: g.ci,
+                    telefono: g.telefono,
+                  })),
+                }
+              : undefined,
           enInforconf,
           ciFrenteUrl,
           ciDorsoUrl,
           casaFotoUrl,
-          activo: true,
+          activo,
+        },
+        include: {
+          garantes: { orderBy: { id: "asc" } },
         },
       });
 
@@ -116,7 +166,7 @@ export async function POST(req: NextRequest) {
         accion: "CREAR_CLIENTE",
         entidad: "CLIENTE",
         entidadId: nuevoCliente.id,
-        descripcion: `Cliente registrado: ${nuevoCliente.nombre} (CI: ${nuevoCliente.ci || "Sin CI"}, ${tieneDocs} foto${tieneDocs === 1 ? "" : "s"} adjunta${tieneDocs === 1 ? "" : "s"}).`,
+        descripcion: `Cliente registrado: ${nuevoCliente.nombre} (CI: ${nuevoCliente.ci || "Sin CI"}, ${tieneDocs} foto${tieneDocs === 1 ? "" : "s"}, ${garantes.length} garante${garantes.length === 1 ? "" : "s"}).`,
         detalle: {
           clienteCreado: nuevoCliente,
         },
