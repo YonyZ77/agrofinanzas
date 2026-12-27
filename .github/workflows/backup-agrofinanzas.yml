@@ -1,0 +1,52 @@
+name: Backup Agrofinanzas (BD + Imagenes)
+
+on:
+  schedule:
+    - cron: "0 6 * * *" # Todos los días 03:00 AM (Paraguay)
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Clonar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Instalar cliente PostgreSQL
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Backup de base de datos (pg_dump)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          mkdir -p backup_tmp
+          pg_dump "$DATABASE_URL" -Fc --no-owner --no-acl -f backup_tmp/agrofinanzas.dump
+
+      - name: Backup de imágenes (Supabase Storage)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_BUCKET: ${{ secrets.SUPABASE_BUCKET }}
+          OUT_DIR: ./backup_tmp/storage
+        run: node scripts/backup-storage.mjs
+
+      - name: Comprimir todo en un .tar.gz
+        run: |
+          FECHA=$(date +%Y-%m-%d_%H-%M)
+          tar -czf "agrofinanzas_backup_${FECHA}.tar.gz" -C backup_tmp .
+          ls -lh "agrofinanzas_backup_${FECHA}.tar.gz"
+
+      - name: Subir respaldo como Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: agrofinanzas-backup-${{ github.run_number }}
+          path: agrofinanzas_backup_*.tar.gz
+          retention-days: 30
