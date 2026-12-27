@@ -1,0 +1,132 @@
+====================================================================
+GUIA DE MIGRACION Y PUESTA EN PRODUCCION - AGROFINANZAS
+====================================================================
+
+Ubicacion del proyecto:
+C:\Users\chuva\OneDrive\Desktop\agrofinanzas
+
+Repositorio:
+https://github.com/YonyZ77/agrofinanzas (Privado)
+
+--------------------------------------------------------------------
+PASO 1: PREPARAR ARCHIVO DE BACKUP Y CONEXION (.env)
+--------------------------------------------------------------------
+1. Guardar el archivo JSON exportado del cliente en la ruta por
+   defecto que lee el script:
+
+   prisma\backup\backup.json
+
+   (Si lo guardas con otro nombre o ruta, deberas agregar el
+   parametro --archivo=ruta/al/archivo.json en el PASO 3).
+
+2. Verificar en el archivo .env que esten configuradas:
+   - DATABASE_URL (conexion pooler para la app)
+   - DIRECT_URL (conexion directa / Session pooler puerto 5432 para
+     evitar bloqueos durante la creacion de tablas y cargas masivas)
+   - NEXT_PUBLIC_SUPABASE_URL
+   - SUPABASE_SERVICE_ROLE_KEY
+   - SUPABASE_BUCKET
+
+--------------------------------------------------------------------
+PASO 2: SINCRONIZAR EL ESQUEMA DE BASE DE DATOS EN SUPABASE
+--------------------------------------------------------------------
+- Si la base esta vacia o quieres reiniciar las tablas antes de
+  cargar los datos definitivos del cliente (BORRA DATOS EXISTENTES):
+
+  npx prisma db push --force-reset
+
+- Si solo quieres asegurar que existan las tablas e indices sin borrar
+  nada previo:
+
+  npx prisma db push
+
+--------------------------------------------------------------------
+PASO 3: EJECUTAR LA MIGRACION PRINCIPAL DE DATOS
+--------------------------------------------------------------------
+1. Corrida de simulacion/prueba (lee el JSON, muestra conteos y
+   calculos sin modificar Supabase):
+
+   npx tsx scripts/migrar-cliente.ts --dry-run
+
+2. Insercion definitiva en Supabase (genera respaldo automatico en
+   backups_seguridad/ y carga modalidades, clientes, cobranzas y
+   cobros):
+
+   npx tsx scripts/migrar-cliente.ts --confirmar
+
+   (Opcional: si NO quieres que calcule costo estimado del 50% en
+   ventas sin costo anotado, agrega --no-estimar-costo).
+
+--------------------------------------------------------------------
+PASO 4: NORMALIZAR MODALIDADES POR ETIQUETAS (D) (S) (Q) (M)
+--------------------------------------------------------------------
+Este paso corrige los creditos cuya modalidad no coincide con la
+ultima etiqueta entre parentesis del nombre del cliente y deja
+registrado el estado anterior en la tabla HistorialModalidad.
+
+1. Revisar los casos detectados (simulacion sin tocar la base):
+
+   npx tsx scripts/corregir-etiquetas-modalidad.ts
+
+2. Aplicar los cambios en lote y guardar el historial:
+
+   npx tsx scripts/corregir-etiquetas-modalidad.ts --confirmar
+
+--------------------------------------------------------------------
+PASO 5: BACKUP AUTOMATICO DIARIO (GITHUB ACTIONS)
+--------------------------------------------------------------------
+El proyecto cuenta con backup automatico diario de BD + imagenes:
+- Script:   scripts/backup-storage.mjs
+- Workflow: .github/workflows/backup-agrofinanzas.yml
+- Horario:  Todos los dias 03:00 AM (hora Paraguay / 06:00 UTC)
+- Retencion: 30 dias en Artifacts (.tar.gz)
+
+1. Verificar en GitHub (Settings > Secrets and variables > Actions)
+   que existan estos 4 Repository secrets exactos:
+   - DATABASE_URL (Session pooler puerto 5432, sin ?pgbouncer=true)
+   - SUPABASE_URL
+   - SUPABASE_SERVICE_ROLE_KEY
+   - SUPABASE_BUCKET
+
+2. Ejecutar una prueba manual en:
+   Actions > Backup Agrofinanzas (BD + Imagenes) > Run workflow
+
+3. Descargar el Artifact generado y confirmar que contenga:
+   - agrofinanzas.dump (base de datos PostgreSQL)
+   - storage/clientes/ (imagenes respaldadas)
+
+--------------------------------------------------------------------
+PASO 6: VERIFICACION RAPIDA ANTES DE ENTREGAR
+--------------------------------------------------------------------
+Compilar y probar localmente:
+
+   npm run build
+   npm run dev
+
+Comprobar en el navegador:
+1. Modalidades: Verificar que esten las 5 estandar:
+   - 0: Contado
+   - 1: Diario
+   - 4: Semanal
+   - 6: Quincenal
+   - 7: Mensual
+2. Modulo Clientes (/clientes):
+   - Confirmar los contadores de "Activos (Con saldo)", "Al dia" y
+     "Total clientes".
+   - Probar el buscador por nombre, CI, telefono o barrio (debounce
+     350 ms filtrado directo en PostgreSQL).
+3. Modulo Cobranzas (/cobranzas): Verificar paginacion de 100 en 100
+   y saldos pendientes.
+4. Ficha de Cliente (/clientes/[id]): Revisar un cliente con etiqueta
+   (Q), (S), (D) o (M) para confirmar el plan actualizado, la insignia
+   "Antes: ..." y el boton "Cambiar plan".
+5. Lectura de cedula con IA (leer-cedula): Confirmar que funcione sin
+   error 502 en produccion.
+
+--------------------------------------------------------------------
+NOTA PARA RE-IMPORTAR DESDE CERO (SI ES NECESARIO)
+--------------------------------------------------------------------
+Si necesitas volver a correr una importacion limpia tras alguna
+prueba, ejecuta desde el PASO 2 con --force-reset para limpiar
+todas las tablas (incluida HistorialModalidad) y repite los PASOS 3 y 4.
+====================================================================
