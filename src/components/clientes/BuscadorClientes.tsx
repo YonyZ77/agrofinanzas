@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Search, Loader2, X } from "lucide-react";
 
@@ -16,26 +16,56 @@ export function BuscadorClientes({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [valor, setValor] = useState(queryInicial);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const navegar = (texto: string) => {
+  // Sincronizar si la URL cambia externamente (ej. clic en "Limpiar busqueda")
+  useEffect(() => {
+    setValor(queryInicial);
+  }, [queryInicial]);
+
+  const navegar = (texto: string, replace = false) => {
     const sp = new URLSearchParams();
     const limpio = texto.trim();
     if (limpio) sp.set("q", limpio);
     if (estadoFiltro) sp.set("estado", estadoFiltro);
 
+    const url = `/clientes?${sp.toString()}`;
     startTransition(() => {
-      router.push(`/clientes?${sp.toString()}`);
+      if (replace) {
+        router.replace(url, { scroll: false });
+      } else {
+        router.push(url, { scroll: false });
+      }
     });
   };
 
+  // Debounce automático: espera 350 ms tras dejar de escribir
+  useEffect(() => {
+    const limpio = valor.trim();
+    const inicialLimpio = queryInicial.trim();
+
+    if (limpio === inicialLimpio) return;
+    if (limpio.length === 1) return;
+
+    timerRef.current = setTimeout(() => {
+      navegar(limpio, true);
+    }, 350);
+
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, [valor, queryInicial, estadoFiltro]);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    navegar(valor);
+    if (timerRef.current) clearTimeout(timerRef.current);
+    navegar(valor, false);
   };
 
   const handleLimpiar = () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
     setValor("");
-    navegar("");
+    navegar("", true);
   };
 
   return (

@@ -11,6 +11,7 @@ import {
   Clock,
   ShieldAlert,
 } from "lucide-react";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { formatGuaranies } from "@/lib/formatters";
 import { NuevoClienteModal } from "@/components/clientes/NuevoClienteModal";
@@ -21,14 +22,6 @@ const POR_PAGINA = 100;
 
 type FiltroEstado = "TODOS" | "ACTIVOS" | "AL_DIA";
 
-function normalizarTexto(texto: string | null | undefined): string {
-  return (texto ?? "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim();
-}
-
 export default async function ClientesPage({
   searchParams,
 }: {
@@ -36,7 +29,6 @@ export default async function ClientesPage({
 }) {
   const params = await searchParams;
   const query = (params.q || "").trim();
-  const queryNorm = normalizarTexto(query);
   const estadoRaw = (params.estado || "ACTIVOS").toUpperCase();
   const estadoFiltro: FiltroEstado =
     estadoRaw === "TODOS" || estadoRaw === "AL_DIA" ? estadoRaw : "ACTIVOS";
@@ -45,7 +37,21 @@ export default async function ClientesPage({
   const paginaActual =
     Number.isFinite(pageParsed) && pageParsed > 0 ? pageParsed : 1;
 
+  // Filtrar directamente en PostgreSQL para reducir el egress en Supabase
+  const whereClause: Prisma.ClienteWhereInput | undefined = query
+    ? {
+        OR: [
+          { nombre: { contains: query, mode: "insensitive" } },
+          { ci: { contains: query, mode: "insensitive" } },
+          { telefono: { contains: query, mode: "insensitive" } },
+          { direccion: { contains: query, mode: "insensitive" } },
+          { barrio: { contains: query, mode: "insensitive" } },
+        ],
+      }
+    : undefined;
+
   const clientesDb = await prisma.cliente.findMany({
+    where: whereClause,
     orderBy: [{ nombre: "asc" }],
     select: {
       id: true,
@@ -53,6 +59,7 @@ export default async function ClientesPage({
       ci: true,
       telefono: true,
       direccion: true,
+      barrio: true,
       activo: true,
       cobranzas: {
         select: {
@@ -66,19 +73,7 @@ export default async function ClientesPage({
     },
   });
 
-  // Filtrado en JS ignorando acentos y mayusculas
-  const clientesBase = queryNorm
-    ? clientesDb.filter((c) => {
-        return (
-          normalizarTexto(c.nombre).includes(queryNorm) ||
-          normalizarTexto(c.ci).includes(queryNorm) ||
-          normalizarTexto(c.telefono).includes(queryNorm) ||
-          normalizarTexto(c.direccion).includes(queryNorm)
-        );
-      })
-    : clientesDb;
-
-  const clientesClasificados = clientesBase.map((c) => {
+  const clientesClasificados = clientesDb.map((c) => {
     let totalComprado = 0;
     let totalPagado = 0;
     let creditosActivos = 0;
@@ -105,12 +100,16 @@ export default async function ClientesPage({
         }`
       : null;
 
+    const direccionMostrar = [c.direccion, c.barrio]
+      .filter((v): v is string => Boolean(v && v.trim()))
+      .join(" - ");
+
     return {
       id: c.id,
       nombre: c.nombre,
       ci: c.ci,
       telefono: c.telefono,
-      direccion: c.direccion,
+      direccion: direccionMostrar || null,
       activo: c.activo,
       creditosActivos,
       totalCreditos: c.cobranzas.length,
@@ -239,7 +238,7 @@ export default async function ClientesPage({
         </Link>
       </div>
 
-      {/* Buscador sin recarga de pagina */}
+      {/* Buscador con debounce */}
       <BuscadorClientes queryInicial={query} estadoFiltro={estadoFiltro} />
 
       {/* Contador de rango, acceso discreto a Inforconf, cumpleanos y paginacion */}
