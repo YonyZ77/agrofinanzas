@@ -193,3 +193,109 @@ html[data-theme="dark"] select:-webkit-autofill {
   -webkit-box-shadow: 0 0 0px 1000px var(--input-bg) inset !important;
   transition: background-color 5000s ease-in-out 0s;
 }
+
+/* Fondos con opacidad y tintes suaves en formularios/modales */
+html[data-theme="dark"] .bg-white\/80,
+html[data-theme="dark"] .bg-white\/90,
+html[data-theme="dark"] .bg-white\/95 {
+  background-color: rgba(17, 24, 39, 0.92) !important;
+}
+
+html[data-theme="dark"] .bg-slate-50\/50,
+html[data-theme="dark"] .bg-slate-50\/60,
+html[data-theme="dark"] .bg-slate-50\/80 {
+  background-color: var(--surface-subtle) !important;
+}
+
+html[data-theme="dark"] .bg-slate-200 {
+  background-color: #334155 !important;
+}
+
+html[data-theme="dark"] .bg-emerald-50,
+html[data-theme="dark"] .bg-emerald-50\/70,
+html[data-theme="dark"] .bg-teal-50,
+html[data-theme="dark"] .bg-cyan-50 {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+}
+
+html[data-theme="dark"] .bg-amber-50,
+html[data-theme="dark"] .bg-amber-100,
+html[data-theme="dark"] .bg-orange-100 {
+  background-color: rgba(245, 158, 11, 0.16) !important;
+}
+
+html[data-theme="dark"] .bg-indigo-50,
+html[data-theme="dark"] .bg-purple-100 {
+  background-color: rgba(99, 102, 241, 0.18) !important;
+}
+
+html[data-theme="dark"] .text-emerald-700,
+html[data-theme="dark"] .text-emerald-800,
+html[data-theme="dark"] .text-teal-700,
+html[data-theme="dark"] .text-cyan-800 {
+  color: #6ee7b7 !important;
+}
+
+html[data-theme="dark"] .text-amber-700,
+html[data-theme="dark"] .text-amber-800 {
+  color: #fcd34d !important;
+}
+
+html[data-theme="dark"] .text-indigo-700,
+html[data-theme="dark"] .text-purple-800 {
+  color: #c7d2fe !important;
+}
+
+html[data-theme="dark"] .text-slate-950 {
+  color: #f8fafc !important;
+}
+
+/* Cajas de carga de fotos (cédula / casa) */
+html[data-theme="dark"] .border-dashed {
+  border-color: #475569 !important;
+}
+
+/* ============================================================
+   PALETA AGROFINANZAS EN MODO OSCURO (NuevoClienteModal, etc.)
+   ============================================================ */
+html[data-theme="dark"] .bg-\[\#F4F8FB\] {
+  background-color: #162032 !important;
+}
+
+html[data-theme="dark"] .border-\[\#003B73\]\/10,
+html[data-theme="dark"] .border-\[\#003B73\]\/20 {
+  border-color: rgba(148, 163, 184, 0.2) !important;
+}
+
+html[data-theme="dark"] .border-\[\#0058A8\]\/35 {
+  border-color: rgba(96, 165, 250, 0.4) !important;
+}
+
+html[data-theme="dark"] .text-\[\#003B73\],
+html[data-theme="dark"] .text-\[\#003B73\]\/80,
+html[data-theme="dark"] .text-\[\#003B73\]\/70 {
+  color: #bfdbfe !important;
+}
+
+html[data-theme="dark"] .text-\[\#0058A8\] {
+  color: #60a5fa !important;
+}
+
+html[data-theme="dark"] .text-\[\#006B3C\],
+html[data-theme="dark"] .text-\[\#128A2A\] {
+  color: #6ee7b7 !important;
+}
+
+html[data-theme="dark"] .bg-\[\#47B527\]\/15 {
+  background-color: rgba(71, 181, 39, 0.2) !important;
+}
+
+html[data-theme="dark"] .hover\:bg-blue-50:hover {
+  background-color: rgba(59, 130, 246, 0.18) !important;
+}
+
+/* Mantener texto blanco nítido en los botones sólidos */
+html[data-theme="dark"] .bg-\[\#003B73\].text-white,
+html[data-theme="dark"] .bg-\[\#47B527\].text-white {
+  color: #ffffff !important;
+}
