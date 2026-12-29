@@ -17,6 +17,7 @@ import { RevertirMovimientoModal } from "@/components/auditoria/RevertirMovimien
 import { RevertirAmpliacionButton } from "@/components/auditoria/RevertirAmpliacionButton";
 import { AuditoriaAutoLock } from "@/components/auditoria/AuditoriaAutoLock";
 import { DescargarBackupButton } from "@/components/auditoria/DescargarBackupButton";
+import { AparienciaAuditoriaCard } from "@/components/auditoria/AparienciaAuditoriaCard";
 
 export const dynamic = "force-dynamic";
 
@@ -204,6 +205,9 @@ export default async function AuditoriaPage({
         </div>
       </div>
 
+      {/* Selector global de tema (Claro / Oscuro) */}
+      <AparienciaAuditoriaCard />
+
       {/* Filtros y Busqueda */}
       <form
         action="/auditoria"
@@ -240,6 +244,7 @@ export default async function AuditoriaPage({
             <option value="APLICAR_DESCUENTO">Descuentos</option>
             <option value="REVERTIR_COBRO">Cobros Anulados</option>
             <option value="REVERTIR_DESCUENTO">Descuentos Revertidos</option>
+            <option value="CAMBIAR_MODALIDAD">Cambio de Plan</option>
             <option value="CREAR_CLIENTE">Creacion de Clientes</option>
             <option value="EDITAR_CLIENTE">Edicion de Clientes</option>
             <option value="ELIMINAR_CLIENTE">Eliminacion de Clientes</option>

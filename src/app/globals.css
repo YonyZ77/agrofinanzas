@@ -1,5 +1,62 @@
 @import "tailwindcss";
 
+:root {
+  color-scheme: light;
+
+  /* Colores de marca (Agrofinanzas) */
+  --brand-dark: #061b49;
+  --brand-primary: #09359a;
+  --brand-accent: #5fd136;
+  --brand-accent-hover: #52ba2d;
+  --brand-accent-soft: #7ce84b;
+  --brand-success: #27851b;
+  --brand-teal: #269e68;
+  --brand-bg: #f4f8fb;
+
+  /* Superficies y texto */
+  --surface: #ffffff;
+  --surface-subtle: #f8fafc;
+  --surface-border: #e2e8f0;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+
+  /* Inputs */
+  --input-bg: #ffffff;
+  --input-text: #0f172a;
+  --input-border: #cbd5e1;
+  --input-placeholder: #94a3b8;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --brand-bg: #0b1220;
+  --surface: #111827;
+  --surface-subtle: #1e293b;
+  --surface-border: #334155;
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+
+  --input-bg: #0f172a;
+  --input-text: #f8fafc;
+  --input-border: #475569;
+  --input-placeholder: #64748b;
+}
+
+@theme inline {
+  --color-brand-dark: var(--brand-dark);
+  --color-brand-primary: var(--brand-primary);
+  --color-brand-accent: var(--brand-accent);
+  --color-brand-accent-hover: var(--brand-accent-hover);
+  --color-brand-accent-soft: var(--brand-accent-soft);
+  --color-brand-success: var(--brand-success);
+  --color-brand-teal: var(--brand-teal);
+  --color-brand-bg: var(--brand-bg);
+}
+
+/* Tus reglas base */
 html,
 body {
   max-width: 100vw;
@@ -11,4 +68,128 @@ input[type="number"]::-webkit-inner-spin-button,
 input[type="number"]::-webkit-outer-spin-button {
   -webkit-appearance: none;
   margin: 0;
+}
+
+/* Fondo y texto base en modo oscuro */
+html[data-theme="dark"] body {
+  background-color: var(--brand-bg) !important;
+  color: var(--text-primary) !important;
+}
+
+/* Adaptación automática de tarjetas y superficies claras existentes */
+html[data-theme="dark"] .bg-white {
+  background-color: var(--surface) !important;
+}
+
+html[data-theme="dark"] .bg-slate-50,
+html[data-theme="dark"] .bg-slate-50\/70,
+html[data-theme="dark"] .bg-slate-50\/90 {
+  background-color: var(--surface-subtle) !important;
+}
+
+html[data-theme="dark"] .bg-slate-100 {
+  background-color: #1f2937 !important;
+}
+
+html[data-theme="dark"] .border-slate-100,
+html[data-theme="dark"] .border-slate-200,
+html[data-theme="dark"] .border-slate-200\/80,
+html[data-theme="dark"] .border-slate-300 {
+  border-color: var(--surface-border) !important;
+}
+
+html[data-theme="dark"] .divide-slate-100 > :not(:first-child),
+html[data-theme="dark"] .divide-slate-200 > :not(:first-child) {
+  border-color: var(--surface-border) !important;
+}
+
+html[data-theme="dark"] .text-slate-900,
+html[data-theme="dark"] .text-slate-800 {
+  color: var(--text-primary) !important;
+}
+
+html[data-theme="dark"] .text-slate-700,
+html[data-theme="dark"] .text-slate-600 {
+  color: var(--text-secondary) !important;
+}
+
+html[data-theme="dark"] .text-slate-500,
+html[data-theme="dark"] .text-slate-400 {
+  color: var(--text-muted) !important;
+}
+
+html[data-theme="dark"] .hover\:bg-slate-50:hover,
+html[data-theme="dark"] .hover\:bg-slate-100:hover {
+  background-color: #1e293b !important;
+}
+
+/* Badges y bloques suaves en modo oscuro */
+html[data-theme="dark"] .bg-blue-50,
+html[data-theme="dark"] .bg-blue-50\/40,
+html[data-theme="dark"] .bg-blue-50\/70,
+html[data-theme="dark"] .bg-blue-50\/90 {
+  background-color: rgba(9, 53, 154, 0.22) !important;
+}
+
+html[data-theme="dark"] .text-\[\#09359A\],
+html[data-theme="dark"] .text-\[\#061B49\] {
+  color: #93c5fd !important;
+}
+
+/* Mantener texto oscuro sobre el botón verde brillante */
+html[data-theme="dark"] .bg-\[\#5FD136\].text-\[\#061B49\] {
+  color: #061b49 !important;
+}
+
+html[data-theme="dark"] .bg-rose-50,
+html[data-theme="dark"] .bg-rose-50\/90 {
+  background-color: rgba(225, 29, 72, 0.18) !important;
+}
+
+html[data-theme="dark"] .text-rose-700,
+html[data-theme="dark"] .text-rose-800 {
+  color: #fda4af !important;
+}
+
+html[data-theme="dark"] .border-rose-200 {
+  border-color: rgba(251, 113, 133, 0.35) !important;
+}
+
+/* ============================================================
+   BLINDAJE DE CAMPOS DE FORMULARIO (evita texto invisible)
+   ============================================================ */
+html[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea {
+  background-color: var(--input-bg) !important;
+  color: var(--input-text) !important;
+  border-color: var(--input-border) !important;
+  caret-color: var(--input-text);
+}
+
+html[data-theme="dark"] input::placeholder,
+html[data-theme="dark"] textarea::placeholder {
+  color: var(--input-placeholder) !important;
+  opacity: 1;
+}
+
+html[data-theme="dark"] select option {
+  background-color: #0f172a;
+  color: #f8fafc;
+}
+
+/* Icono nativo del calendario en <input type="date"> */
+html[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(1) opacity(0.85);
+}
+
+/* Autofill de Chrome/Edge en modo oscuro */
+html[data-theme="dark"] input:-webkit-autofill,
+html[data-theme="dark"] input:-webkit-autofill:hover,
+html[data-theme="dark"] input:-webkit-autofill:focus,
+html[data-theme="dark"] textarea:-webkit-autofill,
+html[data-theme="dark"] select:-webkit-autofill {
+  -webkit-text-fill-color: var(--input-text) !important;
+  -webkit-box-shadow: 0 0 0px 1000px var(--input-bg) inset !important;
+  transition: background-color 5000s ease-in-out 0s;
 }
