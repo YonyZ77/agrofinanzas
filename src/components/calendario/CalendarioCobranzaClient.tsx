@@ -49,7 +49,7 @@ function construirUrlWhatsapp(item: CuotaProgramada): string | null {
       ? "que vence hoy"
       : `con vencimiento el ${item.fechaVencimientoIso}`;
 
-  const mensaje = `Hola ${item.clienteNombre}, te saludamos de FinanPy. Te recordamos tu cuota ${item.cuotaNumero}/${item.totalCuotas} por "${item.concepto}" (${gs(item.montoCuota)}) ${estadoTexto}. Muchas gracias!`;
+  const mensaje = `Hola ${item.clienteNombre}, te saludamos de Agrofinanzas. Te recordamos tu cuota ${item.cuotaNumero}/${item.totalCuotas} por "${item.concepto}" (${gs(item.montoCuota)}) ${estadoTexto}. Muchas gracias!`;
 
   return `https://wa.me/${numeroPy}?text=${encodeURIComponent(mensaje)}`;
 }

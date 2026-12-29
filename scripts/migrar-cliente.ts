@@ -218,7 +218,7 @@ async function main() {
   const { dryRun, confirmado, archivoPath } = parseArgs();
 
   console.log("==================================================");
-  console.log("  FINANPY - MIGRACION Y LIMPIEZA DE DATOS");
+  console.log("  AGROFINANZAS - MIGRACION Y LIMPIEZA DE DATOS");
   console.log("==================================================");
   console.log(`Modo:    ${dryRun ? "SIMULACION (--dry-run)" : "PRODUCCION (Sobrescribe DB)"}`);
   console.log("Costos:  Solo reales de obs (si no tiene, queda null)");
