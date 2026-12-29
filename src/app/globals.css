@@ -299,6 +299,7 @@ html[data-theme="dark"] .bg-\[\#003B73\].text-white,
 html[data-theme="dark"] .bg-\[\#47B527\].text-white {
   color: #ffffff !important;
 }
+
 /* ============================================================
    ALERTAS, TARJETAS Y BADGES (Activos con saldo / Inforconf)
    ============================================================ */
@@ -316,16 +317,18 @@ html[data-theme="dark"] .bg-orange-50\/70,
 html[data-theme="dark"] .bg-yellow-50,
 html[data-theme="dark"] .bg-yellow-100,
 html[data-theme="dark"] .bg-amber-50\/70,
-html[data-theme="dark"] .bg-amber-50\/80 {
-  background-color: rgba(245, 158, 11, 0.16) !important;
+html[data-theme="dark"] .bg-amber-50\/80,
+html[data-theme="dark"] .bg-amber-50\/90 {
+  background-color: rgba(245, 158, 11, 0.18) !important;
 }
 
 html[data-theme="dark"] .bg-green-50,
 html[data-theme="dark"] .bg-green-100,
 html[data-theme="dark"] .bg-emerald-100,
 html[data-theme="dark"] .bg-\[\#5FD136\]\/10,
+html[data-theme="dark"] .bg-\[\#5FD136\]\/15,
 html[data-theme="dark"] .bg-\[\#5FD136\]\/20 {
-  background-color: rgba(34, 197, 94, 0.16) !important;
+  background-color: rgba(95, 209, 54, 0.16) !important;
 }
 
 html[data-theme="dark"] .bg-blue-100,
@@ -376,20 +379,45 @@ html[data-theme="dark"] .border-rose-300 {
 }
 
 html[data-theme="dark"] .border-amber-200,
+html[data-theme="dark"] .border-amber-200\/80,
 html[data-theme="dark"] .border-amber-300,
+html[data-theme="dark"] .border-amber-400,
 html[data-theme="dark"] .border-yellow-200,
 html[data-theme="dark"] .border-orange-200 {
-  border-color: rgba(251, 191, 36, 0.35) !important;
+  border-color: rgba(251, 191, 36, 0.45) !important;
 }
 
 html[data-theme="dark"] .border-green-200,
 html[data-theme="dark"] .border-emerald-200,
+html[data-theme="dark"] .border-\[\#35A839\],
 html[data-theme="dark"] .border-\[\#5FD136\]\/40 {
-  border-color: rgba(74, 222, 128, 0.35) !important;
+  border-color: rgba(74, 222, 128, 0.45) !important;
 }
 
 html[data-theme="dark"] .border-blue-100,
 html[data-theme="dark"] .border-blue-200,
 html[data-theme="dark"] .border-sky-200 {
   border-color: rgba(96, 165, 250, 0.35) !important;
+}
+
+/* Estados hover y botones de tarjetas en /clientes */
+html[data-theme="dark"] .hover\:bg-amber-100:hover {
+  background-color: rgba(245, 158, 11, 0.28) !important;
+}
+
+html[data-theme="dark"] .hover\:bg-\[\#5FD136\]\/25:hover {
+  background-color: rgba(95, 209, 54, 0.26) !important;
+}
+
+html[data-theme="dark"] .hover\:bg-blue-50\/30:hover {
+  background-color: rgba(59, 130, 246, 0.12) !important;
+}
+
+html[data-theme="dark"] .hover\:border-\[\#09359A\]\/40:hover {
+  border-color: rgba(96, 165, 250, 0.45) !important;
+}
+
+/* Mantener texto blanco legible en la tarjeta Total Clientes activa */
+html[data-theme="dark"] .bg-\[\#061B49\].text-white {
+  color: #ffffff !important;
 }
