@@ -299,3 +299,97 @@ html[data-theme="dark"] .bg-\[\#003B73\].text-white,
 html[data-theme="dark"] .bg-\[\#47B527\].text-white {
   color: #ffffff !important;
 }
+/* ============================================================
+   ALERTAS, TARJETAS Y BADGES (Activos con saldo / Inforconf)
+   ============================================================ */
+html[data-theme="dark"] .bg-red-50,
+html[data-theme="dark"] .bg-red-50\/50,
+html[data-theme="dark"] .bg-red-50\/70,
+html[data-theme="dark"] .bg-red-50\/80,
+html[data-theme="dark"] .bg-red-100,
+html[data-theme="dark"] .bg-rose-100 {
+  background-color: rgba(239, 68, 68, 0.16) !important;
+}
+
+html[data-theme="dark"] .bg-orange-50,
+html[data-theme="dark"] .bg-orange-50\/70,
+html[data-theme="dark"] .bg-yellow-50,
+html[data-theme="dark"] .bg-yellow-100,
+html[data-theme="dark"] .bg-amber-50\/70,
+html[data-theme="dark"] .bg-amber-50\/80 {
+  background-color: rgba(245, 158, 11, 0.16) !important;
+}
+
+html[data-theme="dark"] .bg-green-50,
+html[data-theme="dark"] .bg-green-100,
+html[data-theme="dark"] .bg-emerald-100,
+html[data-theme="dark"] .bg-\[\#5FD136\]\/10,
+html[data-theme="dark"] .bg-\[\#5FD136\]\/20 {
+  background-color: rgba(34, 197, 94, 0.16) !important;
+}
+
+html[data-theme="dark"] .bg-blue-100,
+html[data-theme="dark"] .bg-sky-50,
+html[data-theme="dark"] .bg-sky-100 {
+  background-color: rgba(59, 130, 246, 0.16) !important;
+}
+
+/* Textos de alto contraste */
+html[data-theme="dark"] .text-red-600,
+html[data-theme="dark"] .text-red-700,
+html[data-theme="dark"] .text-red-800,
+html[data-theme="dark"] .text-red-900,
+html[data-theme="dark"] .text-rose-600,
+html[data-theme="dark"] .text-rose-900 {
+  color: #fca5a5 !important;
+}
+
+html[data-theme="dark"] .text-orange-700,
+html[data-theme="dark"] .text-orange-800,
+html[data-theme="dark"] .text-yellow-700,
+html[data-theme="dark"] .text-yellow-800,
+html[data-theme="dark"] .text-amber-600,
+html[data-theme="dark"] .text-amber-900 {
+  color: #fde68a !important;
+}
+
+html[data-theme="dark"] .text-green-700,
+html[data-theme="dark"] .text-green-800,
+html[data-theme="dark"] .text-\[\#27851B\],
+html[data-theme="dark"] .text-\[\#1E6B14\] {
+  color: #86efac !important;
+}
+
+html[data-theme="dark"] .text-blue-700,
+html[data-theme="dark"] .text-blue-800,
+html[data-theme="dark"] .text-blue-900,
+html[data-theme="dark"] .text-sky-700 {
+  color: #93c5fd !important;
+}
+
+/* Bordes suaves */
+html[data-theme="dark"] .border-red-100,
+html[data-theme="dark"] .border-red-200,
+html[data-theme="dark"] .border-red-300,
+html[data-theme="dark"] .border-rose-300 {
+  border-color: rgba(248, 113, 113, 0.35) !important;
+}
+
+html[data-theme="dark"] .border-amber-200,
+html[data-theme="dark"] .border-amber-300,
+html[data-theme="dark"] .border-yellow-200,
+html[data-theme="dark"] .border-orange-200 {
+  border-color: rgba(251, 191, 36, 0.35) !important;
+}
+
+html[data-theme="dark"] .border-green-200,
+html[data-theme="dark"] .border-emerald-200,
+html[data-theme="dark"] .border-\[\#5FD136\]\/40 {
+  border-color: rgba(74, 222, 128, 0.35) !important;
+}
+
+html[data-theme="dark"] .border-blue-100,
+html[data-theme="dark"] .border-blue-200,
+html[data-theme="dark"] .border-sky-200 {
+  border-color: rgba(96, 165, 250, 0.35) !important;
+}
