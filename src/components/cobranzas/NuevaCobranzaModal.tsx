@@ -590,8 +590,8 @@ export function NuevaCobranzaModal({
       </button>
 
       {abierto && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="w-full sm:max-w-lg bg-white rounded-t-2xl sm:rounded-2xl border border-slate-200 shadow-2xl overflow-hidden text-left max-h-[92dvh] flex flex-col">
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4 text-slate-900">
+          <div className="w-full sm:max-w-lg bg-white text-slate-900 rounded-t-2xl sm:rounded-2xl border border-slate-200 shadow-2xl overflow-hidden text-left max-h-[92dvh] flex flex-col">
             <div
               className="px-4 sm:px-5 py-3.5 sm:py-4 text-white flex items-center justify-between shrink-0"
               style={{
@@ -754,7 +754,7 @@ export function NuevaCobranzaModal({
                                 setNuevoCodigoFacturacion(e.target.value)
                               }
                               placeholder="Autocompleta con CI"
-                              className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                              className="w-full px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                             />
                           </div>
                           <div>
@@ -766,7 +766,7 @@ export function NuevaCobranzaModal({
                               value={nuevoEmail}
                               onChange={(e) => setNuevoEmail(e.target.value)}
                               placeholder="correo@ejemplo.com"
-                              className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                              className="w-full px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                             />
                           </div>
                         </div>
@@ -779,21 +779,21 @@ export function NuevaCobranzaModal({
                               setNuevoDepartamento(e.target.value)
                             }
                             placeholder="Departamento"
-                            className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                            className="w-full px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                           />
                           <input
                             type="text"
                             value={nuevaCiudad}
                             onChange={(e) => setNuevaCiudad(e.target.value)}
                             placeholder="Ciudad"
-                            className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                            className="w-full px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                           />
                           <input
                             type="text"
                             value={nuevoBarrio}
                             onChange={(e) => setNuevoBarrio(e.target.value)}
                             placeholder="Barrio"
-                            className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                            className="w-full px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                           />
                         </div>
 
@@ -805,14 +805,14 @@ export function NuevaCobranzaModal({
                               setNuevoLugarTrabajo(e.target.value)
                             }
                             placeholder="Lugar de trabajo"
-                            className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                            className="w-full px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                           />
                           <input
                             type="text"
                             value={nuevoMapsUrl}
                             onChange={(e) => setNuevoMapsUrl(e.target.value)}
                             placeholder="Link Google Maps"
-                            className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                            className="w-full px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                           />
                         </div>
 
@@ -821,7 +821,7 @@ export function NuevaCobranzaModal({
                           value={nuevasReferencias}
                           onChange={(e) => setNuevasReferencias(e.target.value)}
                           placeholder="Referencias (ej: Verónica González / Celeste González)"
-                          className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                          className="w-full px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                         />
 
                         <div className="grid grid-cols-3 gap-2">
@@ -832,14 +832,14 @@ export function NuevaCobranzaModal({
                               setNuevoGaranteNombre(e.target.value)
                             }
                             placeholder="Garante (Nombre)"
-                            className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                            className="w-full px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                           />
                           <input
                             type="text"
                             value={nuevoGaranteCi}
                             onChange={(e) => setNuevoGaranteCi(e.target.value)}
                             placeholder="CI Garante"
-                            className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                            className="w-full px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                           />
                           <input
                             type="tel"
@@ -848,7 +848,7 @@ export function NuevaCobranzaModal({
                               setNuevoGaranteTelefono(e.target.value)
                             }
                             placeholder="Tel. Garante"
-                            className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                            className="w-full px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                           />
                         </div>
                       </div>
@@ -1113,7 +1113,7 @@ export function NuevaCobranzaModal({
                         value={proveedor}
                         onChange={(e) => setProveedor(e.target.value)}
                         placeholder="Laser Import"
-                        className="w-full px-2.5 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                        className="w-full px-2.5 py-2 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                       />
                     </div>
                     <div>
@@ -1125,7 +1125,7 @@ export function NuevaCobranzaModal({
                         value={facturaNumero}
                         onChange={(e) => setFacturaNumero(e.target.value)}
                         placeholder="001-001-..."
-                        className="w-full px-2.5 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                        className="w-full px-2.5 py-2 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                       />
                     </div>
                   </div>

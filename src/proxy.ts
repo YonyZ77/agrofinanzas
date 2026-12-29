@@ -10,6 +10,7 @@ export async function proxy(req: NextRequest) {
     pathname.startsWith("/api/auth/") ||
     pathname.startsWith("/_next/") ||
     pathname.startsWith("/icons/") ||
+    pathname === "/agrofinanzasicon.jpeg" ||
     pathname === "/manifest.webmanifest" ||
     pathname === "/favicon.ico"
   ) {
@@ -32,6 +33,6 @@ export async function proxy(req: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|icon|apple-icon|icons).*)",
+    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|agrofinanzasicon\\.jpeg|icon|apple-icon|icons).*)",
   ],
 };
