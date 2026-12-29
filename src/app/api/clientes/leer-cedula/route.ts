@@ -3,10 +3,48 @@ import { exigirSesion } from "@/lib/session-server";
 
 export const dynamic = "force-dynamic";
 
+function esUrlImagenPermitida(urlFinal: string, origenApp: string): boolean {
+  try {
+    const parsed = new URL(urlFinal);
+
+    // Permitir rutas propias del mismo servidor (solo en http/https)
+    if (
+      parsed.origin === origenApp &&
+      (parsed.protocol === "http:" || parsed.protocol === "https:")
+    ) {
+      return true;
+    }
+
+    // Permitir únicamente HTTPS del bucket configurado en Supabase Storage
+    const supabaseBase = (
+      process.env.NEXT_PUBLIC_SUPABASE_URL ||
+      process.env.SUPABASE_URL ||
+      ""
+    ).trim();
+    if (!supabaseBase) return false;
+
+    const base = new URL(supabaseBase);
+    const bucket = (process.env.SUPABASE_BUCKET || "clientes-docs").trim();
+
+    if (parsed.protocol !== "https:" || parsed.origin !== base.origin) {
+      return false;
+    }
+
+    const path = parsed.pathname;
+    return (
+      path.startsWith(`/storage/v1/object/public/${bucket}/`) ||
+      path.startsWith(`/storage/v1/object/sign/${bucket}/`) ||
+      path.startsWith(`/storage/v1/object/${bucket}/`)
+    );
+  } catch {
+    return false;
+  }
+}
+
 async function urlABase64(
   url: string
 ): Promise<{ mimeType: string; data: string }> {
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
   if (!res.ok) {
     throw new Error("No se pudo descargar la imagen de la cédula.");
   }
@@ -19,7 +57,8 @@ async function urlABase64(
 
 export async function POST(req: NextRequest) {
   try {
-    await exigirSesion();
+    const sesion = await exigirSesion();
+    if (sesion instanceof NextResponse) return sesion;
   } catch {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
@@ -60,27 +99,34 @@ Responde ÚNICAMENTE con un objeto JSON válido con esta estructura exacta (sin 
 
     const origen = req.nextUrl.origin;
 
-    if (ciFrenteUrl) {
-      const urlFinal = ciFrenteUrl.startsWith("http")
-        ? ciFrenteUrl
-        : `${origen}${ciFrenteUrl}`;
+    for (const rawUrl of [ciFrenteUrl, ciDorsoUrl]) {
+      if (!rawUrl || typeof rawUrl !== "string") continue;
+
+      const urlFinal = rawUrl.startsWith("http")
+        ? rawUrl
+        : `${origen}${rawUrl.startsWith("/") ? rawUrl : `/${rawUrl}`}`;
+
+      if (!esUrlImagenPermitida(urlFinal, origen)) {
+        return NextResponse.json(
+          { error: "URL de imagen no permitida." },
+          { status: 400 }
+        );
+      }
+
       const img = await urlABase64(urlFinal);
       parts.push({ inlineData: { mimeType: img.mimeType, data: img.data } });
     }
 
-    if (ciDorsoUrl) {
-      const urlFinal = ciDorsoUrl.startsWith("http")
-        ? ciDorsoUrl
-        : `${origen}${ciDorsoUrl}`;
-      const img = await urlABase64(urlFinal);
-      parts.push({ inlineData: { mimeType: img.mimeType, data: img.data } });
-    }
-
+    const modelo = (process.env.GEMINI_MODEL || "gemini-3.5-flash-lite").trim();
     const geminiRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
+        },
+        signal: AbortSignal.timeout(25000),
         body: JSON.stringify({
           contents: [{ parts }],
           generationConfig: {

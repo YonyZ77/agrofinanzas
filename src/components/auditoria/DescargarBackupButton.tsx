@@ -4,6 +4,15 @@ import { useState } from "react";
 import { Download, Loader2 } from "lucide-react";
 import { useUI } from "@/components/ui/UIProvider";
 
+function obtenerFechaHoyPy(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Asuncion",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
 export function DescargarBackupButton() {
   const { toast } = useUI();
   const [descargando, setDescargando] = useState(false);
@@ -21,7 +30,7 @@ export function DescargarBackupButton() {
         const errData = await res.json().catch(() => null);
         toast.error(
           `Error ${res.status} al generar backup`,
-          errData?.error || "El servidor no devolvio el archivo ZIP."
+          errData?.error || "El servidor no devolvió el archivo ZIP."
         );
         return;
       }
@@ -30,7 +39,7 @@ export function DescargarBackupButton() {
       if (!contentType.includes("application/zip")) {
         toast.error(
           "Respuesta inesperada",
-          "El endpoint no devolvio un ZIP. Verifica que guardaste route.ts en src/app/api/auditoria/backup/route.ts."
+          "No se pudo generar el archivo ZIP de respaldo. Intenta nuevamente."
         );
         return;
       }
@@ -38,9 +47,8 @@ export function DescargarBackupButton() {
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      const fecha = new Date().toISOString().slice(0, 10);
       a.href = url;
-      a.download = `agrofinanzas_backup_${fecha}.zip`;
+      a.download = `agrofinanzas_backup_${obtenerFechaHoyPy()}.zip`;
       document.body.appendChild(a);
       a.click();
       a.remove();

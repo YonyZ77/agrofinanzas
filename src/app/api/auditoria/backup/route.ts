@@ -1,7 +1,7 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import JSZip from "jszip";
 import { prisma } from "@/lib/prisma";
-import { exigirSesion } from "@/lib/session-server";
+import { exigirAdmin } from "@/lib/session-server";
 
 export const dynamic = "force-dynamic";
 
@@ -18,18 +18,62 @@ function extraerNombreArchivoDeUrl(url: string, fallback: string): string {
   try {
     const pathname = new URL(url).pathname;
     const nombre = pathname.split("/").pop();
-    return nombre && nombre.includes(".") ? nombre : fallback;
+    const limpio = nombre && nombre.includes(".") ? nombre : fallback;
+    return limpio.replace(/[^a-zA-Z0-9._-]/g, "_");
   } catch {
     const nombre = url.split("/").pop();
-    return nombre && nombre.includes(".") ? nombre : fallback;
+    const limpio = nombre && nombre.includes(".") ? nombre : fallback;
+    return limpio.replace(/[^a-zA-Z0-9._-]/g, "_");
   }
 }
 
-export async function GET() {
+function esUrlImagenPermitida(urlFinal: string, origenApp: string): boolean {
   try {
-    await exigirSesion();
+    const parsed = new URL(urlFinal);
+
+    // Permitir rutas propias del mismo servidor
+    if (
+      parsed.origin === origenApp &&
+      (parsed.protocol === "http:" || parsed.protocol === "https:")
+    ) {
+      return true;
+    }
+
+    // Permitir únicamente HTTPS del bucket configurado en Supabase Storage
+    const supabaseBase = (
+      process.env.NEXT_PUBLIC_SUPABASE_URL ||
+      process.env.SUPABASE_URL ||
+      ""
+    ).trim();
+    if (!supabaseBase) return false;
+
+    const base = new URL(supabaseBase);
+    const bucket = (process.env.SUPABASE_BUCKET || "clientes-docs").trim();
+
+    if (parsed.protocol !== "https:" || parsed.origin !== base.origin) {
+      return false;
+    }
+
+    const path = parsed.pathname;
+    return (
+      path.startsWith(`/storage/v1/object/public/${bucket}/`) ||
+      path.startsWith(`/storage/v1/object/sign/${bucket}/`) ||
+      path.startsWith(`/storage/v1/object/${bucket}/`)
+    );
   } catch {
-    return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+    return false;
+  }
+}
+
+export async function GET(req: NextRequest) {
+  try {
+    const res = await exigirAdmin();
+    if (res instanceof NextResponse) return res;
+  } catch {
+    return NextResponse.json(
+      { error: "Acceso denegado. Se requiere rol ADMIN." },
+      { status: 403 }
+    );
   }
 
   try {
@@ -54,13 +98,16 @@ export async function GET() {
     const zip = new JSZip();
     const carpetaImagenes = zip.folder("imagenes");
     const erroresDescarga: Array<{
-      clienteId: number;
+      entidad: "cliente" | "garante";
+      id: number;
       tipo: string;
       url: string;
+      motivo: string;
     }> = [];
 
     const tareasImagenes: Array<{
-      clienteId: number;
+      entidad: "cliente" | "garante";
+      id: number;
       tipo: "ciFrente" | "ciDorso" | "casaFoto";
       url: string;
       nombreArchivo: string;
@@ -88,13 +135,15 @@ export async function GET() {
 
       for (const item of campos) {
         if (!item.url) continue;
-        const nombreArchivo = extraerNombreArchivoDeUrl(
+        const baseName = extraerNombreArchivoDeUrl(
           item.url,
-          `cliente_${c.id}_${item.tipo}.jpg`
+          `${item.tipo}.jpg`
         );
+        const nombreArchivo = `cliente_${c.id}_${item.tipo}_${baseName}`;
         imagenesLocales[item.tipo] = `imagenes/${nombreArchivo}`;
         tareasImagenes.push({
-          clienteId: c.id,
+          entidad: "cliente",
+          id: c.id,
           tipo: item.tipo,
           url: item.url,
           nombreArchivo,
@@ -107,7 +156,50 @@ export async function GET() {
       };
     });
 
-    // Descargar imagenes en lotes de 10 para no saturar conexiones
+    const garantesConMapaLocal = garantes.map((g) => {
+      const imagenesLocales: {
+        ciFrente: string | null;
+        ciDorso: string | null;
+      } = {
+        ciFrente: null,
+        ciDorso: null,
+      };
+
+      const campos: Array<{
+        tipo: "ciFrente" | "ciDorso";
+        url: string | null;
+      }> = [
+        { tipo: "ciFrente", url: g.ciFrenteUrl },
+        { tipo: "ciDorso", url: g.ciDorsoUrl },
+      ];
+
+      for (const item of campos) {
+        if (!item.url) continue;
+        const baseName = extraerNombreArchivoDeUrl(
+          item.url,
+          `${item.tipo}.jpg`
+        );
+        const nombreArchivo = `garante_${g.id}_${item.tipo}_${baseName}`;
+        imagenesLocales[item.tipo] = `imagenes/${nombreArchivo}`;
+        tareasImagenes.push({
+          entidad: "garante",
+          id: g.id,
+          tipo: item.tipo,
+          url: item.url,
+          nombreArchivo,
+        });
+      }
+
+      return {
+        ...g,
+        imagenesLocales,
+      };
+    });
+
+    const origenApp =
+      (process.env.NEXT_PUBLIC_APP_URL || "").trim() || req.nextUrl.origin;
+
+    // Descargar imágenes en lotes de 10 con allowlist anti-SSRF y timeout
     const TAMANO_LOTE = 10;
     for (let i = 0; i < tareasImagenes.length; i += TAMANO_LOTE) {
       const lote = tareasImagenes.slice(i, i + TAMANO_LOTE);
@@ -116,14 +208,29 @@ export async function GET() {
           try {
             const urlFinal = tarea.url.startsWith("http")
               ? tarea.url
-              : `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}${tarea.url}`;
+              : `${origenApp}${tarea.url.startsWith("/") ? tarea.url : `/${tarea.url}`}`;
 
-            const res = await fetch(urlFinal);
-            if (!res.ok) {
+            if (!esUrlImagenPermitida(urlFinal, origenApp)) {
               erroresDescarga.push({
-                clienteId: tarea.clienteId,
+                entidad: tarea.entidad,
+                id: tarea.id,
                 tipo: tarea.tipo,
                 url: tarea.url,
+                motivo: "URL bloqueada por política de seguridad",
+              });
+              return;
+            }
+
+            const res = await fetch(urlFinal, {
+              signal: AbortSignal.timeout(15000),
+            });
+            if (!res.ok) {
+              erroresDescarga.push({
+                entidad: tarea.entidad,
+                id: tarea.id,
+                tipo: tarea.tipo,
+                url: tarea.url,
+                motivo: `HTTP ${res.status}`,
               });
               return;
             }
@@ -132,9 +239,11 @@ export async function GET() {
             carpetaImagenes?.file(tarea.nombreArchivo, buffer);
           } catch {
             erroresDescarga.push({
-              clienteId: tarea.clienteId,
+              entidad: tarea.entidad,
+              id: tarea.id,
               tipo: tarea.tipo,
               url: tarea.url,
+              motivo: "Timeout o error de red",
             });
           }
         })
@@ -142,7 +251,7 @@ export async function GET() {
     }
 
     const payloadBackup = {
-      version: "2.1",
+      version: "2.2",
       exportadoEn: new Date().toISOString(),
       resumen: {
         clientes: clientes.length,
@@ -156,7 +265,7 @@ export async function GET() {
       data: {
         modalidades,
         clientes: clientesConMapaLocal,
-        garantes,
+        garantes: garantesConMapaLocal,
         cobranzas,
         cobros,
         historialModalidad,

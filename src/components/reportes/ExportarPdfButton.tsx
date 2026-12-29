@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { FileText, Loader2 } from "lucide-react";
+import { FileText, Loader2, X } from "lucide-react";
 import type { ReporteFinanciero } from "@/services/reporte.service";
 
 interface ExportarPdfButtonProps {
@@ -31,9 +31,11 @@ export function ExportarPdfButton({
   hastaFormateado,
 }: ExportarPdfButtonProps) {
   const [generando, setGenerando] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const handleExportarPdf = async () => {
     setGenerando(true);
+    setErrorMsg(null);
     try {
       const [{ jsPDF }, { default: autoTable }] = await Promise.all([
         import("jspdf"),
@@ -271,25 +273,44 @@ export function ExportarPdfButton({
       doc.save(`agrofinanzas_cierre_caja_${desdeFile}_al_${hastaFile}.pdf`);
     } catch (error) {
       console.error("Error generando PDF:", error);
-      alert("No se pudo generar el PDF. Intenta de nuevo.");
+      setErrorMsg("No se pudo generar el PDF. Intenta nuevamente.");
     } finally {
       setGenerando(false);
     }
   };
 
   return (
-    <button
-      type="button"
-      onClick={handleExportarPdf}
-      disabled={generando}
-      className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl hover:bg-rose-100 transition-colors disabled:opacity-60"
-    >
-      {generando ? (
-        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-      ) : (
-        <FileText className="w-3.5 h-3.5" />
+    <div className="inline-flex flex-col items-end gap-1.5">
+      <button
+        type="button"
+        onClick={handleExportarPdf}
+        disabled={generando}
+        className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl hover:bg-rose-100 transition-colors disabled:opacity-60"
+      >
+        {generando ? (
+          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+        ) : (
+          <FileText className="w-3.5 h-3.5" />
+        )}
+        <span>{generando ? "Generando PDF..." : "Exportar PDF"}</span>
+      </button>
+
+      {errorMsg && (
+        <div
+          role="alert"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-lg"
+        >
+          <span>{errorMsg}</span>
+          <button
+            type="button"
+            onClick={() => setErrorMsg(null)}
+            aria-label="Cerrar error"
+            className="text-rose-500 hover:text-rose-700"
+          >
+            <X className="w-3 h-3" />
+          </button>
+        </div>
       )}
-      <span>{generando ? "Generando PDF..." : "Exportar PDF"}</span>
-    </button>
+    </div>
   );
 }

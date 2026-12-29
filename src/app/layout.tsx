@@ -13,7 +13,7 @@ const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "Agrofinanzas - Gestión y Cobranzas",
-  description: "Sistema de gestion de creditos, ventas y cobranzas",
+  description: "Sistema de gestión de créditos, ventas y cobranzas",
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [{ url: "/agrofinanzasicon.jpeg?v=1", type: "image/jpeg" }],
@@ -36,7 +36,6 @@ export const viewport: Viewport = {
   themeColor: "#003B73",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
 };
 
 export default function RootLayout({

@@ -1,4 +1,8 @@
 import { prisma } from "@/lib/prisma";
+import {
+  obtenerFechaParaguayPartes,
+  sumarCicloParaguay,
+} from "@/lib/fechas-cuotas";
 
 export interface TopDeudor {
   cobranzaId: number;
@@ -79,46 +83,6 @@ export interface ResumenDashboard {
   }>;
   mayoresDeudores: TopDeudor[];
   rankingDeudoresCliente: DeudorAgrupado[];
-}
-
-function obtenerFechaParaguayPartes(fecha: Date = new Date()): {
-  year: number;
-  month: number;
-  day: number;
-} {
-  const formatter = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Asuncion",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  });
-  const [y, m, d] = formatter.format(fecha).split("-").map(Number);
-  return { year: y, month: m - 1, day: d };
-}
-
-function sumarCicloParaguay(
-  fechaInicio: Date,
-  indiceCuota: number,
-  modalidadId: number,
-  diasCiclo: number
-): Date {
-  const { year: y, month: m, day: d } = obtenerFechaParaguayPartes(fechaInicio);
-  // 15:00 UTC equivale a 12:00 en Paraguay (UTC-3)
-  const base = new Date(Date.UTC(y, m, d, 15, 0, 0));
-
-  if (modalidadId === 7) {
-    const targetMonth = m + indiceCuota;
-    const targetYear = y + Math.floor(targetMonth / 12);
-    const normalizedMonth = ((targetMonth % 12) + 12) % 12;
-    const ultimoDiaMes = new Date(
-      Date.UTC(targetYear, normalizedMonth + 1, 0)
-    ).getUTCDate();
-    base.setUTCFullYear(targetYear, normalizedMonth, Math.min(d, ultimoDiaMes));
-  } else {
-    base.setUTCDate(base.getUTCDate() + indiceCuota * Math.max(1, diasCiclo));
-  }
-
-  return base;
 }
 
 export async function obtenerResumenFinanciero(): Promise<ResumenDashboard> {
@@ -250,13 +214,17 @@ export async function obtenerResumenFinanciero(): Promise<ResumenDashboard> {
       ORDER BY "saldoTotal" DESC
     `,
     prisma.cobranza.findMany({
-      where: { estado: "ACTIVO" },
+      where: {
+        estado: "ACTIVO",
+        cliente: { activo: true },
+      },
       select: {
         id: true,
         concepto: true,
         precio: true,
         cantidadPagos: true,
         fechaInicio: true,
+        fechaCompra: true,
         modalidadPagoId: true,
         modalidadPago: {
           select: { id: true, nombre: true, diasCiclo: true },
@@ -308,15 +276,16 @@ export async function obtenerResumenFinanciero(): Promise<ResumenDashboard> {
       valorCuotaBase > 0 ? Math.floor(pagado / valorCuotaBase) : 0;
     const indiceProximaCuota = Math.min(cuotasTotales - 1, cuotasCubiertas);
 
+    const fechaBase = cob.fechaInicio || cob.fechaCompra;
     const fechaProximaCuota = sumarCicloParaguay(
-      cob.fechaInicio,
+      fechaBase,
       indiceProximaCuota,
-      cob.modalidadPagoId,
-      cob.modalidadPago.diasCiclo
+      cob.modalidadPago.diasCiclo || 30,
+      cob.modalidadPago.nombre
     );
 
     const diffMs = hoyParaguayMediodia - fechaProximaCuota.getTime();
-    const diasAtraso = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+    const diasAtraso = Math.round(diffMs / (1000 * 60 * 60 * 24));
 
     if (diasAtraso >= 0) {
       agendaCompleta.push({

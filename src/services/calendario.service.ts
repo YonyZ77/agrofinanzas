@@ -1,4 +1,9 @@
 import { prisma } from "@/lib/prisma";
+import {
+  formatearIsoDesdePartes,
+  obtenerFechaParaguayPartes,
+  sumarCicloParaguay,
+} from "@/lib/fechas-cuotas";
 
 export interface CuotaProgramada {
   cobranzaId: number;
@@ -30,43 +35,10 @@ export interface ResumenCalendario {
   };
 }
 
-const ZONA_HORARIA_PY = "America/Asuncion";
-
-function obtenerHoyParaguayUtc(): { hoyUtc: Date; hoyIso: string } {
-  const partes = new Intl.DateTimeFormat("en-CA", {
-    timeZone: ZONA_HORARIA_PY,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date());
-
-  const year = Number(partes.find((p) => p.type === "year")?.value);
-  const month = Number(partes.find((p) => p.type === "month")?.value);
-  const day = Number(partes.find((p) => p.type === "day")?.value);
-
-  const hoyUtc = new Date(Date.UTC(year, month - 1, day));
-  const hoyIso = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-
-  return { hoyUtc, hoyIso };
-}
-
-function sumarCicloFecha(base: Date, numeroCuota: number, diasCiclo: number): Date {
-  const resultado = new Date(
-    Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate())
-  );
-
-  // Si es mensual (30 dias), sumamos meses calendario exactos para mantener el mismo dia de cobro
-  if (diasCiclo === 30) {
-    resultado.setUTCMonth(resultado.getUTCMonth() + numeroCuota);
-  } else {
-    resultado.setUTCDate(resultado.getUTCDate() + numeroCuota * diasCiclo);
-  }
-
-  return resultado;
-}
-
 export async function obtenerCalendarioCobranzas(): Promise<ResumenCalendario> {
-  const { hoyUtc, hoyIso } = obtenerHoyParaguayUtc();
+  const { year, month, day } = obtenerFechaParaguayPartes(new Date());
+  const hoyUtcMediodia = Date.UTC(year, month, day, 15, 0, 0);
+  const hoyIso = formatearIsoDesdePartes(year, month, day);
 
   const cobranzasActivas = await prisma.cobranza.findMany({
     where: {
@@ -95,6 +67,7 @@ export async function obtenerCalendarioCobranzas(): Promise<ResumenCalendario> {
   });
 
   const todasProgramadas: CuotaProgramada[] = [];
+  const msPorDia = 1000 * 60 * 60 * 24;
 
   for (const cob of cobranzasActivas) {
     const totalPagado = cob.cobros.reduce((acc, p) => acc + p.monto, 0);
@@ -106,21 +79,28 @@ export async function obtenerCalendarioCobranzas(): Promise<ResumenCalendario> {
     const cuotasCubiertas =
       valorCuotaBase > 0 ? Math.floor(totalPagado / valorCuotaBase) : 0;
 
-    // Proxima cuota pendiente (tope en totalCuotas si ya vencio el plazo completo)
-    const cuotaNumero = Math.min(totalCuotas, cuotasCubiertas + 1);
+    // Índice 0-based igual que en resumen.service.ts (cuota 1 = fechaInicio)
+    const indiceProximaCuota = Math.min(totalCuotas - 1, cuotasCubiertas);
+    const cuotaNumero = indiceProximaCuota + 1;
     const montoCuota = Math.min(saldoPendiente, valorCuotaBase);
 
     const fechaBase = cob.fechaInicio || cob.fechaCompra;
-    const fechaVenc = sumarCicloFecha(
+    const fechaVenc = sumarCicloParaguay(
       fechaBase,
-      cuotaNumero,
-      cob.modalidadPago.diasCiclo || 30
+      indiceProximaCuota,
+      cob.modalidadPago.diasCiclo || 30,
+      cob.modalidadPago.nombre
     );
-    const fechaVencimientoIso = fechaVenc.toISOString().split("T")[0];
 
-    const msPorDia = 1000 * 60 * 60 * 24;
+    const partesVenc = obtenerFechaParaguayPartes(fechaVenc);
+    const fechaVencimientoIso = formatearIsoDesdePartes(
+      partesVenc.year,
+      partesVenc.month,
+      partesVenc.day
+    );
+
     const diasDiferencia = Math.round(
-      (fechaVenc.getTime() - hoyUtc.getTime()) / msPorDia
+      (fechaVenc.getTime() - hoyUtcMediodia) / msPorDia
     );
 
     let estadoVencimiento: "ATRASADO" | "HOY" | "PROXIMO" = "PROXIMO";
@@ -163,7 +143,10 @@ export async function obtenerCalendarioCobranzas(): Promise<ResumenCalendario> {
     totales: {
       montoAtrasado: atrasados.reduce((acc, c) => acc + c.montoCuota, 0),
       montoHoy: hoy.reduce((acc, c) => acc + c.montoCuota, 0),
-      montoProximos7Dias: proximos7Dias.reduce((acc, c) => acc + c.montoCuota, 0),
+      montoProximos7Dias: proximos7Dias.reduce(
+        (acc, c) => acc + c.montoCuota,
+        0
+      ),
     },
   };
 }

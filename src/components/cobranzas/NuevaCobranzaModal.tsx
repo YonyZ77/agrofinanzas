@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
   Plus,
@@ -64,15 +65,17 @@ function gs(valor: number) {
 function calcularFechaCuota(
   fechaInicioIso: string,
   indiceCuota: number,
-  modalidadId: number,
+  modalidadNombre: string,
   diasCiclo: number
 ): string {
   const [y, m, d] = fechaInicioIso.split("-").map(Number);
   if (!y || !m || !d) return fechaInicioIso;
 
   const base = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+  const esMensual =
+    diasCiclo === 30 || modalidadNombre.toLowerCase().includes("mensual");
 
-  if (modalidadId === 7) {
+  if (esMensual) {
     const targetMonth = base.getUTCMonth() + indiceCuota;
     const targetYear = base.getUTCFullYear() + Math.floor(targetMonth / 12);
     const normalizedMonth = ((targetMonth % 12) + 12) % 12;
@@ -81,7 +84,7 @@ function calcularFechaCuota(
     ).getUTCDate();
     base.setUTCFullYear(targetYear, normalizedMonth, Math.min(d, ultimoDiaMes));
   } else {
-    base.setUTCDate(base.getUTCDate() + indiceCuota * diasCiclo);
+    base.setUTCDate(base.getUTCDate() + indiceCuota * Math.max(1, diasCiclo));
   }
 
   return base.toLocaleDateString("es-PY", {
@@ -102,11 +105,31 @@ export function NuevaCobranzaModal({
 
   const hoyIso = hoyIsoParaguay();
 
+  const [montado, setMontado] = useState(false);
   const [abierto, setAbierto] = useState(false);
   const [listaClientes, setListaClientes] = useState<ClienteOption[]>(clientes);
   const [clienteId, setClienteId] = useState<string>(
     clienteIdPreseleccionado ? String(clienteIdPreseleccionado) : ""
   );
+
+  useEffect(() => {
+    setMontado(true);
+  }, []);
+
+  useEffect(() => {
+    setListaClientes(clientes);
+  }, [clientes]);
+
+  useEffect(() => {
+    if (!abierto) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setAbierto(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [abierto]);
 
   // Estados para alta rapida de cliente inline
   const [creandoCliente, setCreandoCliente] = useState(false);
@@ -243,7 +266,7 @@ export function NuevaCobranzaModal({
         fechaStr: calcularFechaCuota(
           fechaInicio || fechaCompra,
           i,
-          modalidadActual.id,
+          modalidadActual.nombre,
           modalidadActual.diasCiclo
         ),
         monto: montoCuota,
@@ -524,7 +547,7 @@ export function NuevaCobranzaModal({
           calcularFechaCuota(
             fechaBaseInicio,
             0,
-            modalidadActual.id,
+            modalidadActual.nombre,
             modalidadActual.diasCiclo
           )
         : null;
@@ -535,7 +558,7 @@ export function NuevaCobranzaModal({
             calcularFechaCuota(
               fechaBaseInicio,
               1,
-              modalidadActual.id,
+              modalidadActual.nombre,
               modalidadActual.diasCiclo
             )
           : null;
@@ -589,712 +612,727 @@ export function NuevaCobranzaModal({
         Nueva Venta / Credito
       </button>
 
-      {abierto && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4 text-slate-900">
-          <div className="w-full sm:max-w-lg bg-white text-slate-900 rounded-t-2xl sm:rounded-2xl border border-slate-200 shadow-2xl overflow-hidden text-left max-h-[92dvh] flex flex-col">
-            <div
-              className="px-4 sm:px-5 py-3.5 sm:py-4 text-white flex items-center justify-between shrink-0"
-              style={{
-                background:
-                  "linear-gradient(90deg, #061B49 0%, #09359A 70%, #269E68 100%)",
-              }}
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <ShoppingBag className="w-5 h-5 text-[#7CE84B] shrink-0" />
-                <div className="min-w-0">
-                  <h3 className="text-base font-bold truncate">
-                    {esContado
-                      ? "Nueva Venta al Contado"
-                      : "Nueva Venta / Credito"}
-                  </h3>
-                  <p className="text-xs text-blue-100/80 truncate">
-                    {esContado
-                      ? "Cobro total en el acto sin cuotas pendientes"
-                      : "Registra un articulo financiado o venta al contado"}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setAbierto(false)}
-                className="text-blue-100 hover:text-white p-1.5 rounded-lg shrink-0"
+      {montado &&
+        abierto &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4 text-slate-900"
+          >
+            <div className="w-full sm:max-w-lg bg-white text-slate-900 rounded-t-2xl sm:rounded-2xl border border-slate-200 shadow-2xl overflow-hidden text-left max-h-[92dvh] flex flex-col">
+              <div
+                className="px-4 sm:px-5 py-3.5 sm:py-4 text-white flex items-center justify-between shrink-0"
+                style={{
+                  background:
+                    "linear-gradient(90deg, #061B49 0%, #09359A 70%, #269E68 100%)",
+                }}
               >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form
-              onSubmit={handleSubmit}
-              className="p-4 sm:p-5 space-y-4 overflow-y-auto"
-            >
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-semibold text-slate-700 uppercase">
-                    Cliente *
-                  </label>
-
-                  {!clienteIdPreseleccionado && (
-                    <button
-                      type="button"
-                      onClick={() => setCreandoCliente((prev) => !prev)}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#09359A] hover:text-[#27851B]"
-                    >
-                      {creandoCliente ? (
-                        <>
-                          <X className="w-3.5 h-3.5" />
-                          <span>Elegir existente</span>
-                        </>
-                      ) : (
-                        <>
-                          <UserPlus className="w-3.5 h-3.5" />
-                          <span>+ Nuevo cliente</span>
-                        </>
-                      )}
-                    </button>
-                  )}
-                </div>
-
-                {!creandoCliente ? (
-                  <CustomSelect
-                    searchable
-                    placeholder="Buscar cliente por nombre o CI..."
-                    options={opcionesClientes}
-                    value={clienteId}
-                    onChange={setClienteId}
-                    disabled={Boolean(clienteIdPreseleccionado)}
-                  />
-                ) : (
-                  <div className="p-3.5 rounded-xl bg-blue-50/40 border border-[#09359A]/25 space-y-3">
-                    <span className="text-[11px] font-bold uppercase tracking-wide text-[#09359A] block">
-                      Alta rapida de cliente
-                    </span>
-
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-700 uppercase mb-1">
-                        Nombre Completo *
-                      </label>
-                      <input
-                        type="text"
-                        value={nuevoNombre}
-                        onChange={(e) => setNuevoNombre(e.target.value)}
-                        placeholder="Ej: Quintana, Mirian Rosana"
-                        className="w-full px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <div>
-                        <label className="block text-[11px] font-semibold text-slate-700 uppercase mb-1">
-                          Cedula (CI)
-                        </label>
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          value={nuevoCi}
-                          onChange={(e) => setNuevoCi(e.target.value)}
-                          placeholder="Ej: 5061299"
-                          className="w-full px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-[11px] font-semibold text-slate-700 uppercase mb-1">
-                          Telefono / WhatsApp
-                        </label>
-                        <input
-                          type="tel"
-                          inputMode="tel"
-                          value={nuevoTelefono}
-                          onChange={(e) => setNuevoTelefono(e.target.value)}
-                          placeholder="Ej: +595983966701"
-                          className="w-full px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-700 uppercase mb-1">
-                        Direccion (Opcional)
-                      </label>
-                      <input
-                        type="text"
-                        value={nuevaDireccion}
-                        onChange={(e) => setNuevaDireccion(e.target.value)}
-                        placeholder="Ej: Barrio Buena Vista"
-                        className="w-full px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                      />
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => setVerMasCliente((prev) => !prev)}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#09359A] hover:underline"
-                    >
-                      {verMasCliente ? (
-                        <ChevronUp className="w-3.5 h-3.5" />
-                      ) : (
-                        <ChevronDown className="w-3.5 h-3.5" />
-                      )}
-                      {verMasCliente
-                        ? "Ocultar datos extra"
-                        : "Mas datos (Ubicación, Email, Trabajo, Garante...)"}
-                    </button>
-
-                    {verMasCliente && (
-                      <div className="space-y-2.5 pt-2 border-t border-[#09359A]/15">
-                        <div className="grid grid-cols-2 gap-2.5">
-                          <div>
-                            <label className="block text-[10px] font-semibold text-slate-600 uppercase mb-1">
-                              Cod. Facturacion
-                            </label>
-                            <input
-                              type="text"
-                              value={nuevoCodigoFacturacion}
-                              onChange={(e) =>
-                                setNuevoCodigoFacturacion(e.target.value)
-                              }
-                              placeholder="Autocompleta con CI"
-                              className="w-full px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[10px] font-semibold text-slate-600 uppercase mb-1">
-                              Email
-                            </label>
-                            <input
-                              type="email"
-                              value={nuevoEmail}
-                              onChange={(e) => setNuevoEmail(e.target.value)}
-                              placeholder="correo@ejemplo.com"
-                              className="w-full px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                            />
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-3 gap-2">
-                          <input
-                            type="text"
-                            value={nuevoDepartamento}
-                            onChange={(e) =>
-                              setNuevoDepartamento(e.target.value)
-                            }
-                            placeholder="Departamento"
-                            className="w-full px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                          />
-                          <input
-                            type="text"
-                            value={nuevaCiudad}
-                            onChange={(e) => setNuevaCiudad(e.target.value)}
-                            placeholder="Ciudad"
-                            className="w-full px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                          />
-                          <input
-                            type="text"
-                            value={nuevoBarrio}
-                            onChange={(e) => setNuevoBarrio(e.target.value)}
-                            placeholder="Barrio"
-                            className="w-full px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                          />
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-2.5">
-                          <input
-                            type="text"
-                            value={nuevoLugarTrabajo}
-                            onChange={(e) =>
-                              setNuevoLugarTrabajo(e.target.value)
-                            }
-                            placeholder="Lugar de trabajo"
-                            className="w-full px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                          />
-                          <input
-                            type="text"
-                            value={nuevoMapsUrl}
-                            onChange={(e) => setNuevoMapsUrl(e.target.value)}
-                            placeholder="Link Google Maps"
-                            className="w-full px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                          />
-                        </div>
-
-                        <input
-                          type="text"
-                          value={nuevasReferencias}
-                          onChange={(e) => setNuevasReferencias(e.target.value)}
-                          placeholder="Referencias (ej: Verónica González / Celeste González)"
-                          className="w-full px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                        />
-
-                        <div className="grid grid-cols-3 gap-2">
-                          <input
-                            type="text"
-                            value={nuevoGaranteNombre}
-                            onChange={(e) =>
-                              setNuevoGaranteNombre(e.target.value)
-                            }
-                            placeholder="Garante (Nombre)"
-                            className="w-full px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                          />
-                          <input
-                            type="text"
-                            value={nuevoGaranteCi}
-                            onChange={(e) => setNuevoGaranteCi(e.target.value)}
-                            placeholder="CI Garante"
-                            className="w-full px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                          />
-                          <input
-                            type="tel"
-                            value={nuevoGaranteTelefono}
-                            onChange={(e) =>
-                              setNuevoGaranteTelefono(e.target.value)
-                            }
-                            placeholder="Tel. Garante"
-                            className="w-full px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="flex justify-end">
-                      <button
-                        type="button"
-                        onClick={handleCrearClienteRapido}
-                        disabled={guardandoCliente}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#061B49] text-white rounded-lg hover:bg-[#09359A] disabled:opacity-50 shrink-0"
-                      >
-                        <Check className="w-3.5 h-3.5" />
-                        {guardandoCliente
-                          ? "Guardando..."
-                          : "Crear y Seleccionar"}
-                      </button>
-                    </div>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <ShoppingBag className="w-5 h-5 text-[#7CE84B] shrink-0" />
+                  <div className="min-w-0">
+                    <h3 className="text-base font-bold truncate">
+                      {esContado
+                        ? "Nueva Venta al Contado"
+                        : "Nueva Venta / Credito"}
+                    </h3>
+                    <p className="text-xs text-blue-100/80 truncate">
+                      {esContado
+                        ? "Cobro total en el acto sin cuotas pendientes"
+                        : "Registra un articulo financiado o venta al contado"}
+                    </p>
                   </div>
-                )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAbierto(false)}
+                  aria-label="Cerrar modal"
+                  className="text-blue-100 hover:text-white p-1.5 rounded-lg shrink-0"
+                >
+                  <X className="w-5 h-5" />
+                </button>
               </div>
 
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1.5">
-                    Plan de Pago *
-                  </label>
-                  <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
-                    {modalidades.map((m) => {
-                      const seleccionada = m.id === modalidadActual.id;
-                      return (
-                        <button
-                          key={m.id}
-                          type="button"
-                          onClick={() => handleModalidadChange(String(m.id))}
-                          className={`px-2 py-2 rounded-lg text-xs font-semibold border transition-all text-center ${
-                            seleccionada
-                              ? "bg-[#061B49] text-white border-[#061B49] shadow-sm"
-                              : "bg-white text-slate-700 border-slate-300 hover:bg-blue-50/40"
-                          }`}
-                        >
-                          {m.nombre}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {!esContado && (
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                        Cant. Cuotas
-                      </label>
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        required
-                        min={1}
-                        max={120}
-                        value={cantidadPagos}
-                        onChange={(e) => setCantidadPagos(e.target.value)}
-                        className="w-full px-3 py-2 text-sm text-slate-900 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                        Entrega Inicial (Gs.)
-                      </label>
-                      <InputGuaranies
-                        value={entregaInicial}
-                        onValueChange={(val) => setEntregaInicial(val)}
-                        placeholder="0"
-                        className="w-full px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div className="space-y-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                    Producto / Concepto *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={concepto}
-                    onChange={(e) => setConcepto(e.target.value)}
-                    placeholder="Ej: Lavarropas Midas Belén 13 Kg"
-                    className="w-full px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                  />
-                </div>
-
+              <form
+                onSubmit={handleSubmit}
+                className="p-4 sm:p-5 space-y-4 overflow-y-auto"
+              >
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="block text-xs font-semibold text-slate-700 uppercase">
-                      Categoría (Opcional)
+                      Cliente *
                     </label>
-                    <button
-                      type="button"
-                      onClick={() => setCreandoCategoria((prev) => !prev)}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#09359A] hover:text-[#27851B]"
-                    >
-                      {creandoCategoria ? (
-                        <>
-                          <X className="w-3.5 h-3.5" />
-                          <span>Cancelar</span>
-                        </>
-                      ) : (
-                        <>
-                          <Plus className="w-3.5 h-3.5" />
-                          <span>+ Nueva categoría</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
 
-                  {!creandoCategoria ? (
-                    <CustomSelect
-                      searchable
-                      placeholder="Sin categoría..."
-                      options={opcionesCategorias}
-                      value={categoria}
-                      onChange={setCategoria}
-                    />
-                  ) : (
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        value={nuevaCategoria}
-                        onChange={(e) => setNuevaCategoria(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            handleGuardarCategoria();
-                          }
-                        }}
-                        placeholder="Ej: Maquinarias..."
-                        autoFocus
-                        className="flex-1 min-w-0 px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                      />
+                    {!clienteIdPreseleccionado && (
                       <button
                         type="button"
-                        onClick={handleGuardarCategoria}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold bg-[#061B49] text-white rounded-lg hover:bg-[#09359A] shrink-0"
-                        title="Guardar categoría"
+                        onClick={() => setCreandoCliente((prev) => !prev)}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#09359A] hover:text-[#27851B]"
                       >
-                        <Check className="w-4 h-4" />
-                        Guardar
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Precios y costos siempre visibles */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                    Precio Venta / Total (Gs.) *
-                  </label>
-                  <InputGuaranies
-                    required
-                    value={precio}
-                    onValueChange={(val) => setPrecio(val)}
-                    placeholder="2.100.000"
-                    className="w-full px-3 py-2.5 text-sm font-semibold text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                    Costo Base (Gs.)
-                  </label>
-                  <InputGuaranies
-                    value={costo}
-                    onValueChange={(val) => setCosto(val)}
-                    placeholder="1.651.000"
-                    className="w-full px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                    Instalación (Gs.)
-                  </label>
-                  <InputGuaranies
-                    value={costoInstalacion}
-                    onValueChange={(val) => setCostoInstalacion(val)}
-                    placeholder="0"
-                    className="w-full px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                    Flete (Gs.)
-                  </label>
-                  <InputGuaranies
-                    value={costoFlete}
-                    onValueChange={(val) => setCostoFlete(val)}
-                    placeholder="0"
-                    className="w-full px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                  />
-                </div>
-              </div>
-
-              {(hayCostosCargados || precioNum > 0) && (
-                <div className="px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className="text-slate-600">
-                    Costo Total:{" "}
-                    <strong className="text-slate-900">
-                      {gs(costoTotalCalculado)}
-                    </strong>
-                  </span>
-                  <span className="text-slate-600">
-                    Total Venta:{" "}
-                    <strong className="text-[#061B49]">{gs(precioNum)}</strong>
-                  </span>
-                  {gananciaEstimada !== null && (
-                    <span
-                      className={`font-semibold ${
-                        gananciaEstimada >= 0
-                          ? "text-[#27851B]"
-                          : "text-rose-600"
-                      }`}
-                    >
-                      Ganancia: {gs(gananciaEstimada)}
-                    </span>
-                  )}
-                </div>
-              )}
-
-              {/* Datos comerciales opcionales */}
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2.5">
-                <button
-                  type="button"
-                  onClick={() => setVerDatosComerciales((prev) => !prev)}
-                  className="w-full flex items-center justify-between text-xs font-semibold text-slate-700"
-                >
-                  <span>
-                    Datos comerciales opcionales (Proveedor, Factura N°)
-                  </span>
-                  {verDatosComerciales ? (
-                    <ChevronUp className="w-4 h-4 text-slate-500" />
-                  ) : (
-                    <ChevronDown className="w-4 h-4 text-slate-500" />
-                  )}
-                </button>
-
-                {verDatosComerciales && (
-                  <div className="pt-2 border-t border-slate-200 grid grid-cols-2 gap-2.5">
-                    <div>
-                      <label className="block text-[10px] font-semibold text-slate-600 uppercase mb-1">
-                        Proveedor
-                      </label>
-                      <input
-                        type="text"
-                        value={proveedor}
-                        onChange={(e) => setProveedor(e.target.value)}
-                        placeholder="Laser Import"
-                        className="w-full px-2.5 py-2 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-semibold text-slate-600 uppercase mb-1">
-                        Factura N°
-                      </label>
-                      <input
-                        type="text"
-                        value={facturaNumero}
-                        onChange={(e) => setFacturaNumero(e.target.value)}
-                        placeholder="001-001-..."
-                        className="w-full px-2.5 py-2 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div
-                className={`grid grid-cols-1 ${
-                  esContado ? "" : "sm:grid-cols-2"
-                } gap-3`}
-              >
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                    {esContado
-                      ? "Fecha de Venta / Cobro *"
-                      : "Fecha de Venta *"}
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={fechaCompra}
-                    onChange={(e) => handleFechaCompraChange(e.target.value)}
-                    className="w-full px-3 py-2.5 text-sm sm:text-xs text-slate-900 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                  />
-                </div>
-
-                {!esContado && (
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                      Fecha de Inicio Cobro *
-                    </label>
-                    <input
-                      type="date"
-                      required
-                      value={fechaInicio}
-                      onChange={(e) => {
-                        setFechaInicio(e.target.value);
-                        setFechaInicioEditada(true);
-                      }}
-                      className="w-full px-3 py-2.5 text-sm sm:text-xs text-slate-900 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                    />
-                  </div>
-                )}
-              </div>
-
-              {precioNum > 0 && (
-                <div
-                  className={`rounded-xl border overflow-hidden ${
-                    esContado
-                      ? "bg-[#5FD136]/10 border-[#35A839]/30"
-                      : "bg-blue-50/70 border-[#09359A]/25"
-                  }`}
-                >
-                  <div className="p-3 text-xs flex flex-wrap items-center justify-between gap-2">
-                    {esContado ? (
-                      <div className="flex items-center gap-2 text-[#1E6B14]">
-                        <CheckCircle2 className="w-4 h-4 text-[#27851B] shrink-0" />
-                        <span>
-                          <strong>Venta al Contado:</strong> Se cobrara la
-                          totalidad (<strong>{gs(precioNum)}</strong>) en la
-                          fecha de venta.
-                        </span>
-                      </div>
-                    ) : (
-                      <div className="flex items-center gap-2 text-[#061B49]">
-                        <Calculator className="w-4 h-4 text-[#09359A] shrink-0" />
-                        <span>
-                          Plan <strong>{modalidadActual.nombre}</strong>:{" "}
-                          {saldoAFinanciar === 0 ? (
-                            <strong>Pagado con entrega inicial</strong>
-                          ) : (
-                            <>
-                              <strong>{cuotasNum}</strong> cuota
-                              {cuotasNum > 1 ? "s" : ""} de{" "}
-                              <strong>{gs(valorCuotaEstimada)}</strong>
-                            </>
-                          )}
-                        </span>
-                      </div>
-                    )}
-
-                    {!esContado && cronogramaCuotas.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setVerCronograma((prev) => !prev)}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white hover:bg-blue-50 text-[#09359A] font-semibold border border-[#09359A]/20"
-                      >
-                        <CalendarDays className="w-3.5 h-3.5" />
-                        <span>{verCronograma ? "Ocultar" : "Ver fechas"}</span>
-                        {verCronograma ? (
-                          <ChevronUp className="w-3.5 h-3.5" />
+                        {creandoCliente ? (
+                          <>
+                            <X className="w-3.5 h-3.5" />
+                            <span>Elegir existente</span>
+                          </>
                         ) : (
-                          <ChevronDown className="w-3.5 h-3.5" />
+                          <>
+                            <UserPlus className="w-3.5 h-3.5" />
+                            <span>+ Nuevo cliente</span>
+                          </>
                         )}
                       </button>
                     )}
                   </div>
 
-                  {!esContado &&
-                    verCronograma &&
-                    cronogramaCuotas.length > 0 && (
-                      <div className="border-t border-[#09359A]/15 bg-white/90 max-h-36 overflow-y-auto divide-y divide-slate-100">
-                        {cronogramaCuotas.map((c) => (
-                          <div
-                            key={c.numero}
-                            className="px-3 py-1.5 text-xs flex items-center justify-between text-slate-700"
-                          >
-                            <span className="font-medium text-slate-500">
-                              Cuota {c.numero}/{cuotasNum}
-                            </span>
-                            <span className="text-slate-600">{c.fechaStr}</span>
-                            <span className="font-semibold text-slate-900">
-                              {gs(c.monto)}
-                            </span>
+                  {!creandoCliente ? (
+                    <CustomSelect
+                      searchable
+                      placeholder="Buscar cliente por nombre o CI..."
+                      options={opcionesClientes}
+                      value={clienteId}
+                      onChange={setClienteId}
+                      disabled={Boolean(clienteIdPreseleccionado)}
+                    />
+                  ) : (
+                    <div className="p-3.5 rounded-xl bg-blue-50/40 border border-[#09359A]/25 space-y-3">
+                      <span className="text-[11px] font-bold uppercase tracking-wide text-[#09359A] block">
+                        Alta rapida de cliente
+                      </span>
+
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-700 uppercase mb-1">
+                          Nombre Completo *
+                        </label>
+                        <input
+                          type="text"
+                          value={nuevoNombre}
+                          onChange={(e) => setNuevoNombre(e.target.value)}
+                          placeholder="Ej: Quintana, Mirian Rosana"
+                          className="w-full px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-700 uppercase mb-1">
+                            Cedula (CI)
+                          </label>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            value={nuevoCi}
+                            onChange={(e) => setNuevoCi(e.target.value)}
+                            placeholder="Ej: 5061299"
+                            className="w-full px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-700 uppercase mb-1">
+                            Telefono / WhatsApp
+                          </label>
+                          <input
+                            type="tel"
+                            inputMode="tel"
+                            value={nuevoTelefono}
+                            onChange={(e) => setNuevoTelefono(e.target.value)}
+                            placeholder="Ej: +595983966701"
+                            className="w-full px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-700 uppercase mb-1">
+                          Direccion (Opcional)
+                        </label>
+                        <input
+                          type="text"
+                          value={nuevaDireccion}
+                          onChange={(e) => setNuevaDireccion(e.target.value)}
+                          placeholder="Ej: Barrio Buena Vista"
+                          className="w-full px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                        />
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setVerMasCliente((prev) => !prev)}
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#09359A] hover:underline"
+                      >
+                        {verMasCliente ? (
+                          <ChevronUp className="w-3.5 h-3.5" />
+                        ) : (
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        )}
+                        {verMasCliente
+                          ? "Ocultar datos extra"
+                          : "Mas datos (Ubicación, Email, Trabajo, Garante...)"}
+                      </button>
+
+                      {verMasCliente && (
+                        <div className="space-y-2.5 pt-2 border-t border-[#09359A]/15">
+                          <div className="grid grid-cols-2 gap-2.5">
+                            <div>
+                              <label className="block text-[10px] font-semibold text-slate-600 uppercase mb-1">
+                                Cod. Facturacion
+                              </label>
+                              <input
+                                type="text"
+                                value={nuevoCodigoFacturacion}
+                                onChange={(e) =>
+                                  setNuevoCodigoFacturacion(e.target.value)
+                                }
+                                placeholder="Autocompleta con CI"
+                                className="w-full px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[10px] font-semibold text-slate-600 uppercase mb-1">
+                                Email
+                              </label>
+                              <input
+                                type="email"
+                                value={nuevoEmail}
+                                onChange={(e) => setNuevoEmail(e.target.value)}
+                                placeholder="correo@ejemplo.com"
+                                className="w-full px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                              />
+                            </div>
                           </div>
-                        ))}
+
+                          <div className="grid grid-cols-3 gap-2">
+                            <input
+                              type="text"
+                              value={nuevoDepartamento}
+                              onChange={(e) =>
+                                setNuevoDepartamento(e.target.value)
+                              }
+                              placeholder="Departamento"
+                              className="w-full px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                            />
+                            <input
+                              type="text"
+                              value={nuevaCiudad}
+                              onChange={(e) => setNuevaCiudad(e.target.value)}
+                              placeholder="Ciudad"
+                              className="w-full px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                            />
+                            <input
+                              type="text"
+                              value={nuevoBarrio}
+                              onChange={(e) => setNuevoBarrio(e.target.value)}
+                              placeholder="Barrio"
+                              className="w-full px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                            />
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2.5">
+                            <input
+                              type="text"
+                              value={nuevoLugarTrabajo}
+                              onChange={(e) =>
+                                setNuevoLugarTrabajo(e.target.value)
+                              }
+                              placeholder="Lugar de trabajo"
+                              className="w-full px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                            />
+                            <input
+                              type="text"
+                              value={nuevoMapsUrl}
+                              onChange={(e) => setNuevoMapsUrl(e.target.value)}
+                              placeholder="Link Google Maps"
+                              className="w-full px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                            />
+                          </div>
+
+                          <input
+                            type="text"
+                            value={nuevasReferencias}
+                            onChange={(e) =>
+                              setNuevasReferencias(e.target.value)
+                            }
+                            placeholder="Referencias (ej: Verónica González / Celeste González)"
+                            className="w-full px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                          />
+
+                          <div className="grid grid-cols-3 gap-2">
+                            <input
+                              type="text"
+                              value={nuevoGaranteNombre}
+                              onChange={(e) =>
+                                setNuevoGaranteNombre(e.target.value)
+                              }
+                              placeholder="Garante (Nombre)"
+                              className="w-full px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                            />
+                            <input
+                              type="text"
+                              value={nuevoGaranteCi}
+                              onChange={(e) =>
+                                setNuevoGaranteCi(e.target.value)
+                              }
+                              placeholder="CI Garante"
+                              className="w-full px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                            />
+                            <input
+                              type="tel"
+                              value={nuevoGaranteTelefono}
+                              onChange={(e) =>
+                                setNuevoGaranteTelefono(e.target.value)
+                              }
+                              placeholder="Tel. Garante"
+                              className="w-full px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          onClick={handleCrearClienteRapido}
+                          disabled={guardandoCliente}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#061B49] text-white rounded-lg hover:bg-[#09359A] disabled:opacity-50 shrink-0"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          {guardandoCliente
+                            ? "Guardando..."
+                            : "Crear y Seleccionar"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 uppercase mb-1.5">
+                      Plan de Pago *
+                    </label>
+                    <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
+                      {modalidades.map((m) => {
+                        const seleccionada = m.id === modalidadActual.id;
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => handleModalidadChange(String(m.id))}
+                            className={`px-2 py-2 rounded-lg text-xs font-semibold border transition-all text-center ${
+                              seleccionada
+                                ? "bg-[#061B49] text-white border-[#061B49] shadow-sm"
+                                : "bg-white text-slate-700 border-slate-300 hover:bg-blue-50/40"
+                            }`}
+                          >
+                            {m.nombre}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {!esContado && (
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                          Cant. Cuotas
+                        </label>
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          required
+                          min={1}
+                          max={120}
+                          value={cantidadPagos}
+                          onChange={(e) => setCantidadPagos(e.target.value)}
+                          className="w-full px-3 py-2 text-sm text-slate-900 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                          Entrega Inicial (Gs.)
+                        </label>
+                        <InputGuaranies
+                          value={entregaInicial}
+                          onValueChange={(val) => setEntregaInicial(val)}
+                          placeholder="0"
+                          className="w-full px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                      Producto / Concepto *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={concepto}
+                      onChange={(e) => setConcepto(e.target.value)}
+                      placeholder="Ej: Lavarropas Midas Belén 13 Kg"
+                      className="w-full px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-xs font-semibold text-slate-700 uppercase">
+                        Categoría (Opcional)
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setCreandoCategoria((prev) => !prev)}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#09359A] hover:text-[#27851B]"
+                      >
+                        {creandoCategoria ? (
+                          <>
+                            <X className="w-3.5 h-3.5" />
+                            <span>Cancelar</span>
+                          </>
+                        ) : (
+                          <>
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>+ Nueva categoría</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+
+                    {!creandoCategoria ? (
+                      <CustomSelect
+                        searchable
+                        placeholder="Sin categoría..."
+                        options={opcionesCategorias}
+                        value={categoria}
+                        onChange={setCategoria}
+                      />
+                    ) : (
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={nuevaCategoria}
+                          onChange={(e) => setNuevaCategoria(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              handleGuardarCategoria();
+                            }
+                          }}
+                          placeholder="Ej: Maquinarias..."
+                          autoFocus
+                          className="flex-1 min-w-0 px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleGuardarCategoria}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold bg-[#061B49] text-white rounded-lg hover:bg-[#09359A] shrink-0"
+                          title="Guardar categoría"
+                        >
+                          <Check className="w-4 h-4" />
+                          Guardar
+                        </button>
                       </div>
                     )}
+                  </div>
                 </div>
-              )}
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                  Observacion (Opcional)
-                </label>
-                <input
-                  type="text"
-                  value={observacion}
-                  onChange={(e) => setObservacion(e.target.value)}
-                  placeholder="Detalle adicional..."
-                  className="w-full px-3 py-2.5 text-sm sm:text-xs text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                />
-              </div>
+                {/* Precios y costos siempre visibles */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                      Precio Venta / Total (Gs.) *
+                    </label>
+                    <InputGuaranies
+                      required
+                      value={precio}
+                      onValueChange={(val) => setPrecio(val)}
+                      placeholder="2.100.000"
+                      className="w-full px-3 py-2.5 text-sm font-semibold text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                    />
+                  </div>
 
-              <div className="pt-3 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setAbierto(false)}
-                  className="px-4 py-2.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-50 text-center"
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                      Costo Base (Gs.)
+                    </label>
+                    <InputGuaranies
+                      value={costo}
+                      onValueChange={(val) => setCosto(val)}
+                      placeholder="1.651.000"
+                      className="w-full px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                      Instalación (Gs.)
+                    </label>
+                    <InputGuaranies
+                      value={costoInstalacion}
+                      onValueChange={(val) => setCostoInstalacion(val)}
+                      placeholder="0"
+                      className="w-full px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                      Flete (Gs.)
+                    </label>
+                    <InputGuaranies
+                      value={costoFlete}
+                      onValueChange={(val) => setCostoFlete(val)}
+                      placeholder="0"
+                      className="w-full px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                    />
+                  </div>
+                </div>
+
+                {(hayCostosCargados || precioNum > 0) && (
+                  <div className="px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="text-slate-600">
+                      Costo Total:{" "}
+                      <strong className="text-slate-900">
+                        {gs(costoTotalCalculado)}
+                      </strong>
+                    </span>
+                    <span className="text-slate-600">
+                      Total Venta:{" "}
+                      <strong className="text-[#061B49]">{gs(precioNum)}</strong>
+                    </span>
+                    {gananciaEstimada !== null && (
+                      <span
+                        className={`font-semibold ${
+                          gananciaEstimada >= 0
+                            ? "text-[#27851B]"
+                            : "text-rose-600"
+                        }`}
+                      >
+                        Ganancia: {gs(gananciaEstimada)}
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {/* Datos comerciales opcionales */}
+                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setVerDatosComerciales((prev) => !prev)}
+                    className="w-full flex items-center justify-between text-xs font-semibold text-slate-700"
+                  >
+                    <span>
+                      Datos comerciales opcionales (Proveedor, Factura N°)
+                    </span>
+                    {verDatosComerciales ? (
+                      <ChevronUp className="w-4 h-4 text-slate-500" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4 text-slate-500" />
+                    )}
+                  </button>
+
+                  {verDatosComerciales && (
+                    <div className="pt-2 border-t border-slate-200 grid grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block text-[10px] font-semibold text-slate-600 uppercase mb-1">
+                          Proveedor
+                        </label>
+                        <input
+                          type="text"
+                          value={proveedor}
+                          onChange={(e) => setProveedor(e.target.value)}
+                          placeholder="Laser Import"
+                          className="w-full px-2.5 py-2 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-semibold text-slate-600 uppercase mb-1">
+                          Factura N°
+                        </label>
+                        <input
+                          type="text"
+                          value={facturaNumero}
+                          onChange={(e) => setFacturaNumero(e.target.value)}
+                          placeholder="001-001-..."
+                          className="w-full px-2.5 py-2 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div
+                  className={`grid grid-cols-1 ${
+                    esContado ? "" : "sm:grid-cols-2"
+                  } gap-3`}
                 >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={guardando || creandoCliente}
-                  className="px-5 py-2.5 text-xs font-semibold text-white rounded-xl hover:opacity-95 disabled:opacity-50 shadow-sm text-center"
-                  style={{
-                    background:
-                      "linear-gradient(90deg, #09359A 0%, #269E68 65%, #5FD136 100%)",
-                  }}
-                >
-                  {guardando
-                    ? "Registrando..."
-                    : esContado
-                    ? "Registrar Venta Contado"
-                    : "Guardar Venta"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                      {esContado
+                        ? "Fecha de Venta / Cobro *"
+                        : "Fecha de Venta *"}
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={fechaCompra}
+                      onChange={(e) => handleFechaCompraChange(e.target.value)}
+                      className="w-full px-3 py-2.5 text-sm sm:text-xs text-slate-900 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                    />
+                  </div>
 
-      {ticketVenta && (
-        <TicketComprobanteModal
-          datos={ticketVenta}
-          onClose={() => setTicketVenta(null)}
-        />
-      )}
+                  {!esContado && (
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                        Fecha de Inicio Cobro *
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        value={fechaInicio}
+                        onChange={(e) => {
+                          setFechaInicio(e.target.value);
+                          setFechaInicioEditada(true);
+                        }}
+                        className="w-full px-3 py-2.5 text-sm sm:text-xs text-slate-900 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {precioNum > 0 && (
+                  <div
+                    className={`rounded-xl border overflow-hidden ${
+                      esContado
+                        ? "bg-[#5FD136]/10 border-[#35A839]/30"
+                        : "bg-blue-50/70 border-[#09359A]/25"
+                    }`}
+                  >
+                    <div className="p-3 text-xs flex flex-wrap items-center justify-between gap-2">
+                      {esContado ? (
+                        <div className="flex items-center gap-2 text-[#1E6B14]">
+                          <CheckCircle2 className="w-4 h-4 text-[#27851B] shrink-0" />
+                          <span>
+                            <strong>Venta al Contado:</strong> Se cobrara la
+                            totalidad (<strong>{gs(precioNum)}</strong>) en la
+                            fecha de venta.
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-2 text-[#061B49]">
+                          <Calculator className="w-4 h-4 text-[#09359A] shrink-0" />
+                          <span>
+                            Plan <strong>{modalidadActual.nombre}</strong>:{" "}
+                            {saldoAFinanciar === 0 ? (
+                              <strong>Pagado con entrega inicial</strong>
+                            ) : (
+                              <>
+                                <strong>{cuotasNum}</strong> cuota
+                                {cuotasNum > 1 ? "s" : ""} de{" "}
+                                <strong>{gs(valorCuotaEstimada)}</strong>
+                              </>
+                            )}
+                          </span>
+                        </div>
+                      )}
+
+                      {!esContado && cronogramaCuotas.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setVerCronograma((prev) => !prev)}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white hover:bg-blue-50 text-[#09359A] font-semibold border border-[#09359A]/20"
+                        >
+                          <CalendarDays className="w-3.5 h-3.5" />
+                          <span>{verCronograma ? "Ocultar" : "Ver fechas"}</span>
+                          {verCronograma ? (
+                            <ChevronUp className="w-3.5 h-3.5" />
+                          ) : (
+                            <ChevronDown className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                      )}
+                    </div>
+
+                    {!esContado &&
+                      verCronograma &&
+                      cronogramaCuotas.length > 0 && (
+                        <div className="border-t border-[#09359A]/15 bg-white/90 max-h-36 overflow-y-auto divide-y divide-slate-100">
+                          {cronogramaCuotas.map((c) => (
+                            <div
+                              key={c.numero}
+                              className="px-3 py-1.5 text-xs flex items-center justify-between text-slate-700"
+                            >
+                              <span className="font-medium text-slate-500">
+                                Cuota {c.numero}/{cuotasNum}
+                              </span>
+                              <span className="text-slate-600">{c.fechaStr}</span>
+                              <span className="font-semibold text-slate-900">
+                                {gs(c.monto)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                    Observacion (Opcional)
+                  </label>
+                  <input
+                    type="text"
+                    value={observacion}
+                    onChange={(e) => setObservacion(e.target.value)}
+                    placeholder="Detalle adicional..."
+                    className="w-full px-3 py-2.5 text-sm sm:text-xs text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                  />
+                </div>
+
+                <div className="pt-3 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setAbierto(false)}
+                    className="px-4 py-2.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-50 text-center"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={guardando || creandoCliente}
+                    className="px-5 py-2.5 text-xs font-semibold text-white rounded-xl hover:opacity-95 disabled:opacity-50 shadow-sm text-center"
+                    style={{
+                      background:
+                        "linear-gradient(90deg, #09359A 0%, #269E68 65%, #5FD136 100%)",
+                    }}
+                  >
+                    {guardando
+                      ? "Registrando..."
+                      : esContado
+                      ? "Registrar Venta Contado"
+                      : "Guardar Venta"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {montado &&
+        ticketVenta &&
+        createPortal(
+          <TicketComprobanteModal
+            datos={ticketVenta}
+            onClose={() => setTicketVenta(null)}
+          />,
+          document.body
+        )}
     </>
   );
 }
