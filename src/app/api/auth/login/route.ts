@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import {
   crearTokenSesion,
@@ -17,9 +18,26 @@ function getClientIp(req: NextRequest): string {
   );
 }
 
+function compararSeguro(a: string, b: string): boolean {
+  const hashA = crypto.createHash("sha256").update(a, "utf8").digest();
+  const hashB = crypto.createHash("sha256").update(b, "utf8").digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
+
+function limpiarIntentosVencidos(ahora: number) {
+  if (intentosFallidos.size < 500) return;
+  for (const [key, val] of intentosFallidos.entries()) {
+    if (val.resetAt <= ahora) {
+      intentosFallidos.delete(key);
+    }
+  }
+}
+
 export async function POST(req: NextRequest) {
   const ip = getClientIp(req);
   const ahora = Date.now();
+  limpiarIntentosVencidos(ahora);
+
   const registro = intentosFallidos.get(ip);
 
   if (registro && registro.resetAt > ahora && registro.count >= MAX_INTENTOS) {
@@ -47,10 +65,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const esAdmin = usuario === adminUser && password === adminPass;
-    const esEditor = Boolean(
-      editorUser && editorPass && usuario === editorUser && password === editorPass
-    );
+    const adminUserOk = compararSeguro(usuario, adminUser);
+    const adminPassOk = compararSeguro(password, adminPass);
+    const esAdmin = adminUserOk && adminPassOk;
+
+    let esEditor = false;
+    if (editorUser && editorPass) {
+      const editorUserOk = compararSeguro(usuario, editorUser);
+      const editorPassOk = compararSeguro(password, editorPass);
+      esEditor = editorUserOk && editorPassOk;
+    }
 
     if (!esAdmin && !esEditor) {
       const actual =
