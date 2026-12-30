@@ -52,7 +52,7 @@ PASO 3: EJECUTAR LA MIGRACION PRINCIPAL DE DATOS
    backups_seguridad/ y carga modalidades, clientes, cobranzas y
    cobros):
 
-   npx tsx scripts/migrar-cliente.ts --confirmar
+   npx tsx scripts/migrar-cliente.ts --confirmar --no-estimar-costo
 
    (Opcional: si NO quieres que calcule costo estimado del 50% en
    ventas sin costo anotado, agrega --no-estimar-costo).

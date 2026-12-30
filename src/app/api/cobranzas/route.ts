@@ -42,6 +42,24 @@ export async function POST(req: NextRequest) {
       fechaInicio: fechaInicioRaw,
     } = parsed.data;
 
+    // Extraer productoId de forma segura (opcional)
+    const rawProductoId =
+      "productoId" in parsed.data
+        ? (parsed.data as { productoId?: number | null }).productoId
+        : body?.productoId;
+    const productoIdParsed =
+      rawProductoId !== undefined &&
+      rawProductoId !== null &&
+      String(rawProductoId).trim() !== ""
+        ? Number(rawProductoId)
+        : null;
+    const productoId =
+      productoIdParsed !== null &&
+      Number.isInteger(productoIdParsed) &&
+      productoIdParsed > 0
+        ? productoIdParsed
+        : null;
+
     // Si viene ganancia explícita la guarda; si no, la calcula solo cuando existe costo
     const ganancia =
       gananciaInput !== null
@@ -79,10 +97,31 @@ export async function POST(req: NextRequest) {
         throw new Error("CLIENTE_NO_ENCONTRADO");
       }
 
+      let stockDescontado = false;
+      if (productoId !== null) {
+        const producto = await tx.producto.findUnique({
+          where: { id: productoId },
+          select: { id: true, stock: true },
+        });
+
+        if (!producto) {
+          throw new Error("PRODUCTO_NO_ENCONTRADO");
+        }
+
+        if (producto.stock > 0) {
+          await tx.producto.update({
+            where: { id: productoId },
+            data: { stock: { decrement: 1 } },
+          });
+          stockDescontado = true;
+        }
+      }
+
       const cobranza = await tx.cobranza.create({
         data: {
           clienteId,
           modalidadPagoId,
+          productoId,
           categoria,
           concepto,
           proveedor,
@@ -119,10 +158,12 @@ export async function POST(req: NextRequest) {
         accion: "CREAR_VENTA",
         entidad: "COBRANZA",
         entidadId: cobranza.id,
-        descripcion: `Venta registrada a ${cliente.nombre}: "${concepto}" por Gs. ${precio.toLocaleString("es-PY")} (${cantidadPagos} cuotas, entrega: Gs. ${entregaInicial.toLocaleString("es-PY")}).`,
+        descripcion: `Venta registrada a ${cliente.nombre}: "${concepto}" por Gs. ${precio.toLocaleString("es-PY")} (${cantidadPagos} cuotas, entrega: Gs. ${entregaInicial.toLocaleString("es-PY")}${stockDescontado ? ", stock -1" : ""}).`,
         detalle: {
           clienteId,
           clienteNombre: cliente.nombre,
+          productoId,
+          stockDescontado,
           categoria,
           concepto,
           proveedor,
@@ -150,6 +191,12 @@ export async function POST(req: NextRequest) {
     if (error instanceof Error && error.message === "CLIENTE_NO_ENCONTRADO") {
       return NextResponse.json(
         { error: "El cliente seleccionado no existe" },
+        { status: 404 }
+      );
+    }
+    if (error instanceof Error && error.message === "PRODUCTO_NO_ENCONTRADO") {
+      return NextResponse.json(
+        { error: "El producto seleccionado no existe en el catálogo" },
         { status: 404 }
       );
     }

@@ -51,6 +51,16 @@ function normalizarNombre(raw?: string | null): string {
   return String(raw).replace(/\s+/g, " ").trim();
 }
 
+function normalizarClaveProducto(nombre: string): string {
+  return nombre
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function esNumeroTelefonoPyOAr(valor: string): boolean {
   const limpio = valor.replace(/[\s\-().]/g, "");
   // Internacional explícito (+595 Paraguay, +54 Argentina, +1 EEUU, etc.)
@@ -65,17 +75,92 @@ function esNumeroTelefonoPyOAr(valor: string): boolean {
   return false;
 }
 
+type TipoDoc = "CI" | "RUC" | "DNI";
+
+function detectarDocumento(parte: string): {
+  tipo: TipoDoc;
+  valor: string;
+} | null {
+  const texto = parte.trim();
+  if (!texto || texto.startsWith("+")) return null;
+
+  // 1) RUC Paraguay con guion y DV (ej. 4567890-1, 80012345-6)
+  if (/^\d{5,8}-\d$/.test(texto)) {
+    return { tipo: "RUC", valor: texto };
+  }
+
+  // Si contiene etiqueta explícita
+  if (/^ruc\s*[:\-]?\s*\d{5,8}-\d$/i.test(texto)) {
+    const match = texto.match(/(\d{5,8}-\d)/);
+    if (match) return { tipo: "RUC", valor: match[1] };
+  }
+  if (/^dni\s*[:\-]?\s*[\d.]{7,10}$/i.test(texto)) {
+    const digitos = texto.replace(/[^\d]/g, "");
+    if (digitos.length >= 7 && digitos.length <= 8) {
+      return { tipo: "DNI", valor: digitos };
+    }
+  }
+
+  // Si es teléfono válido, no clasificar como documento
+  if (esNumeroTelefonoPyOAr(texto)) return null;
+
+  const soloDigitos = texto.replace(/[\s\-().+]/g, "");
+
+  // 2) CI con puntos (ej. 5.061.299)
+  if (/^\d{1,2}\.\d{3}\.\d{3}$/.test(texto)) {
+    const num = Number(soloDigitos);
+    // Rango típico DNI argentino (8 dígitos: 10M - 60M)
+    if (soloDigitos.length === 8 && num >= 10_000_000 && num <= 60_000_000) {
+      return { tipo: "DNI", valor: soloDigitos };
+    }
+    return { tipo: "CI", valor: soloDigitos };
+  }
+
+  // 3) CI paraguaya sin puntos (6 o 7 dígitos)
+  if (/^[1-9]\d{5,6}$/.test(soloDigitos)) {
+    return { tipo: "CI", valor: soloDigitos };
+  }
+
+  // 4) DNI argentino sin puntos (8 dígitos entre 10M y 60M, no empieza con 0)
+  if (/^[1-5]\d{7}$/.test(soloDigitos)) {
+    return { tipo: "DNI", valor: soloDigitos };
+  }
+
+  return null;
+}
+
 function separarCiYTelefono(
   rawCelular?: string | null,
   rawTel?: string | null,
   rawCi?: string | null
 ): {
   ci: string | null;
+  ruc: string | null;
+  tipoDocumento: TipoDoc | null;
   telefono: string | null;
 } {
-  let ci: string | null = rawCi
-    ? String(rawCi).replace(/[^\d]/g, "").trim() || null
-    : null;
+  let ci: string | null = null;
+  let ruc: string | null = null;
+  let tipoDocumento: TipoDoc | null = null;
+
+  if (rawCi) {
+    const docDirecto = detectarDocumento(String(rawCi));
+    if (docDirecto) {
+      if (docDirecto.tipo === "RUC") {
+        ruc = docDirecto.valor;
+        tipoDocumento = "RUC";
+      } else {
+        ci = docDirecto.valor;
+        tipoDocumento = docDirecto.tipo;
+      }
+    } else {
+      const limpio = String(rawCi).replace(/[^\d]/g, "").trim();
+      if (limpio) {
+        ci = limpio;
+        tipoDocumento = "CI";
+      }
+    }
+  }
 
   const candidatos = [rawCelular, rawTel]
     .filter(Boolean)
@@ -89,29 +174,33 @@ function separarCiYTelefono(
   const telefonosLimpios: string[] = [];
 
   for (const parte of candidatos) {
-    const soloDigitos = parte.replace(/[\s\-().+]/g, "");
-    const esCiConPuntos = /^\d{1,2}\.\d{3}\.\d{3}$/.test(parte);
-    // CI paraguaya típica sin puntos: 6 o 7 dígitos (entre 100.000 y 9.999.999)
-    const esCiSinPuntos = /^[1-9]\d{5,6}$/.test(soloDigitos) && !parte.startsWith("+");
+    const doc = detectarDocumento(parte);
+    if (doc) {
+      if (doc.tipo === "RUC") {
+        if (!ruc) ruc = doc.valor;
+        if (!tipoDocumento) tipoDocumento = "RUC";
+      } else if (!ci) {
+        ci = doc.valor;
+        if (!tipoDocumento) tipoDocumento = doc.tipo;
+      }
+      continue;
+    }
 
+    const soloDigitos = parte.replace(/[\s\-().+]/g, "");
     if (esNumeroTelefonoPyOAr(parte)) {
       if (!telefonosLimpios.includes(parte)) {
         telefonosLimpios.push(parte);
       }
-    } else if (esCiConPuntos || esCiSinPuntos) {
-      if (!ci) {
-        ci = soloDigitos;
-      }
-    } else {
-      // Cualquier otro formato largo (>7 dígitos) se conserva como teléfono
-      if (soloDigitos.length >= 8 && !telefonosLimpios.includes(parte)) {
-        telefonosLimpios.push(parte);
-      }
+    } else if (soloDigitos.length >= 8 && !telefonosLimpios.includes(parte)) {
+      // Cualquier otro formato largo se conserva como teléfono
+      telefonosLimpios.push(parte);
     }
   }
 
   return {
     ci,
+    ruc,
+    tipoDocumento,
     telefono: telefonosLimpios.length > 0 ? telefonosLimpios.join(" / ") : null,
   };
 }
@@ -164,14 +253,11 @@ function parseFecha(fecha?: string | null): Date {
   if (!fecha) return new Date();
   const normalizada = String(fecha).trim().replace(/\//g, "-");
 
-  // Si viene solo como "YYYY-MM-DD", fijar mediodía UTC (09:00 AM Paraguay)
-  // igual que en los endpoints POST para evitar retroceder de día en UTC-3
   if (/^\d{4}-\d{2}-\d{2}$/.test(normalizada)) {
     const parsed = new Date(`${normalizada}T12:00:00.000Z`);
     return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
   }
 
-  // Si viene con hora pero sin zona horaria (ej. "2026-12-09 14:30:00"), asumir hora Paraguay (-03:00)
   if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?$/.test(normalizada)) {
     const isoParaguay = `${normalizada.replace(" ", "T")}-03:00`;
     const parsed = new Date(isoParaguay);
@@ -251,17 +337,31 @@ async function main() {
     legacyId: number;
     nombre: string;
     ci: string | null;
+    ruc: string | null;
+    tipoDocumento: TipoDoc | null;
     telefono: string | null;
     direccion: string | null;
     creadoEn: Date;
     cobranzas: any[];
   }> = [];
 
+  // Deduplicación de productos del catálogo
+  const productosMap = new Map<
+    string,
+    {
+      nombre: string;
+      precio: number;
+      costo: number | null;
+    }
+  >();
+
   const conteoPorModalidad = new Map<number, number>(
     MODALIDADES_LIMPIAS.map((m) => [m.id, 0])
   );
 
   let cisExtraidos = 0;
+  let rucsExtraidos = 0;
+  let dnisExtraidos = 0;
   let telefonosExtraidos = 0;
   let obsClientesPreservadas = 0;
   let cobrosConHoraPreservada = 0;
@@ -276,12 +376,14 @@ async function main() {
     const c = clientesRaw[i];
     const legacyId = i + 1;
 
-    const { ci, telefono } = separarCiYTelefono(
+    const { ci, ruc, tipoDocumento, telefono } = separarCiYTelefono(
       c.celular,
       c.telefono,
-      c.ci || c.documento
+      c.ci || c.documento || c.ruc
     );
-    if (ci) cisExtraidos++;
+    if (tipoDocumento === "RUC" || ruc) rucsExtraidos++;
+    else if (tipoDocumento === "DNI") dnisExtraidos++;
+    else if (ci) cisExtraidos++;
     if (telefono) telefonosExtraidos++;
 
     // Preservar obs del cliente (referencias/negocios) concatenándola a direccion
@@ -316,6 +418,26 @@ async function main() {
         creditosSinCosto++;
       }
 
+      // Acumular producto único
+      const nombreProducto = normalizarNombre(
+        cob.nombre || cob.concepto || cob.articulo || cob.descripcion || "Credito / Venta"
+      );
+      const claveProd = normalizarClaveProducto(nombreProducto);
+      if (claveProd && nombreProducto !== "Credito / Venta") {
+        const previo = productosMap.get(claveProd);
+        if (!previo) {
+          productosMap.set(claveProd, {
+            nombre: nombreProducto,
+            precio: precio > 0 ? precio : 0,
+            costo,
+          });
+        } else {
+          // Actualizar con el precio más reciente o costo si antes era null
+          if (precio > 0) previo.precio = precio;
+          if (costo !== null && previo.costo === null) previo.costo = costo;
+        }
+      }
+
       totalCobrosCount += cobrosRaw.length;
       for (const p of cobrosRaw) {
         if (p.fechaCobro && p.horaCobro) cobrosConHoraPreservada++;
@@ -327,6 +449,8 @@ async function main() {
       legacyId,
       nombre: normalizarNombre(c.nombre),
       ci,
+      ruc,
+      tipoDocumento,
       telefono,
       direccion: direccionFinal,
       creadoEn: parseFecha(c.fechaAlta || c.createdAt || c.created_at),
@@ -337,8 +461,11 @@ async function main() {
   console.log("\n--- RESUMEN DE LIMPIEZA DETECTADA ---");
   console.log(`Clientes procesados:       ${clientesLimpios.length}`);
   console.log(`Telefonos validados:       ${telefonosExtraidos}`);
-  console.log(`CIs extraidos:             ${cisExtraidos}`);
+  console.log(`CIs paraguayas:            ${cisExtraidos}`);
+  console.log(`RUCs detectados:           ${rucsExtraidos}`);
+  console.log(`DNIs detectados:           ${dnisExtraidos}`);
   console.log(`Refs (obs cliente) unidas: ${obsClientesPreservadas}`);
+  console.log(`Productos unicos catalogo: ${productosMap.size}`);
   console.log(`Creditos / Ventas:         ${totalCobranzasCount}`);
   console.log(`Costos reales (de obs):    ${costosRealesObs}`);
   console.log(`Creditos sin costo (null): ${creditosSinCosto}`);
@@ -375,6 +502,7 @@ async function main() {
   console.log("\nLimpiando registros anteriores en Supabase...");
   await prisma.cobro.deleteMany();
   await prisma.cobranza.deleteMany();
+  await prisma.producto.deleteMany();
   await prisma.cliente.deleteMany();
   await prisma.modalidadPago.deleteMany();
 
@@ -382,8 +510,36 @@ async function main() {
     data: [...MODALIDADES_LIMPIAS],
   });
 
+  // Crear catálogo de productos sin duplicados
+  const productosData = Array.from(productosMap.values()).map((p) => ({
+    nombre: p.nombre,
+    precio: p.precio,
+    costo: p.costo,
+    costoInstalacion: 0,
+    costoFlete: 0,
+    stock: 0,
+    activo: true,
+  }));
+
+  if (productosData.length > 0) {
+    await prisma.producto.createMany({ data: productosData });
+  }
+
+  const dbProductos = await prisma.producto.findMany({
+    select: { id: true, nombre: true },
+  });
+  const productoIdMap = new Map<string, number>();
+  for (const dp of dbProductos) {
+    productoIdMap.set(normalizarClaveProducto(dp.nombre), dp.id);
+  }
+
   await prisma.cliente.createMany({
-    data: clientesLimpios.map(({ cobranzas: _c, ...rest }) => rest),
+    data: clientesLimpios.map(({ cobranzas: _c, ruc: _r, tipoDocumento: _t, ...rest }) => ({
+      ...rest,
+      // Si ya agregaste `ruc` y `tipoDocumento` a tu schema.prisma, descomenta estas 2 líneas:
+      // ruc: _r,
+      // tipoDocumento: _t,
+    })),
   });
 
   const dbClientes = await prisma.cliente.findMany({
@@ -424,11 +580,14 @@ async function main() {
       const nombreProducto = normalizarNombre(
         cob.nombre || cob.concepto || cob.articulo || cob.descripcion || "Credito / Venta"
       );
+      const productoId =
+        productoIdMap.get(normalizarClaveProducto(nombreProducto)) ?? null;
 
       cobranzasData.push({
         legacyId: legacyCobId,
         clienteId: dbClienteId,
         modalidadPagoId,
+        productoId,
         concepto: nombreProducto,
         precio,
         costo,
@@ -445,7 +604,15 @@ async function main() {
     }
   }
 
-  await prisma.cobranza.createMany({ data: cobranzasData });
+  // Insertar cobranzas en lotes de 2000 para evitar límite de parámetros de PostgreSQL
+  const CHUNK_SIZE = 2000;
+  for (let i = 0; i < cobranzasData.length; i += CHUNK_SIZE) {
+    const lote = cobranzasData.slice(i, i + CHUNK_SIZE);
+    await prisma.cobranza.createMany({ data: lote });
+    console.log(
+      `  -> Cobranzas insertadas: ${Math.min(i + CHUNK_SIZE, cobranzasData.length)} / ${cobranzasData.length}`
+    );
+  }
 
   const dbCobranzas = await prisma.cobranza.findMany({
     select: { id: true, legacyId: true },
@@ -467,7 +634,6 @@ async function main() {
       ? pago.cargos.reduce((acc: number, cg: any) => acc + Math.round(Number(cg.monto ?? 0)), 0)
       : 0;
 
-    // Conservar horaCobro cuando exista en el respaldo
     const fechaHoraCobro =
       pago.fechaCobro && pago.horaCobro
         ? `${String(pago.fechaCobro).trim()} ${String(pago.horaCobro).trim()}`
@@ -486,7 +652,14 @@ async function main() {
     });
   }
 
-  await prisma.cobro.createMany({ data: cobrosData });
+  // Insertar cobros en lotes de 2000 para evitar límite de parámetros de PostgreSQL
+  for (let i = 0; i < cobrosData.length; i += CHUNK_SIZE) {
+    const lote = cobrosData.slice(i, i + CHUNK_SIZE);
+    await prisma.cobro.createMany({ data: lote });
+    console.log(
+      `  -> Cobros insertados: ${Math.min(i + CHUNK_SIZE, cobrosData.length)} / ${cobrosData.length}`
+    );
+  }
 
   console.log("\n==================================================");
   console.log("  MIGRACION REAL COMPLETADA CON EXITO");

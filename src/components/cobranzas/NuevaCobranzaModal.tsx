@@ -14,6 +14,8 @@ import {
   ChevronDown,
   ChevronUp,
   CheckCircle2,
+  Package,
+  Loader2,
 } from "lucide-react";
 import { useUI } from "@/components/ui/UIProvider";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -35,6 +37,20 @@ interface ModalidadOption {
   id: number;
   nombre: string;
   diasCiclo: number;
+}
+
+interface ProductoOption {
+  id: number;
+  codigo: string | null;
+  nombre: string;
+  categoria: string | null;
+  proveedor: string | null;
+  costo: number | null;
+  costoInstalacion: number;
+  costoFlete: number;
+  precio: number;
+  stock: number;
+  activo: boolean;
 }
 
 interface NuevaCobranzaModalProps {
@@ -112,6 +128,13 @@ export function NuevaCobranzaModal({
     clienteIdPreseleccionado ? String(clienteIdPreseleccionado) : ""
   );
 
+  // Catálogo de productos
+  const [productosCatalogo, setProductosCatalogo] = useState<ProductoOption[]>(
+    []
+  );
+  const [cargandoProductos, setCargandoProductos] = useState(false);
+  const [productoId, setProductoId] = useState<string>("");
+
   useEffect(() => {
     setMontado(true);
   }, []);
@@ -119,6 +142,33 @@ export function NuevaCobranzaModal({
   useEffect(() => {
     setListaClientes(clientes);
   }, [clientes]);
+
+  // Cargar productos activos al abrir el modal
+  useEffect(() => {
+    if (!abierto || productosCatalogo.length > 0) return;
+
+    let cancelado = false;
+    const cargar = async () => {
+      setCargandoProductos(true);
+      try {
+        const res = await fetch("/api/productos?activo=true");
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!cancelado && Array.isArray(data)) {
+          setProductosCatalogo(data);
+        }
+      } catch {
+        // Si falla la red, el usuario igual puede cargar el concepto manualmente
+      } finally {
+        if (!cancelado) setCargandoProductos(false);
+      }
+    };
+
+    cargar();
+    return () => {
+      cancelado = true;
+    };
+  }, [abierto, productosCatalogo.length]);
 
   // Bloquea el scroll del fondo en móvil y PC (misma optimización que NuevoClienteModal)
   useEffect(() => {
@@ -228,6 +278,21 @@ export function NuevaCobranzaModal({
     [categorias]
   );
 
+  const opcionesProductos = useMemo(
+    () =>
+      productosCatalogo.map((p) => {
+        const partes: string[] = [gs(p.precio)];
+        if (p.codigo) partes.push(`Cód: ${p.codigo}`);
+        if (p.categoria) partes.push(p.categoria);
+        return {
+          value: String(p.id),
+          label: p.nombre,
+          sublabel: partes.join(" · "),
+        };
+      }),
+    [productosCatalogo]
+  );
+
   // Estados de la venta / producto y fechas
   const [concepto, setConcepto] = useState("");
   const [precio, setPrecio] = useState("");
@@ -244,6 +309,43 @@ export function NuevaCobranzaModal({
   const [observacion, setObservacion] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [ticketVenta, setTicketVenta] = useState<DatosTicket | null>(null);
+
+  const handleSeleccionarProducto = (nuevoId: string) => {
+    setProductoId(nuevoId);
+    if (!nuevoId) return;
+
+    const prod = productosCatalogo.find((p) => String(p.id) === nuevoId);
+    if (!prod) return;
+
+    setConcepto(prod.nombre);
+    setPrecio(String(prod.precio));
+    setCosto(prod.costo !== null ? String(prod.costo) : "");
+    setCostoInstalacion(
+      prod.costoInstalacion > 0 ? String(prod.costoInstalacion) : ""
+    );
+    setCostoFlete(prod.costoFlete > 0 ? String(prod.costoFlete) : "");
+
+    if (prod.categoria) {
+      setCategorias((prev) => {
+        if (
+          prev.some((c) => c.toLowerCase() === prod.categoria!.toLowerCase())
+        ) {
+          return prev;
+        }
+        return [...prev, prod.categoria!];
+      });
+      setCategoria(prod.categoria);
+    } else {
+      setCategoria("");
+    }
+
+    if (prod.proveedor) {
+      setProveedor(prod.proveedor);
+      setVerDatosComerciales(true);
+    } else {
+      setProveedor("");
+    }
+  };
 
   const modalidadActual = useMemo(
     () =>
@@ -409,6 +511,7 @@ export function NuevaCobranzaModal({
     setModalidadPagoId(modalidadDefault ? String(modalidadDefault.id) : "4");
     setCantidadPagos("1");
     setEntregaInicial("");
+    setProductoId("");
     setCategoria("");
     setCreandoCategoria(false);
     setNuevaCategoria("");
@@ -458,7 +561,7 @@ export function NuevaCobranzaModal({
           telefono: nuevoTelefono.trim() || null,
           email: nuevoEmail.trim() || null,
           departamento: nuevoDepartamento.trim() || null,
-          ciudad: nuevaCiudad.trim() || null,
+          ciudad: nuevoCiudad.trim() || null,
           barrio: nuevoBarrio.trim() || null,
           direccion: nuevaDireccion.trim() || null,
           mapsUrl: nuevoMapsUrl.trim() || null,
@@ -545,6 +648,7 @@ export function NuevaCobranzaModal({
         body: JSON.stringify({
           clienteId: Number(clienteId),
           modalidadPagoId: Number(modalidadPagoId),
+          productoId: productoId ? Number(productoId) : null,
           categoria: categoria.trim() || null,
           concepto: concepto.trim(),
           proveedor: proveedor.trim() || null,
@@ -1004,7 +1108,46 @@ export function NuevaCobranzaModal({
                     )}
                   </div>
 
+                  {/* Selector de Producto del Catálogo + Concepto y Categoría */}
                   <div className="space-y-3">
+                    <div className="p-3 rounded-xl bg-blue-50/40 border border-[#09359A]/20 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#061B49] uppercase">
+                          <Package className="w-3.5 h-3.5 text-[#09359A]" />
+                          Elegir del catálogo (Opcional)
+                        </label>
+                        {productoId && (
+                          <button
+                            type="button"
+                            onClick={() => setProductoId("")}
+                            className="text-[11px] font-semibold text-slate-500 hover:text-slate-800"
+                          >
+                            Desvincular
+                          </button>
+                        )}
+                      </div>
+
+                      {cargandoProductos ? (
+                        <div className="flex items-center gap-2 text-xs text-slate-500 py-1.5">
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-[#09359A]" />
+                          <span>Cargando productos...</span>
+                        </div>
+                      ) : opcionesProductos.length > 0 ? (
+                        <CustomSelect
+                          searchable
+                          placeholder="Buscar producto para autocompletar..."
+                          options={opcionesProductos}
+                          value={productoId}
+                          onChange={handleSeleccionarProducto}
+                        />
+                      ) : (
+                        <p className="text-[11px] text-slate-500">
+                          Aún no hay productos cargados en el catálogo. Puedes
+                          escribir el concepto abajo manualmente.
+                        </p>
+                      )}
+                    </div>
+
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
                         Producto / Concepto *
