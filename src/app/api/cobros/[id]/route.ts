@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { exigirSesion } from "@/lib/session-server";
 import { registrarAuditoria } from "@/lib/auditoria";
+import { registrarCobroSchema } from "@/lib/validations/cobranza.schema";
 
 function parseFechaMediodiaUtc(fechaStr?: string | null): Date | null {
   if (!fechaStr) return null;
@@ -33,82 +34,86 @@ export async function PATCH(
     }
 
     const body = await req.json();
+    const parsed = registrarCobroSchema.safeParse(body);
+    if (!parsed.success) {
+      const firstError =
+        parsed.error.issues[0]?.message || "Datos del cobro invalidos.";
+      return NextResponse.json({ error: firstError }, { status: 400 });
+    }
 
-    const actual = await prisma.cobro.findUnique({
-      where: { id: cobroId },
-      include: {
-        cobranza: {
-          include: {
-            cliente: { select: { id: true, nombre: true } },
-            cobros: { select: { id: true, monto: true } },
+    const { monto, cargoExtra: cargoExtraInput, fechaCobro: fechaCobroRaw } =
+      parsed.data;
+    const tieneCargoExtra = body?.cargoExtra !== undefined;
+    const tieneObservacion = body?.observacion !== undefined;
+
+    const resultado = await prisma.$transaction(async (tx) => {
+      const actual = await tx.cobro.findUnique({
+        where: { id: cobroId },
+        include: {
+          cobranza: {
+            include: {
+              cliente: { select: { id: true, nombre: true } },
+              cobros: { select: { id: true, monto: true } },
+            },
           },
         },
-      },
-    });
+      });
 
-    if (!actual) {
-      return NextResponse.json(
-        { error: "El cobro especificado no existe." },
-        { status: 404 }
-      );
-    }
+      if (!actual) {
+        throw new Error("COBRO_NO_ENCONTRADO");
+      }
 
-    const monto = Math.round(Number(body?.monto ?? 0));
-    if (!Number.isFinite(monto) || monto <= 0) {
-      return NextResponse.json(
-        { error: "El monto abonado debe ser mayor a Gs. 0." },
-        { status: 400 }
-      );
-    }
-
-    const cargoExtra = Math.max(
-      0,
-      Math.round(Number(body?.cargoExtra ?? actual.cargoExtra))
-    );
-    const fechaCobro =
-      parseFechaMediodiaUtc(body?.fechaCobro) ?? actual.fechaCobro;
-    const observacion =
-      body?.observacion !== undefined
-        ? String(body.observacion).trim() || null
+      const cargoExtra = tieneCargoExtra ? cargoExtraInput : actual.cargoExtra;
+      const fechaCobro =
+        parseFechaMediodiaUtc(fechaCobroRaw) ?? actual.fechaCobro;
+      const observacion = tieneObservacion
+        ? parsed.data.observacion
         : actual.observacion;
 
-    const cambios: string[] = [];
-    if (actual.monto !== monto) {
-      cambios.push(
-        `Monto: Gs. ${actual.monto.toLocaleString("es-PY")} -> Gs. ${monto.toLocaleString("es-PY")}`
+      // Recalcular el total pagado de la cobranza con el nuevo monto y bloquear sobrepago
+      const otrosCobrosTotal = actual.cobranza.cobros
+        .filter((c) => c.id !== cobroId)
+        .reduce((acc, c) => acc + c.monto, 0);
+      const maxPermitido = Math.max(0, actual.cobranza.precio - otrosCobrosTotal);
+
+      if (monto > maxPermitido) {
+        const err = new Error("SOBREPAGO") as Error & { maxPermitido?: number };
+        err.maxPermitido = maxPermitido;
+        throw err;
+      }
+
+      const cambios: string[] = [];
+      if (actual.monto !== monto) {
+        cambios.push(
+          `Monto: Gs. ${actual.monto.toLocaleString("es-PY")} -> Gs. ${monto.toLocaleString("es-PY")}`
+        );
+      }
+      if (actual.cargoExtra !== cargoExtra) {
+        cambios.push(
+          `Cargo extra: Gs. ${actual.cargoExtra.toLocaleString("es-PY")} -> Gs. ${cargoExtra.toLocaleString("es-PY")}`
+        );
+      }
+      const fechaAntIso = actual.fechaCobro.toISOString().slice(0, 10);
+      const fechaNuevaIso = fechaCobro.toISOString().slice(0, 10);
+      if (fechaAntIso !== fechaNuevaIso) {
+        cambios.push(`Fecha: ${fechaAntIso} -> ${fechaNuevaIso}`);
+      }
+      if ((actual.observacion ?? null) !== observacion) {
+        cambios.push("Observacion actualizada");
+      }
+
+      if (cambios.length === 0) {
+        return { cobro: actual, sinCambios: true };
+      }
+
+      const nuevoTotalPagado = otrosCobrosTotal + monto;
+      const nuevoSaldoRestante = Math.max(
+        0,
+        actual.cobranza.precio - nuevoTotalPagado
       );
-    }
-    if (actual.cargoExtra !== cargoExtra) {
-      cambios.push(
-        `Cargo extra: Gs. ${actual.cargoExtra.toLocaleString("es-PY")} -> Gs. ${cargoExtra.toLocaleString("es-PY")}`
-      );
-    }
-    const fechaAntIso = actual.fechaCobro.toISOString().slice(0, 10);
-    const fechaNuevaIso = fechaCobro.toISOString().slice(0, 10);
-    if (fechaAntIso !== fechaNuevaIso) {
-      cambios.push(`Fecha: ${fechaAntIso} -> ${fechaNuevaIso}`);
-    }
-    if ((actual.observacion ?? null) !== observacion) {
-      cambios.push("Observacion actualizada");
-    }
+      const nuevoEstadoCobranza =
+        nuevoTotalPagado >= actual.cobranza.precio ? "PAGADO" : "ACTIVO";
 
-    if (cambios.length === 0) {
-      return NextResponse.json({ cobro: actual, sinCambios: true });
-    }
-
-    // Recalcular el total pagado de la cobranza con el nuevo monto
-    const otrosCobrosTotal = actual.cobranza.cobros
-      .filter((c) => c.id !== cobroId)
-      .reduce((acc, c) => acc + c.monto, 0);
-    const nuevoTotalPagado = otrosCobrosTotal + monto;
-    const nuevoSaldoRestante = Math.max(
-      0,
-      actual.cobranza.precio - nuevoTotalPagado
-    );
-    const nuevoEstadoCobranza =
-      nuevoTotalPagado >= actual.cobranza.precio ? "PAGADO" : "ACTIVO";
-
-    const actualizado = await prisma.$transaction(async (tx) => {
       const updatedCobro = await tx.cobro.update({
         where: { id: cobroId },
         data: {
@@ -156,11 +161,29 @@ export async function PATCH(
         tx,
       });
 
-      return updatedCobro;
+      return { cobro: updatedCobro, sinCambios: false };
     });
 
-    return NextResponse.json({ cobro: actualizado });
-  } catch (error) {
+    return NextResponse.json(resultado);
+  } catch (error: unknown) {
+    if (error instanceof Error) {
+      if (error.message === "COBRO_NO_ENCONTRADO") {
+        return NextResponse.json(
+          { error: "El cobro especificado no existe." },
+          { status: 404 }
+        );
+      }
+      if (error.message === "SOBREPAGO") {
+        const maxPermitido =
+          (error as Error & { maxPermitido?: number }).maxPermitido ?? 0;
+        return NextResponse.json(
+          {
+            error: `El monto supera el máximo permitido para esta deuda (Gs. ${maxPermitido.toLocaleString("es-PY")}).`,
+          },
+          { status: 409 }
+        );
+      }
+    }
     console.error("Error editando cobro:", error);
     return NextResponse.json(
       { error: "No se pudo actualizar el cobro." },

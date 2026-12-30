@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { exigirSesion } from "@/lib/session-server";
 import { registrarAuditoria } from "@/lib/auditoria";
 import { parseFechaMediodiaUtc } from "@/lib/formatters";
+import { ampliarCobranzaSchema } from "@/lib/validations/cobranza.schema";
 
 export async function POST(
   req: NextRequest,
@@ -26,120 +27,89 @@ export async function POST(
     }
 
     const body = await req.json();
-
-    const productoNuevo = String(body?.productoNuevo ?? "").trim();
-    const precioAdicional = Math.round(Number(body?.precioAdicional ?? 0));
-    const costoAdicional =
-      body?.costoAdicional !== null &&
-      body?.costoAdicional !== undefined &&
-      String(body.costoAdicional).trim() !== ""
-        ? Math.round(Number(body.costoAdicional))
-        : null;
-    const entregaAdicional = Math.max(
-      0,
-      Math.round(Number(body?.entregaAdicional ?? 0))
-    );
-    const nuevasCuotasRestantes = Math.max(
-      1,
-      Math.round(Number(body?.nuevasCuotasRestantes ?? 1))
-    );
-    const modalidadPagoId =
-      body?.modalidadPagoId !== undefined && body?.modalidadPagoId !== ""
-        ? Number(body.modalidadPagoId)
-        : null;
-    const fechaInicioNueva = parseFechaMediodiaUtc(body?.fechaInicio);
-
-    if (!productoNuevo) {
-      return NextResponse.json(
-        { error: "Debes ingresar el nombre del nuevo producto a sumar." },
-        { status: 400 }
-      );
+    const parsed = ampliarCobranzaSchema.safeParse(body);
+    if (!parsed.success) {
+      const firstError =
+        parsed.error.issues[0]?.message || "Datos de ampliacion invalidos.";
+      return NextResponse.json({ error: firstError }, { status: 400 });
     }
 
-    if (!Number.isFinite(precioAdicional) || precioAdicional <= 0) {
-      return NextResponse.json(
-        { error: "El precio del producto adicional debe ser mayor a Gs. 0." },
-        { status: 400 }
-      );
-    }
+    const {
+      productoNuevo,
+      precioAdicional,
+      costoAdicional,
+      entregaAdicional,
+      nuevasCuotasRestantes,
+      modalidadPagoId,
+      fechaInicio: fechaInicioRaw,
+    } = parsed.data;
 
-    if (
-      costoAdicional !== null &&
-      (!Number.isFinite(costoAdicional) || costoAdicional < 0)
-    ) {
-      return NextResponse.json(
-        { error: "El costo adicional es invalido." },
-        { status: 400 }
-      );
-    }
-
-    const actual = await prisma.cobranza.findUnique({
-      where: { id: cobranzaId },
-      include: {
-        cliente: { select: { id: true, nombre: true } },
-        modalidadPago: true,
-        cobros: { select: { monto: true } },
-      },
-    });
-
-    if (!actual) {
-      return NextResponse.json(
-        { error: "La cobranza no existe." },
-        { status: 404 }
-      );
-    }
-
-    const pagadoPrevio = actual.cobros.reduce((acc, c) => acc + c.monto, 0);
-    const saldoPrevio = Math.max(0, actual.precio - pagadoPrevio);
-
-    if (entregaAdicional > saldoPrevio + precioAdicional) {
-      return NextResponse.json(
-        { error: "La entrega no puede superar el nuevo saldo total." },
-        { status: 400 }
-      );
-    }
-
-    const nuevoConcepto = `${actual.concepto} + ${productoNuevo}`;
-    const nuevoPrecioTotal = actual.precio + precioAdicional;
-
-    let nuevoCostoTotal = actual.costo;
-    if (costoAdicional !== null) {
-      nuevoCostoTotal = (actual.costo ?? 0) + costoAdicional;
-    }
-
-    const totalPagadoFinal = pagadoPrevio + entregaAdicional;
-    const nuevoSaldoFinal = Math.max(0, nuevoPrecioTotal - totalPagadoFinal);
-
-    const cuotaNuevaAcordada =
-      nuevoSaldoFinal > 0
-        ? Math.ceil(nuevoSaldoFinal / nuevasCuotasRestantes)
-        : 0;
-
-    // Guardar exactamente las cuotas restantes acordadas para saldar la deuda
-    const nuevaCantidadPagos =
-      nuevoSaldoFinal > 0 ? nuevasCuotasRestantes : 1;
-
-    const modalidadFinalId =
-      modalidadPagoId && Number.isInteger(modalidadPagoId)
-        ? modalidadPagoId
-        : actual.modalidadPagoId;
-
-    const fechaHoy = new Date().toLocaleDateString("es-PY", {
-      timeZone: "America/Asuncion",
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-    });
-
-    const notaAmpliacion = `Ampliacion (${fechaHoy}): +${productoNuevo} (Gs. ${precioAdicional.toLocaleString("es-PY")}). Saldo unificado: Gs. ${nuevoSaldoFinal.toLocaleString("es-PY")} en ${nuevasCuotasRestantes} cuotas de ~Gs. ${cuotaNuevaAcordada.toLocaleString("es-PY")}`;
-
-    const nuevaObservacion = actual.observacion
-      ? `${actual.observacion} | ${notaAmpliacion}`
-      : notaAmpliacion;
-
-    const nuevoEstado = nuevoSaldoFinal === 0 ? "PAGADO" : "ACTIVO";
+    const fechaInicioNueva = parseFechaMediodiaUtc(fechaInicioRaw);
 
     const resultado = await prisma.$transaction(async (tx) => {
+      const actual = await tx.cobranza.findUnique({
+        where: { id: cobranzaId },
+        include: {
+          cliente: { select: { id: true, nombre: true } },
+          modalidadPago: true,
+          cobros: { select: { monto: true } },
+        },
+      });
+
+      if (!actual) {
+        throw new Error("COBRANZA_NO_ENCONTRADA");
+      }
+
+      const pagadoPrevio = actual.cobros.reduce((acc, c) => acc + c.monto, 0);
+      const saldoPrevio = Math.max(0, actual.precio - pagadoPrevio);
+
+      if (entregaAdicional > saldoPrevio + precioAdicional) {
+        throw new Error("ENTREGA_SUPERA_SALDO");
+      }
+
+      const nuevoConcepto = `${actual.concepto} + ${productoNuevo}`;
+      const nuevoPrecioTotal = actual.precio + precioAdicional;
+
+      // Solo suma costo si el costo anterior ya existía (evita falsos márgenes cuando costo === null)
+      const nuevoCostoTotal =
+        actual.costo !== null && costoAdicional !== null
+          ? actual.costo + costoAdicional
+          : actual.costo === null
+          ? null
+          : actual.costo;
+
+      const totalPagadoFinal = pagadoPrevio + entregaAdicional;
+      const nuevoSaldoFinal = Math.max(0, nuevoPrecioTotal - totalPagadoFinal);
+
+      const cuotaNuevaAcordada =
+        nuevoSaldoFinal > 0
+          ? Math.ceil(nuevoSaldoFinal / nuevasCuotasRestantes)
+          : 0;
+
+      // Preserva cuotas acordadas o deja 1 si se saldó por completo con la entrega
+      const nuevaCantidadPagos =
+        nuevoSaldoFinal > 0 ? nuevasCuotasRestantes : actual.cantidadPagos;
+
+      const modalidadFinalId =
+        modalidadPagoId && Number.isInteger(modalidadPagoId)
+          ? modalidadPagoId
+          : actual.modalidadPagoId;
+
+      const fechaHoy = new Date().toLocaleDateString("es-PY", {
+        timeZone: "America/Asuncion",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      });
+
+      const notaAmpliacion = `Ampliacion (${fechaHoy}): +${productoNuevo} (Gs. ${precioAdicional.toLocaleString("es-PY")}). Saldo unificado: Gs. ${nuevoSaldoFinal.toLocaleString("es-PY")} en ${nuevasCuotasRestantes} cuotas de ~Gs. ${cuotaNuevaAcordada.toLocaleString("es-PY")}`;
+
+      const nuevaObservacion = actual.observacion
+        ? `${actual.observacion} | ${notaAmpliacion}`
+        : notaAmpliacion;
+
+      const nuevoEstado = nuevoSaldoFinal === 0 ? "PAGADO" : "ACTIVO";
+
       let cobroEntregaId: number | null = null;
 
       if (entregaAdicional > 0) {
@@ -193,6 +163,7 @@ export async function POST(
           productoAgregado: productoNuevo,
           precioAnterior: actual.precio,
           costoAnterior: actual.costo,
+          costoAdicional,
           cantidadPagosAnterior: actual.cantidadPagos,
           modalidadAnteriorId: actual.modalidadPagoId,
           fechaInicioAnterior: actual.fechaInicio.toISOString(),
@@ -218,7 +189,21 @@ export async function POST(
     });
 
     return NextResponse.json({ cobranza: resultado });
-  } catch (error) {
+  } catch (error: unknown) {
+    if (error instanceof Error) {
+      if (error.message === "COBRANZA_NO_ENCONTRADA") {
+        return NextResponse.json(
+          { error: "La cobranza no existe." },
+          { status: 404 }
+        );
+      }
+      if (error.message === "ENTREGA_SUPERA_SALDO") {
+        return NextResponse.json(
+          { error: "La entrega no puede superar el nuevo saldo total." },
+          { status: 400 }
+        );
+      }
+    }
     console.error("Error ampliando cobranza:", error);
     return NextResponse.json(
       { error: "No se pudo sumar el producto a la deuda." },

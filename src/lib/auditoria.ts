@@ -69,5 +69,6 @@ export async function registrarAuditoria({
     });
   } catch (error) {
     console.error("Error registrando auditoria:", error);
+    throw error;
   }
 }

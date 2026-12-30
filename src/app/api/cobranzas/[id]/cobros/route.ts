@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { exigirSesion } from "@/lib/session-server";
 import { registrarAuditoria } from "@/lib/auditoria";
+import { registrarCobroSchema } from "@/lib/validations/cobranza.schema";
 
 export async function POST(
   req: NextRequest,
@@ -18,20 +19,30 @@ export async function POST(
     const { id } = await params;
     const cobranzaId = Number(id);
     if (!Number.isInteger(cobranzaId) || cobranzaId <= 0) {
-      return NextResponse.json({ error: "ID de cobranza invalido" }, { status: 400 });
+      return NextResponse.json(
+        { error: "ID de cobranza invalido" },
+        { status: 400 }
+      );
     }
 
     const body = await req.json();
-    const monto = Math.round(Number(body?.monto ?? 0));
-    const cargoExtra = Math.max(0, Math.round(Number(body?.cargoExtra ?? 0)));
-    const observacion = body?.observacion ? String(body.observacion).trim() : null;
-    const fechaCobro = body?.fechaCobro
-      ? new Date(`${body.fechaCobro}T12:00:00.000Z`)
+    const parsed = registrarCobroSchema.safeParse(body);
+    if (!parsed.success) {
+      const firstError =
+        parsed.error.issues[0]?.message || "Datos de cobro invalidos";
+      return NextResponse.json({ error: firstError }, { status: 400 });
+    }
+
+    const { monto, cargoExtra, observacion, fechaCobro: fechaCobroRaw } =
+      parsed.data;
+
+    const fechaCobro = fechaCobroRaw
+      ? new Date(`${fechaCobroRaw}T12:00:00.000Z`)
       : new Date();
 
-    if (!Number.isFinite(monto) || monto <= 0) {
+    if (Number.isNaN(fechaCobro.getTime())) {
       return NextResponse.json(
-        { error: "El monto a cobrar debe ser mayor a Gs. 0" },
+        { error: "La fecha de cobro no es valida" },
         { status: 400 }
       );
     }
@@ -49,6 +60,22 @@ export async function POST(
         throw new Error("COBRANZA_NO_ENCONTRADA");
       }
 
+      const totalPagadoAnterior = cobranza.cobros.reduce(
+        (acc, p) => acc + p.monto,
+        0
+      );
+      const saldoAnterior = Math.max(0, cobranza.precio - totalPagadoAnterior);
+
+      if (cobranza.estado === "PAGADO" || saldoAnterior <= 0) {
+        throw new Error("COBRANZA_YA_PAGADA");
+      }
+
+      if (monto > saldoAnterior) {
+        const err = new Error("SOBREPAGO") as Error & { saldoDisponible?: number };
+        err.saldoDisponible = saldoAnterior;
+        throw err;
+      }
+
       const cobro = await tx.cobro.create({
         data: {
           cobranzaId,
@@ -59,11 +86,16 @@ export async function POST(
         },
       });
 
-      const totalPagadoAnterior = cobranza.cobros.reduce((acc, p) => acc + p.monto, 0);
       const totalPagadoActualizado = totalPagadoAnterior + monto;
-      const saldoRestante = Math.max(0, cobranza.precio - totalPagadoActualizado);
+      const saldoRestante = Math.max(
+        0,
+        cobranza.precio - totalPagadoActualizado
+      );
 
-      if (totalPagadoActualizado >= cobranza.precio && cobranza.estado !== "PAGADO") {
+      if (
+        totalPagadoActualizado >= cobranza.precio &&
+        cobranza.estado !== "PAGADO"
+      ) {
         await tx.cobranza.update({
           where: { id: cobranzaId },
           data: { estado: "PAGADO" },
@@ -92,12 +124,30 @@ export async function POST(
     });
 
     return NextResponse.json(resultado, { status: 201 });
-  } catch (error: any) {
-    if (error?.message === "COBRANZA_NO_ENCONTRADA") {
-      return NextResponse.json(
-        { error: "La cobranza especificada no existe" },
-        { status: 404 }
-      );
+  } catch (error: unknown) {
+    if (error instanceof Error) {
+      if (error.message === "COBRANZA_NO_ENCONTRADA") {
+        return NextResponse.json(
+          { error: "La cobranza especificada no existe" },
+          { status: 404 }
+        );
+      }
+      if (error.message === "COBRANZA_YA_PAGADA") {
+        return NextResponse.json(
+          { error: "Esta cobranza ya se encuentra totalmente pagada." },
+          { status: 409 }
+        );
+      }
+      if (error.message === "SOBREPAGO") {
+        const saldo = (error as Error & { saldoDisponible?: number })
+          .saldoDisponible ?? 0;
+        return NextResponse.json(
+          {
+            error: `El monto supera el saldo pendiente (Gs. ${saldo.toLocaleString("es-PY")}).`,
+          },
+          { status: 409 }
+        );
+      }
     }
     console.error("Error registrando cobro:", error);
     return NextResponse.json(
