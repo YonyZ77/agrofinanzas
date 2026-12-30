@@ -24,6 +24,8 @@ import {
   DocumentosGaranteUploader,
 } from "./DocumentosClienteUploader";
 
+type TipoDocumento = "CI" | "RUC" | "DNI";
+
 interface GaranteItem {
   id?: number;
   nombre: string;
@@ -77,9 +79,43 @@ interface ClienteEditable {
   activo: boolean;
 }
 
-function normalizarTipoDocumento(val?: string | null): "CI" | "RUC" | "DNI" {
+function normalizarTipoDocumento(val?: string | null): TipoDocumento {
   if (val === "RUC" || val === "DNI") return val;
   return "CI";
+}
+
+function formatearDocumento(valor: string, tipo: TipoDocumento): string {
+  const digitos = valor.replace(/[^\d]/g, "");
+  if (!digitos) return "";
+
+  if (tipo === "RUC") {
+    // Hasta 8 dígitos + guion + 1 dígito verificador: 4567890-1
+    const limitado = digitos.slice(0, 9);
+    if (limitado.length <= 1) return limitado;
+    return `${limitado.slice(0, -1)}-${limitado.slice(-1)}`;
+  }
+
+  if (tipo === "DNI") {
+    // Formato argentino con puntos: 35.123.456
+    const limitado = digitos.slice(0, 8);
+    return limitado.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  }
+
+  // CI paraguaya con puntos: 5.061.299
+  const limitado = digitos.slice(0, 7);
+  return limitado.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+}
+
+function getLabelDocumento(tipo: TipoDocumento): string {
+  if (tipo === "RUC") return "Número de RUC";
+  if (tipo === "DNI") return "Número de DNI";
+  return "Cédula (CI)";
+}
+
+function getPlaceholderDocumento(tipo: TipoDocumento): string {
+  if (tipo === "RUC") return "Ej: 5061299-4";
+  if (tipo === "DNI") return "Ej: 35.123.456";
+  return "Ej: 5.061.299";
 }
 
 function formatearFechaInput(val?: string | Date | null): string {
@@ -169,13 +205,17 @@ export function EditarClienteModal({ cliente }: { cliente: ClienteEditable }) {
   const router = useRouter();
   const { toast } = useUI();
 
+  const tipoInicial = normalizarTipoDocumento(cliente.tipoDocumento);
+
   const [abierto, setAbierto] = useState(false);
   const [nombre, setNombre] = useState(cliente.nombre);
-  const [tipoDocumento, setTipoDocumento] = useState<"CI" | "RUC" | "DNI">(() =>
-    normalizarTipoDocumento(cliente.tipoDocumento)
+  const [tipoDocumento, setTipoDocumento] = useState<TipoDocumento>(tipoInicial);
+  const [ci, setCi] = useState(() =>
+    formatearDocumento(cliente.ci || "", tipoInicial)
   );
-  const [ci, setCi] = useState(cliente.ci || "");
-  const [ruc, setRuc] = useState(cliente.ruc || "");
+  const [ruc, setRuc] = useState(() =>
+    formatearDocumento(cliente.ruc || "", "RUC")
+  );
   const [fechaNacimiento, setFechaNacimiento] = useState(() =>
     formatearFechaInput(cliente.fechaNacimiento)
   );
@@ -257,10 +297,11 @@ export function EditarClienteModal({ cliente }: { cliente: ClienteEditable }) {
   }, [abierto]);
 
   const abrir = () => {
+    const tipo = normalizarTipoDocumento(cliente.tipoDocumento);
     setNombre(cliente.nombre);
-    setTipoDocumento(normalizarTipoDocumento(cliente.tipoDocumento));
-    setCi(cliente.ci || "");
-    setRuc(cliente.ruc || "");
+    setTipoDocumento(tipo);
+    setCi(formatearDocumento(cliente.ci || "", tipo));
+    setRuc(formatearDocumento(cliente.ruc || "", "RUC"));
     setFechaNacimiento(formatearFechaInput(cliente.fechaNacimiento));
     setCodigoFacturacion(cliente.codigoFacturacion || "");
     setTelefono(cliente.telefono || "");
@@ -282,6 +323,11 @@ export function EditarClienteModal({ cliente }: { cliente: ClienteEditable }) {
     setCasaFotoUrl(cliente.casaFotoUrl);
     setEstadoActivo(cliente.activo ? "true" : "false");
     setAbierto(true);
+  };
+
+  const handleTipoDocumentoChange = (nuevoTipo: TipoDocumento) => {
+    setTipoDocumento(nuevoTipo);
+    setCi((prev) => formatearDocumento(prev, nuevoTipo));
   };
 
   const agregarTelefonoExtra = () => {
@@ -366,7 +412,7 @@ export function EditarClienteModal({ cliente }: { cliente: ClienteEditable }) {
         camposCompletados++;
       }
       if (data.ci) {
-        setCi(data.ci);
+        setCi(formatearDocumento(data.ci, tipoDocumento));
         if (!codigoFacturacion.trim()) setCodigoFacturacion(data.ci);
         camposCompletados++;
       }
@@ -494,8 +540,15 @@ export function EditarClienteModal({ cliente }: { cliente: ClienteEditable }) {
       return;
     }
 
-    const ciLimpio = ci.replace(/[^\d]/g, "").trim() || null;
-    const rucLimpio = ruc.replace(/[^\d-]/g, "").trim() || null;
+    const ciLimpio =
+      tipoDocumento === "RUC"
+        ? ci.replace(/[^\d-]/g, "").trim() || null
+        : ci.replace(/[^\d]/g, "").trim() || null;
+
+    const rucLimpio =
+      ruc.replace(/[^\d-]/g, "").trim() ||
+      (tipoDocumento === "RUC" ? ciLimpio : null);
+
     const telefonosExtraLimpios = telefonosExtra
       .map((t) => t.trim())
       .filter((t) => t.length > 0);
@@ -721,8 +774,8 @@ export function EditarClienteModal({ cliente }: { cliente: ClienteEditable }) {
                         <select
                           value={tipoDocumento}
                           onChange={(e) =>
-                            setTipoDocumento(
-                              e.target.value as "CI" | "RUC" | "DNI"
+                            handleTipoDocumentoChange(
+                              e.target.value as TipoDocumento
                             )
                           }
                           className={inputClass}
@@ -735,20 +788,18 @@ export function EditarClienteModal({ cliente }: { cliente: ClienteEditable }) {
 
                       <div>
                         <label className={labelClass}>
-                          {tipoDocumento === "DNI"
-                            ? "Número de DNI"
-                            : "Cédula (CI)"}
+                          {getLabelDocumento(tipoDocumento)}
                         </label>
                         <input
                           type="text"
                           inputMode="numeric"
                           value={ci}
-                          onChange={(e) => setCi(e.target.value)}
-                          placeholder={
-                            tipoDocumento === "DNI"
-                              ? "Ej: 35123456"
-                              : "Ej: 5061299"
+                          onChange={(e) =>
+                            setCi(
+                              formatearDocumento(e.target.value, tipoDocumento)
+                            )
                           }
+                          placeholder={getPlaceholderDocumento(tipoDocumento)}
                           className={inputClass}
                         />
                       </div>
@@ -757,8 +808,11 @@ export function EditarClienteModal({ cliente }: { cliente: ClienteEditable }) {
                         <label className={labelClass}>RUC (Opcional)</label>
                         <input
                           type="text"
+                          inputMode="numeric"
                           value={ruc}
-                          onChange={(e) => setRuc(e.target.value)}
+                          onChange={(e) =>
+                            setRuc(formatearDocumento(e.target.value, "RUC"))
+                          }
                           placeholder="Ej: 5061299-4"
                           className={inputClass}
                         />
