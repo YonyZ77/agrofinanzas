@@ -32,6 +32,11 @@ interface GaranteItem {
   ciDorsoUrl: string | null;
 }
 
+interface TrabajoItem {
+  lugar: string;
+  mapsUrl: string;
+}
+
 function crearGaranteVacio(): GaranteItem {
   return {
     nombre: "",
@@ -40,6 +45,13 @@ function crearGaranteVacio(): GaranteItem {
     telefono: "",
     ciFrenteUrl: null,
     ciDorsoUrl: null,
+  };
+}
+
+function crearTrabajoVacio(): TrabajoItem {
+  return {
+    lugar: "",
+    mapsUrl: "",
   };
 }
 
@@ -60,9 +72,10 @@ export function NuevoClienteModal() {
   const [barrio, setBarrio] = useState("");
   const [direccion, setDireccion] = useState("");
   const [mapsUrl, setMapsUrl] = useState("");
-  const [lugarTrabajo, setLugarTrabajo] = useState("");
-  const [lugarTrabajoMapsUrl, setLugarTrabajoMapsUrl] = useState("");
-  const [referencias, setReferencias] = useState("");
+  const [trabajos, setTrabajos] = useState<TrabajoItem[]>([
+    crearTrabajoVacio(),
+  ]);
+  const [referencias, setReferencias] = useState<string[]>([""]);
   const [garantes, setGarantes] = useState<GaranteItem[]>([
     crearGaranteVacio(),
   ]);
@@ -125,9 +138,8 @@ export function NuevoClienteModal() {
     setBarrio("");
     setDireccion("");
     setMapsUrl("");
-    setLugarTrabajo("");
-    setLugarTrabajoMapsUrl("");
-    setReferencias("");
+    setTrabajos([crearTrabajoVacio()]);
+    setReferencias([""]);
     setGarantes([crearGaranteVacio()]);
     setCiFrenteUrl(null);
     setCiDorsoUrl(null);
@@ -147,6 +159,42 @@ export function NuevoClienteModal() {
 
   const quitarTelefonoExtra = (idx: number) => {
     setTelefonosExtra((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const agregarTrabajo = () => {
+    setTrabajos((prev) => [...prev, crearTrabajoVacio()]);
+  };
+
+  const actualizarTrabajo = <K extends keyof TrabajoItem>(
+    idx: number,
+    campo: K,
+    valor: TrabajoItem[K]
+  ) => {
+    setTrabajos((prev) =>
+      prev.map((t, i) => (i === idx ? { ...t, [campo]: valor } : t))
+    );
+  };
+
+  const quitarTrabajo = (idx: number) => {
+    setTrabajos((prev) => {
+      if (prev.length === 1) return [crearTrabajoVacio()];
+      return prev.filter((_, i) => i !== idx);
+    });
+  };
+
+  const agregarReferencia = () => {
+    setReferencias((prev) => [...prev, ""]);
+  };
+
+  const actualizarReferencia = (idx: number, valor: string) => {
+    setReferencias((prev) => prev.map((r, i) => (i === idx ? valor : r)));
+  };
+
+  const quitarReferencia = (idx: number) => {
+    setReferencias((prev) => {
+      if (prev.length === 1) return [""];
+      return prev.filter((_, i) => i !== idx);
+    });
   };
 
   const handleLeerCedula = async () => {
@@ -313,6 +361,32 @@ export function NuevoClienteModal() {
     const telefonosExtraLimpios = telefonosExtra
       .map((t) => t.trim())
       .filter((t) => t.length > 0);
+
+    const trabajosLimpios = trabajos
+      .map((t) => ({
+        lugar: t.lugar.trim(),
+        mapsUrl: t.mapsUrl.trim(),
+      }))
+      .filter((t) => t.lugar.length > 0 || t.mapsUrl.length > 0);
+
+    const lugarTrabajoStr =
+      trabajosLimpios
+        .map((t) => t.lugar)
+        .filter((l) => l.length > 0)
+        .join("\n") || null;
+
+    const lugarTrabajoMapsUrlStr =
+      trabajosLimpios
+        .map((t) => t.mapsUrl)
+        .filter((u) => u.length > 0)
+        .join("\n") || null;
+
+    const referenciasStr =
+      referencias
+        .map((r) => r.trim())
+        .filter((r) => r.length > 0)
+        .join("\n") || null;
+
     const garantesLimpios = garantes
       .map((g) => ({
         nombre: g.nombre.trim(),
@@ -342,9 +416,9 @@ export function NuevoClienteModal() {
           barrio: barrio.trim() || null,
           direccion: direccion.trim() || null,
           mapsUrl: mapsUrl.trim() || null,
-          lugarTrabajo: lugarTrabajo.trim() || null,
-          lugarTrabajoMapsUrl: lugarTrabajoMapsUrl.trim() || null,
-          referencias: referencias.trim() || null,
+          lugarTrabajo: lugarTrabajoStr,
+          lugarTrabajoMapsUrl: lugarTrabajoMapsUrlStr,
+          referencias: referenciasStr,
           garantes: garantesLimpios,
           garanteNombre: garantesLimpios[0]?.nombre ?? null,
           garanteCi: garantesLimpios[0]?.ci ?? null,
@@ -695,62 +769,133 @@ export function NuevoClienteModal() {
                   </div>
                 </div>
 
-                {/* 4. Trabajo y referencias (apilado: Referencias debajo en PC y móvil) */}
+                {/* 4. Trabajo y referencias (múltiples campos como Garantes) */}
                 <div className={cardClass}>
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#003B73]">
-                    <Briefcase className="w-4 h-4 text-[#0058A8]" />
-                    4. Trabajo y Referencias
-                  </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#003B73]">
+                      <Briefcase className="w-4 h-4 text-[#0058A8]" />
+                      4. Trabajo y Referencias
+                    </span>
+                    <button
+                      type="button"
+                      onClick={agregarTrabajo}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#006B3C] bg-[#47B527]/15 border border-[#47B527]/35 rounded-lg hover:bg-[#47B527]/25 transition-colors"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Agregar trabajo
+                    </button>
+                  </div>
 
                   <div className="space-y-3">
-                    <div>
-                      <label className={labelClass}>Lugar de Trabajo</label>
-                      <input
-                        type="text"
-                        value={lugarTrabajo}
-                        onChange={(e) => setLugarTrabajo(e.target.value)}
-                        placeholder="Ej: Comedor Mirian (Placita)"
-                        className={inputClass}
-                      />
-                    </div>
+                    {trabajos.map((t, idx) => (
+                      <div
+                        key={idx}
+                        className="p-3 bg-white rounded-xl border border-slate-200 space-y-3"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold text-[#003B73]/70 uppercase">
+                            Trabajo #{idx + 1}
+                          </span>
+                          {(trabajos.length > 1 || t.lugar || t.mapsUrl) && (
+                            <button
+                              type="button"
+                              onClick={() => quitarTrabajo(idx)}
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 hover:text-rose-700"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              Quitar
+                            </button>
+                          )}
+                        </div>
 
-                    <div>
-                      <div className="flex items-center justify-between mb-1">
-                        <label className="block text-[11px] font-bold text-[#003B73]/80 uppercase tracking-wide">
-                          Google Maps del Trabajo (Opcional)
-                        </label>
-                        {lugarTrabajoMapsUrl.trim().startsWith("http") && (
-                          <a
-                            href={lugarTrabajoMapsUrl.trim()}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-[#006B3C] hover:underline"
-                          >
-                            <MapPin className="w-3.5 h-3.5" />
-                            Abrir mapa
-                          </a>
-                        )}
+                        <div>
+                          <label className={labelClass}>Lugar de Trabajo</label>
+                          <input
+                            type="text"
+                            value={t.lugar}
+                            onChange={(e) =>
+                              actualizarTrabajo(idx, "lugar", e.target.value)
+                            }
+                            placeholder="Ej: Comedor Mirian (Placita)"
+                            className={inputClass}
+                          />
+                        </div>
+
+                        <div>
+                          <div className="flex items-center justify-between mb-1">
+                            <label className="block text-[11px] font-bold text-[#003B73]/80 uppercase tracking-wide">
+                              Google Maps del Trabajo (Opcional)
+                            </label>
+                            {t.mapsUrl.trim().startsWith("http") && (
+                              <a
+                                href={t.mapsUrl.trim()}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-xs font-semibold text-[#006B3C] hover:underline"
+                              >
+                                <MapPin className="w-3.5 h-3.5" />
+                                Abrir mapa
+                              </a>
+                            )}
+                          </div>
+                          <input
+                            type="text"
+                            value={t.mapsUrl}
+                            onChange={(e) =>
+                              actualizarTrabajo(idx, "mapsUrl", e.target.value)
+                            }
+                            placeholder="https://maps.app.goo.gl/... o coordenadas del trabajo"
+                            className={inputClass}
+                          />
+                        </div>
                       </div>
-                      <input
-                        type="text"
-                        value={lugarTrabajoMapsUrl}
-                        onChange={(e) =>
-                          setLugarTrabajoMapsUrl(e.target.value)
-                        }
-                        placeholder="https://maps.app.goo.gl/... o coordenadas del trabajo"
-                        className={inputClass}
-                      />
+                    ))}
+                  </div>
+
+                  {/* Referencias múltiples debajo */}
+                  <div className="pt-2 border-t border-[#003B73]/10 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label className="text-[11px] font-bold text-[#003B73]/80 uppercase tracking-wide">
+                        Referencias
+                      </label>
+                      <button
+                        type="button"
+                        onClick={agregarReferencia}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#006B3C] bg-[#47B527]/15 border border-[#47B527]/35 rounded-lg hover:bg-[#47B527]/25 transition-colors"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        Agregar referencia
+                      </button>
                     </div>
 
-                    <div>
-                      <label className={labelClass}>Referencias</label>
-                      <input
-                        type="text"
-                        value={referencias}
-                        onChange={(e) => setReferencias(e.target.value)}
-                        placeholder="Ej: Verónica González / Celeste González"
-                        className={inputClass}
-                      />
+                    <div className="space-y-2">
+                      {referencias.map((ref, idx) => (
+                        <div key={idx} className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            value={ref}
+                            onChange={(e) =>
+                              actualizarReferencia(idx, e.target.value)
+                            }
+                            placeholder={
+                              idx === 0
+                                ? "Ej: Verónica González (0981...)"
+                                : `Referencia #${idx + 1}`
+                            }
+                            className={inputClass}
+                          />
+                          {(referencias.length > 1 || ref) && (
+                            <button
+                              type="button"
+                              onClick={() => quitarReferencia(idx)}
+                              aria-label={`Quitar referencia ${idx + 1}`}
+                              className="p-2.5 text-rose-600 bg-white border border-rose-200 rounded-xl hover:bg-rose-50 transition-colors shrink-0"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+                      ))}
                     </div>
                   </div>
                 </div>

@@ -9,6 +9,13 @@ function strOrNull(val: unknown): string | null {
   return trimmed ? trimmed : null;
 }
 
+function normalizarTelefonosExtra(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((t) => String(t ?? "").trim())
+    .filter((t) => t.length > 0);
+}
+
 function fechaOrNull(val: unknown): Date | null {
   if (!val) return null;
   const raw = String(val).trim();
@@ -100,6 +107,7 @@ export async function POST(req: NextRequest) {
     const fechaNacimiento = fechaOrNull(body?.fechaNacimiento);
     const codigoFacturacion = strOrNull(body?.codigoFacturacion) ?? ci;
     const telefono = strOrNull(body?.telefono);
+    const telefonosExtra = normalizarTelefonosExtra(body?.telefonosExtra);
     const email = strOrNull(body?.email);
     const departamento = strOrNull(body?.departamento);
     const ciudad = strOrNull(body?.ciudad);
@@ -107,6 +115,7 @@ export async function POST(req: NextRequest) {
     const direccion = strOrNull(body?.direccion);
     const mapsUrl = strOrNull(body?.mapsUrl);
     const lugarTrabajo = strOrNull(body?.lugarTrabajo);
+    const lugarTrabajoMapsUrl = strOrNull(body?.lugarTrabajoMapsUrl);
     const referencias = strOrNull(body?.referencias);
     const enInforconf = Boolean(body?.enInforconf);
     const activo = typeof body?.activo === "boolean" ? body.activo : true;
@@ -187,6 +196,7 @@ export async function POST(req: NextRequest) {
           fechaNacimiento,
           codigoFacturacion,
           telefono,
+          telefonosExtra,
           email,
           departamento,
           ciudad,
@@ -194,6 +204,7 @@ export async function POST(req: NextRequest) {
           direccion,
           mapsUrl,
           lugarTrabajo,
+          lugarTrabajoMapsUrl,
           referencias,
           garanteNombre: primerGarante?.nombre ?? null,
           garanteCi: primerGarante?.ci ?? null,

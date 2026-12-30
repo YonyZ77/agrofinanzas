@@ -15,9 +15,10 @@ import {
   Phone,
   Briefcase,
   IdCard,
+  CheckCircle2,
+  Archive,
 } from "lucide-react";
 import { useUI } from "@/components/ui/UIProvider";
-import { CustomSelect } from "@/components/ui/CustomSelect";
 import {
   DocumentosClienteUploader,
   DocumentosGaranteUploader,
@@ -33,6 +34,11 @@ interface GaranteItem {
   ciDorsoUrl: string | null;
 }
 
+interface TrabajoItem {
+  lugar: string;
+  mapsUrl: string;
+}
+
 interface ClienteEditable {
   id: number;
   nombre: string;
@@ -40,6 +46,7 @@ interface ClienteEditable {
   fechaNacimiento?: string | Date | null;
   codigoFacturacion?: string | null;
   telefono: string | null;
+  telefonosExtra?: string[];
   email?: string | null;
   departamento?: string | null;
   ciudad?: string | null;
@@ -47,6 +54,7 @@ interface ClienteEditable {
   direccion: string | null;
   mapsUrl?: string | null;
   lugarTrabajo?: string | null;
+  lugarTrabajoMapsUrl?: string | null;
   referencias?: string | null;
   garanteNombre?: string | null;
   garanteCi?: string | null;
@@ -87,6 +95,40 @@ function crearGaranteVacio(): GaranteItem {
     ciFrenteUrl: null,
     ciDorsoUrl: null,
   };
+}
+
+function crearTrabajoVacio(): TrabajoItem {
+  return {
+    lugar: "",
+    mapsUrl: "",
+  };
+}
+
+function inicializarTrabajos(cliente: ClienteEditable): TrabajoItem[] {
+  const lugares = (cliente.lugarTrabajo || "")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
+  const urls = (cliente.lugarTrabajoMapsUrl || "")
+    .split("\n")
+    .map((u) => u.trim())
+    .filter((u) => u.length > 0);
+
+  const total = Math.max(lugares.length, urls.length);
+  if (total === 0) return [crearTrabajoVacio()];
+
+  return Array.from({ length: total }, (_, idx) => ({
+    lugar: lugares[idx] || "",
+    mapsUrl: urls[idx] || "",
+  }));
+}
+
+function inicializarReferencias(cliente: ClienteEditable): string[] {
+  const refs = (cliente.referencias || "")
+    .split("\n")
+    .map((r) => r.trim())
+    .filter((r) => r.length > 0);
+  return refs.length > 0 ? refs : [""];
 }
 
 function inicializarGarantes(cliente: ClienteEditable): GaranteItem[] {
@@ -130,14 +172,21 @@ export function EditarClienteModal({ cliente }: { cliente: ClienteEditable }) {
     cliente.codigoFacturacion || ""
   );
   const [telefono, setTelefono] = useState(cliente.telefono || "");
+  const [telefonosExtra, setTelefonosExtra] = useState<string[]>(
+    cliente.telefonosExtra ? [...cliente.telefonosExtra] : []
+  );
   const [email, setEmail] = useState(cliente.email || "");
   const [departamento, setDepartamento] = useState(cliente.departamento || "");
   const [ciudad, setCiudad] = useState(cliente.ciudad || "");
   const [barrio, setBarrio] = useState(cliente.barrio || "");
   const [direccion, setDireccion] = useState(cliente.direccion || "");
   const [mapsUrl, setMapsUrl] = useState(cliente.mapsUrl || "");
-  const [lugarTrabajo, setLugarTrabajo] = useState(cliente.lugarTrabajo || "");
-  const [referencias, setReferencias] = useState(cliente.referencias || "");
+  const [trabajos, setTrabajos] = useState<TrabajoItem[]>(() =>
+    inicializarTrabajos(cliente)
+  );
+  const [referencias, setReferencias] = useState<string[]>(() =>
+    inicializarReferencias(cliente)
+  );
   const [garantes, setGarantes] = useState<GaranteItem[]>(() =>
     inicializarGarantes(cliente)
   );
@@ -202,14 +251,17 @@ export function EditarClienteModal({ cliente }: { cliente: ClienteEditable }) {
     setFechaNacimiento(formatearFechaInput(cliente.fechaNacimiento));
     setCodigoFacturacion(cliente.codigoFacturacion || "");
     setTelefono(cliente.telefono || "");
+    setTelefonosExtra(
+      cliente.telefonosExtra ? [...cliente.telefonosExtra] : []
+    );
     setEmail(cliente.email || "");
     setDepartamento(cliente.departamento || "");
     setCiudad(cliente.ciudad || "");
     setBarrio(cliente.barrio || "");
     setDireccion(cliente.direccion || "");
     setMapsUrl(cliente.mapsUrl || "");
-    setLugarTrabajo(cliente.lugarTrabajo || "");
-    setReferencias(cliente.referencias || "");
+    setTrabajos(inicializarTrabajos(cliente));
+    setReferencias(inicializarReferencias(cliente));
     setGarantes(inicializarGarantes(cliente));
     setEnInforconf(Boolean(cliente.enInforconf));
     setCiFrenteUrl(cliente.ciFrenteUrl);
@@ -217,6 +269,56 @@ export function EditarClienteModal({ cliente }: { cliente: ClienteEditable }) {
     setCasaFotoUrl(cliente.casaFotoUrl);
     setEstadoActivo(cliente.activo ? "true" : "false");
     setAbierto(true);
+  };
+
+  const agregarTelefonoExtra = () => {
+    setTelefonosExtra((prev) => [...prev, ""]);
+  };
+
+  const actualizarTelefonoExtra = (idx: number, valor: string) => {
+    setTelefonosExtra((prev) =>
+      prev.map((tel, i) => (i === idx ? valor : tel))
+    );
+  };
+
+  const quitarTelefonoExtra = (idx: number) => {
+    setTelefonosExtra((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const agregarTrabajo = () => {
+    setTrabajos((prev) => [...prev, crearTrabajoVacio()]);
+  };
+
+  const actualizarTrabajo = <K extends keyof TrabajoItem>(
+    idx: number,
+    campo: K,
+    valor: TrabajoItem[K]
+  ) => {
+    setTrabajos((prev) =>
+      prev.map((t, i) => (i === idx ? { ...t, [campo]: valor } : t))
+    );
+  };
+
+  const quitarTrabajo = (idx: number) => {
+    setTrabajos((prev) => {
+      if (prev.length === 1) return [crearTrabajoVacio()];
+      return prev.filter((_, i) => i !== idx);
+    });
+  };
+
+  const agregarReferencia = () => {
+    setReferencias((prev) => [...prev, ""]);
+  };
+
+  const actualizarReferencia = (idx: number, valor: string) => {
+    setReferencias((prev) => prev.map((r, i) => (i === idx ? valor : r)));
+  };
+
+  const quitarReferencia = (idx: number) => {
+    setReferencias((prev) => {
+      if (prev.length === 1) return [""];
+      return prev.filter((_, i) => i !== idx);
+    });
   };
 
   const handleLeerCedula = async () => {
@@ -380,6 +482,35 @@ export function EditarClienteModal({ cliente }: { cliente: ClienteEditable }) {
     }
 
     const ciLimpio = ci.replace(/[^\d]/g, "").trim() || null;
+    const telefonosExtraLimpios = telefonosExtra
+      .map((t) => t.trim())
+      .filter((t) => t.length > 0);
+
+    const trabajosLimpios = trabajos
+      .map((t) => ({
+        lugar: t.lugar.trim(),
+        mapsUrl: t.mapsUrl.trim(),
+      }))
+      .filter((t) => t.lugar.length > 0 || t.mapsUrl.length > 0);
+
+    const lugarTrabajoStr =
+      trabajosLimpios
+        .map((t) => t.lugar)
+        .filter((l) => l.length > 0)
+        .join("\n") || null;
+
+    const lugarTrabajoMapsUrlStr =
+      trabajosLimpios
+        .map((t) => t.mapsUrl)
+        .filter((u) => u.length > 0)
+        .join("\n") || null;
+
+    const referenciasStr =
+      referencias
+        .map((r) => r.trim())
+        .filter((r) => r.length > 0)
+        .join("\n") || null;
+
     const garantesLimpios = garantes
       .map((g) => ({
         nombre: g.nombre.trim(),
@@ -402,14 +533,16 @@ export function EditarClienteModal({ cliente }: { cliente: ClienteEditable }) {
           fechaNacimiento: fechaNacimiento || null,
           codigoFacturacion: codigoFacturacion.trim() || ciLimpio,
           telefono: telefono.trim() || null,
+          telefonosExtra: telefonosExtraLimpios,
           email: email.trim() || null,
           departamento: departamento.trim() || null,
           ciudad: ciudad.trim() || null,
           barrio: barrio.trim() || null,
           direccion: direccion.trim() || null,
           mapsUrl: mapsUrl.trim() || null,
-          lugarTrabajo: lugarTrabajo.trim() || null,
-          referencias: referencias.trim() || null,
+          lugarTrabajo: lugarTrabajoStr,
+          lugarTrabajoMapsUrl: lugarTrabajoMapsUrlStr,
+          referencias: referenciasStr,
           garantes: garantesLimpios,
           garanteNombre: garantesLimpios[0]?.nombre ?? null,
           garanteCi: garantesLimpios[0]?.ci ?? null,
@@ -607,12 +740,22 @@ export function EditarClienteModal({ cliente }: { cliente: ClienteEditable }) {
                   </div>
                 </div>
 
-                {/* 2. Contacto */}
+                {/* 2. Contacto (con múltiples teléfonos opcionales) */}
                 <div className={cardClass}>
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#003B73]">
-                    <Phone className="w-4 h-4 text-[#128A2A]" />
-                    2. Contacto
-                  </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#003B73]">
+                      <Phone className="w-4 h-4 text-[#128A2A]" />
+                      2. Contacto
+                    </span>
+                    <button
+                      type="button"
+                      onClick={agregarTelefonoExtra}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#006B3C] bg-[#47B527]/15 border border-[#47B527]/35 rounded-lg hover:bg-[#47B527]/25 transition-colors"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Agregar teléfono
+                    </button>
+                  </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
@@ -638,6 +781,36 @@ export function EditarClienteModal({ cliente }: { cliente: ClienteEditable }) {
                       />
                     </div>
                   </div>
+
+                  {telefonosExtra.length > 0 && (
+                    <div className="space-y-2 pt-1">
+                      <label className={labelClass}>
+                        Teléfonos adicionales (Opcional)
+                      </label>
+                      {telefonosExtra.map((telExtra, idx) => (
+                        <div key={idx} className="flex items-center gap-2">
+                          <input
+                            type="tel"
+                            inputMode="tel"
+                            value={telExtra}
+                            onChange={(e) =>
+                              actualizarTelefonoExtra(idx, e.target.value)
+                            }
+                            placeholder={`Teléfono adicional #${idx + 1}`}
+                            className={inputClass}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => quitarTelefonoExtra(idx)}
+                            aria-label={`Quitar teléfono adicional ${idx + 1}`}
+                            className="p-2.5 text-rose-600 bg-white border border-rose-200 rounded-xl hover:bg-rose-50 transition-colors shrink-0"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {/* 3. Ubicación */}
@@ -720,34 +893,133 @@ export function EditarClienteModal({ cliente }: { cliente: ClienteEditable }) {
                   </div>
                 </div>
 
-                {/* 4. Trabajo y referencias */}
+                {/* 4. Trabajo y referencias (múltiples campos como Garantes) */}
                 <div className={cardClass}>
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#003B73]">
-                    <Briefcase className="w-4 h-4 text-[#0058A8]" />
-                    4. Trabajo y Referencias
-                  </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#003B73]">
+                      <Briefcase className="w-4 h-4 text-[#0058A8]" />
+                      4. Trabajo y Referencias
+                    </span>
+                    <button
+                      type="button"
+                      onClick={agregarTrabajo}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#006B3C] bg-[#47B527]/15 border border-[#47B527]/35 rounded-lg hover:bg-[#47B527]/25 transition-colors"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Agregar trabajo
+                    </button>
+                  </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className={labelClass}>Lugar de Trabajo</label>
-                      <input
-                        type="text"
-                        value={lugarTrabajo}
-                        onChange={(e) => setLugarTrabajo(e.target.value)}
-                        placeholder="Ej: Comedor Mirian (Placita)"
-                        className={inputClass}
-                      />
+                  <div className="space-y-3">
+                    {trabajos.map((t, idx) => (
+                      <div
+                        key={idx}
+                        className="p-3 bg-white rounded-xl border border-slate-200 space-y-3"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold text-[#003B73]/70 uppercase">
+                            Trabajo #{idx + 1}
+                          </span>
+                          {(trabajos.length > 1 || t.lugar || t.mapsUrl) && (
+                            <button
+                              type="button"
+                              onClick={() => quitarTrabajo(idx)}
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 hover:text-rose-700"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              Quitar
+                            </button>
+                          )}
+                        </div>
+
+                        <div>
+                          <label className={labelClass}>Lugar de Trabajo</label>
+                          <input
+                            type="text"
+                            value={t.lugar}
+                            onChange={(e) =>
+                              actualizarTrabajo(idx, "lugar", e.target.value)
+                            }
+                            placeholder="Ej: Comedor Mirian (Placita)"
+                            className={inputClass}
+                          />
+                        </div>
+
+                        <div>
+                          <div className="flex items-center justify-between mb-1">
+                            <label className="block text-[11px] font-bold text-[#003B73]/80 uppercase tracking-wide">
+                              Google Maps del Trabajo (Opcional)
+                            </label>
+                            {t.mapsUrl.trim().startsWith("http") && (
+                              <a
+                                href={t.mapsUrl.trim()}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-xs font-semibold text-[#006B3C] hover:underline"
+                              >
+                                <MapPin className="w-3.5 h-3.5" />
+                                Abrir mapa
+                              </a>
+                            )}
+                          </div>
+                          <input
+                            type="text"
+                            value={t.mapsUrl}
+                            onChange={(e) =>
+                              actualizarTrabajo(idx, "mapsUrl", e.target.value)
+                            }
+                            placeholder="https://maps.app.goo.gl/... o coordenadas del trabajo"
+                            className={inputClass}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Referencias múltiples debajo */}
+                  <div className="pt-2 border-t border-[#003B73]/10 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label className="text-[11px] font-bold text-[#003B73]/80 uppercase tracking-wide">
+                        Referencias
+                      </label>
+                      <button
+                        type="button"
+                        onClick={agregarReferencia}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#006B3C] bg-[#47B527]/15 border border-[#47B527]/35 rounded-lg hover:bg-[#47B527]/25 transition-colors"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        Agregar referencia
+                      </button>
                     </div>
 
-                    <div>
-                      <label className={labelClass}>Referencias</label>
-                      <input
-                        type="text"
-                        value={referencias}
-                        onChange={(e) => setReferencias(e.target.value)}
-                        placeholder="Ej: Verónica González / Celeste González"
-                        className={inputClass}
-                      />
+                    <div className="space-y-2">
+                      {referencias.map((ref, idx) => (
+                        <div key={idx} className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            value={ref}
+                            onChange={(e) =>
+                              actualizarReferencia(idx, e.target.value)
+                            }
+                            placeholder={
+                              idx === 0
+                                ? "Ej: Verónica González (0981...)"
+                                : `Referencia #${idx + 1}`
+                            }
+                            className={inputClass}
+                          />
+                          {(referencias.length > 1 || ref) && (
+                            <button
+                              type="button"
+                              onClick={() => quitarReferencia(idx)}
+                              aria-label={`Quitar referencia ${idx + 1}`}
+                              className="p-2.5 text-rose-600 bg-white border border-rose-200 rounded-xl hover:bg-rose-50 transition-colors shrink-0"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+                      ))}
                     </div>
                   </div>
                 </div>
@@ -909,34 +1181,71 @@ export function EditarClienteModal({ cliente }: { cliente: ClienteEditable }) {
                   </div>
                 </div>
 
-                {/* 6. Estado en Cartera e Inforconf */}
+                {/* 6. Estado en Cartera e Inforconf (sin dropdown flotante) */}
                 <div className={cardClass}>
                   <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#003B73]">
                     6. Estado y Seguimiento
                   </span>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
+                  <div className="space-y-3">
                     <div>
                       <label className={labelClass}>Estado en Cartera</label>
-                      <CustomSelect
-                        value={estadoActivo}
-                        onChange={setEstadoActivo}
-                        options={[
-                          {
-                            value: "true",
-                            label: "Activo",
-                            sublabel: "Visible en listados y nuevas ventas",
-                          },
-                          {
-                            value: "false",
-                            label: "Inactivo / Archivado",
-                            sublabel: "Oculto en selecciones rapidas",
-                          },
-                        ]}
-                      />
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => setEstadoActivo("true")}
+                          className={`p-3 rounded-xl border text-left transition-all flex items-start gap-2.5 ${
+                            estadoActivo === "true"
+                              ? "bg-[#47B527]/10 border-[#47B527] ring-2 ring-[#47B527]/20"
+                              : "bg-white border-slate-200 hover:border-slate-300"
+                          }`}
+                        >
+                          <CheckCircle2
+                            className={`w-4 h-4 mt-0.5 shrink-0 ${
+                              estadoActivo === "true"
+                                ? "text-[#128A2A]"
+                                : "text-slate-400"
+                            }`}
+                          />
+                          <div>
+                            <span className="block text-xs font-bold text-slate-900">
+                              Activo
+                            </span>
+                            <span className="block text-[11px] text-slate-500">
+                              Visible en listados y nuevas ventas
+                            </span>
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setEstadoActivo("false")}
+                          className={`p-3 rounded-xl border text-left transition-all flex items-start gap-2.5 ${
+                            estadoActivo === "false"
+                              ? "bg-slate-200/70 border-slate-500 ring-2 ring-slate-400/25"
+                              : "bg-white border-slate-200 hover:border-slate-300"
+                          }`}
+                        >
+                          <Archive
+                            className={`w-4 h-4 mt-0.5 shrink-0 ${
+                              estadoActivo === "false"
+                                ? "text-slate-700"
+                                : "text-slate-400"
+                            }`}
+                          />
+                          <div>
+                            <span className="block text-xs font-bold text-slate-900">
+                              Inactivo / Archivado
+                            </span>
+                            <span className="block text-[11px] text-slate-500">
+                              Oculto en selecciones rápidas
+                            </span>
+                          </div>
+                        </button>
+                      </div>
                     </div>
 
-                    <label className="flex items-start gap-2.5 p-3 rounded-xl border border-amber-200 bg-amber-50/70 cursor-pointer sm:mt-5">
+                    <label className="flex items-start gap-2.5 p-3 rounded-xl border border-amber-200 bg-amber-50/70 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={enInforconf}

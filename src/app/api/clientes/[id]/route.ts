@@ -14,6 +14,13 @@ function optStr(
   return trimmed ? trimmed : null;
 }
 
+function normalizarTelefonosExtra(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((t) => String(t ?? "").trim())
+    .filter((t) => t.length > 0);
+}
+
 function fechaOrNull(val: unknown): Date | null {
   if (!val) return null;
   const raw = String(val).trim();
@@ -120,6 +127,7 @@ function detectarCambiosCliente(
     fechaNacimiento: Date | null;
     codigoFacturacion: string | null;
     telefono: string | null;
+    telefonosExtra: string[];
     email: string | null;
     departamento: string | null;
     ciudad: string | null;
@@ -127,6 +135,7 @@ function detectarCambiosCliente(
     direccion: string | null;
     mapsUrl: string | null;
     lugarTrabajo: string | null;
+    lugarTrabajoMapsUrl: string | null;
     referencias: string | null;
     ciFrenteUrl: string | null;
     ciDorsoUrl: string | null;
@@ -148,6 +157,7 @@ function detectarCambiosCliente(
     fechaNacimiento: Date | null;
     codigoFacturacion: string | null;
     telefono: string | null;
+    telefonosExtra: string[];
     email: string | null;
     departamento: string | null;
     ciudad: string | null;
@@ -155,6 +165,7 @@ function detectarCambiosCliente(
     direccion: string | null;
     mapsUrl: string | null;
     lugarTrabajo: string | null;
+    lugarTrabajoMapsUrl: string | null;
     referencias: string | null;
     ciFrenteUrl: string | null;
     ciDorsoUrl: string | null;
@@ -199,6 +210,16 @@ function detectarCambiosCliente(
     });
   }
 
+  const telsAntes = (anterior.telefonosExtra ?? []).join(", ");
+  const telsDespues = (actualizado.telefonosExtra ?? []).join(", ");
+  if (telsAntes !== telsDespues) {
+    cambios.push({
+      campo: "Teléfonos adicionales",
+      antes: formatearValor(telsAntes),
+      despues: formatearValor(telsDespues),
+    });
+  }
+
   const camposTexto: Array<[keyof typeof anterior, string]> = [
     ["nombre", "Nombre"],
     ["ci", "CI"],
@@ -211,6 +232,7 @@ function detectarCambiosCliente(
     ["direccion", "Dirección"],
     ["mapsUrl", "Google Maps"],
     ["lugarTrabajo", "Lugar de Trabajo"],
+    ["lugarTrabajoMapsUrl", "Google Maps del Trabajo"],
     ["referencias", "Referencias"],
   ];
 
@@ -331,6 +353,11 @@ export async function PATCH(
       anterior.fechaNacimiento
     );
 
+    const telefonosExtra =
+      body?.telefonosExtra !== undefined
+        ? normalizarTelefonosExtra(body.telefonosExtra)
+        : anterior.telefonosExtra;
+
     const enviaArrayGarantes = Array.isArray(body?.garantes);
     const garantesNuevos = enviaArrayGarantes
       ? normalizarGarantes(body.garantes)
@@ -380,6 +407,7 @@ export async function PATCH(
             anterior.codigoFacturacion
           ),
           telefono: optStr(body, "telefono", anterior.telefono),
+          telefonosExtra,
           email: optStr(body, "email", anterior.email),
           departamento: optStr(body, "departamento", anterior.departamento),
           ciudad: optStr(body, "ciudad", anterior.ciudad),
@@ -387,6 +415,11 @@ export async function PATCH(
           direccion: optStr(body, "direccion", anterior.direccion),
           mapsUrl: optStr(body, "mapsUrl", anterior.mapsUrl),
           lugarTrabajo: optStr(body, "lugarTrabajo", anterior.lugarTrabajo),
+          lugarTrabajoMapsUrl: optStr(
+            body,
+            "lugarTrabajoMapsUrl",
+            anterior.lugarTrabajoMapsUrl
+          ),
           referencias: optStr(body, "referencias", anterior.referencias),
           garanteNombre: garanteNombreLegacy,
           garanteCi: garanteCiLegacy,
