@@ -118,9 +118,12 @@ export async function POST(req: NextRequest) {
     const nombre = String(body?.nombre ?? "").trim();
     const tipoDocumento = normalizarTipoDocumento(body?.tipoDocumento);
     const ci = body?.ci
-      ? String(body.ci).replace(/[^\d]/g, "").trim() || null
+      ? String(body.ci)
+          .replace(tipoDocumento === "RUC" ? /[^\d-]/g : /[^\d]/g, "")
+          .trim() || null
       : null;
-    const ruc = normalizarRuc(body?.ruc);
+    const ruc =
+      normalizarRuc(body?.ruc) ?? (tipoDocumento === "RUC" ? ci : null);
     const fechaNacimiento = fechaOrNull(body?.fechaNacimiento);
     const codigoFacturacion =
       strOrNull(body?.codigoFacturacion) ?? ruc ?? ci;
@@ -148,7 +151,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 1. Validar duplicado por CI / DNI
+    // 1. Validar duplicado por CI / DNI / RUC
     if (ci) {
       const existentePorCi = await prisma.cliente.findFirst({
         where: { ci },

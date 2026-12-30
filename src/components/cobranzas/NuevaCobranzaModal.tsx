@@ -26,6 +26,8 @@ import {
 } from "@/components/ui/TicketComprobanteModal";
 import { hoyIsoParaguay, parsearMilesInput } from "@/lib/formatters";
 
+type TipoDocumento = "CI" | "RUC" | "DNI";
+
 interface ClienteOption {
   id: number;
   nombre: string;
@@ -73,6 +75,40 @@ const CATEGORIAS_SUGERIDAS = [
 ];
 
 const CATEGORIAS_KEY = "agrofinanzas_categorias";
+
+function formatearDocumento(valor: string, tipo: TipoDocumento): string {
+  const digitos = valor.replace(/[^\d]/g, "");
+  if (!digitos) return "";
+
+  if (tipo === "RUC") {
+    // Hasta 8 dígitos + guion + 1 dígito verificador: 4567890-1
+    const limitado = digitos.slice(0, 9);
+    if (limitado.length <= 1) return limitado;
+    return `${limitado.slice(0, -1)}-${limitado.slice(-1)}`;
+  }
+
+  if (tipo === "DNI") {
+    // Formato argentino con puntos: 35.123.456
+    const limitado = digitos.slice(0, 8);
+    return limitado.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  }
+
+  // CI paraguaya con puntos: 5.061.299
+  const limitado = digitos.slice(0, 7);
+  return limitado.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+}
+
+function getLabelDocumento(tipo: TipoDocumento): string {
+  if (tipo === "RUC") return "Número de RUC";
+  if (tipo === "DNI") return "Número de DNI";
+  return "Cédula (CI)";
+}
+
+function getPlaceholderDocumento(tipo: TipoDocumento): string {
+  if (tipo === "RUC") return "Ej: 5061299-4";
+  if (tipo === "DNI") return "Ej: 35.123.456";
+  return "Ej: 5.061.299";
+}
 
 function gs(valor: number) {
   return `Gs. ${Math.round(valor).toLocaleString("es-PY")}`;
@@ -170,7 +206,7 @@ export function NuevaCobranzaModal({
     };
   }, [abierto, productosCatalogo.length]);
 
-  // Bloquea el scroll del fondo en móvil y PC (misma optimización que NuevoClienteModal)
+  // Bloquea el scroll del fondo en móvil y PC
   useEffect(() => {
     if (!abierto) return;
 
@@ -218,6 +254,7 @@ export function NuevaCobranzaModal({
   const [creandoCliente, setCreandoCliente] = useState(false);
   const [verMasCliente, setVerMasCliente] = useState(false);
   const [nuevoNombre, setNuevoNombre] = useState("");
+  const [nuevoTipoDoc, setNuevoTipoDoc] = useState<TipoDocumento>("CI");
   const [nuevoCi, setNuevoCi] = useState("");
   const [nuevoCodigoFacturacion, setNuevoCodigoFacturacion] = useState("");
   const [nuevoTelefono, setNuevoTelefono] = useState("");
@@ -486,6 +523,7 @@ export function NuevaCobranzaModal({
 
   const resetNuevoCliente = () => {
     setNuevoNombre("");
+    setNuevoTipoDoc("CI");
     setNuevoCi("");
     setNuevoCodigoFacturacion("");
     setNuevoTelefono("");
@@ -549,15 +587,22 @@ export function NuevaCobranzaModal({
 
     setGuardandoCliente(true);
     try {
-      const ciLimpio = nuevoCi.replace(/[^\d]/g, "").trim() || null;
+      const ciLimpio =
+        nuevoTipoDoc === "RUC"
+          ? nuevoCi.replace(/[^\d-]/g, "").trim() || null
+          : nuevoCi.replace(/[^\d]/g, "").trim() || null;
+
+      const rucLimpio = nuevoTipoDoc === "RUC" ? ciLimpio : null;
 
       const res = await fetch("/api/clientes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           nombre: nuevoNombre.trim(),
+          tipoDocumento: nuevoTipoDoc,
           ci: ciLimpio,
-          codigoFacturacion: nuevoCodigoFacturacion.trim() || ciLimpio,
+          ruc: rucLimpio,
+          codigoFacturacion: nuevoCodigoFacturacion.trim() || rucLimpio || ciLimpio,
           telefono: nuevoTelefono.trim() || null,
           email: nuevoEmail.trim() || null,
           departamento: nuevoDepartamento.trim() || null,
@@ -852,19 +897,45 @@ export function NuevaCobranzaModal({
                           />
                         </div>
 
-                        <div className="grid grid-cols-2 gap-2.5">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                           <div>
                             <label className="block text-[11px] font-semibold text-slate-700 uppercase mb-1">
-                              Cedula (CI)
+                              {getLabelDocumento(nuevoTipoDoc)}
                             </label>
-                            <input
-                              type="text"
-                              inputMode="numeric"
-                              value={nuevoCi}
-                              onChange={(e) => setNuevoCi(e.target.value)}
-                              placeholder="Ej: 5061299"
-                              className="w-full px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                            />
+                            <div className="flex gap-1.5">
+                              <select
+                                value={nuevoTipoDoc}
+                                onChange={(e) => {
+                                  const tipo = e.target.value as TipoDocumento;
+                                  setNuevoTipoDoc(tipo);
+                                  setNuevoCi((prev) =>
+                                    formatearDocumento(prev, tipo)
+                                  );
+                                }}
+                                className="px-2 py-2 text-xs font-semibold text-slate-800 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                              >
+                                <option value="CI">CI</option>
+                                <option value="RUC">RUC</option>
+                                <option value="DNI">DNI</option>
+                              </select>
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                value={nuevoCi}
+                                onChange={(e) =>
+                                  setNuevoCi(
+                                    formatearDocumento(
+                                      e.target.value,
+                                      nuevoTipoDoc
+                                    )
+                                  )
+                                }
+                                placeholder={getPlaceholderDocumento(
+                                  nuevoTipoDoc
+                                )}
+                                className="flex-1 min-w-0 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                              />
+                            </div>
                           </div>
 
                           <div>
@@ -923,7 +994,7 @@ export function NuevaCobranzaModal({
                                   onChange={(e) =>
                                     setNuevoCodigoFacturacion(e.target.value)
                                   }
-                                  placeholder="Autocompleta con CI"
+                                  placeholder="Autocompleta con RUC o CI"
                                   className="w-full px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                                 />
                               </div>
@@ -1486,7 +1557,7 @@ export function NuevaCobranzaModal({
                   </div>
                 </div>
 
-                {/* Footer fijo igual que NuevoClienteModal */}
+                {/* Footer fijo */}
                 <div className="px-4 sm:px-5 py-3 bg-white border-t border-slate-200 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 shrink-0 touch-none">
                   <button
                     type="button"

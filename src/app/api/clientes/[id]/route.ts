@@ -241,7 +241,7 @@ function detectarCambiosCliente(
   const camposTexto: Array<[keyof typeof anterior, string]> = [
     ["nombre", "Nombre"],
     ["tipoDocumento", "Tipo Documento"],
-    ["ci", "N° Documento (CI/DNI)"],
+    ["ci", "N° Documento (CI/DNI/RUC)"],
     ["ruc", "RUC"],
     ["codigoFacturacion", "Código Facturación"],
     ["telefono", "Teléfono"],
@@ -348,14 +348,16 @@ export async function PATCH(
     const ci =
       body?.ci !== undefined
         ? body.ci
-          ? String(body.ci).replace(/[^\d]/g, "").trim() || null
+          ? String(body.ci)
+              .replace(tipoDocumento === "RUC" ? /[^\d-]/g : /[^\d]/g, "")
+              .trim() || null
           : null
         : anterior.ci;
 
     const ruc =
       body?.ruc !== undefined ? normalizarRuc(body.ruc) : anterior.ruc;
 
-    // Validar que la CI/DNI no pertenezca a otro cliente distinto
+    // Validar que la CI/DNI/RUC no pertenezca a otro cliente distinto
     if (ci) {
       const duplicado = await prisma.cliente.findFirst({
         where: {
