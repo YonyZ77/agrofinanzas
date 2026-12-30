@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { exigirSesion } from "@/lib/session-server";
 import { registrarAuditoria, type AccionAuditoria } from "@/lib/auditoria";
 
+type TipoDocumento = "CI" | "RUC" | "DNI";
+
 function optStr(
   body: Record<string, unknown>,
   key: string,
@@ -12,6 +14,18 @@ function optStr(
   if (body[key] === null) return null;
   const trimmed = String(body[key]).trim();
   return trimmed ? trimmed : null;
+}
+
+function normalizarTipoDocumento(val: unknown): TipoDocumento {
+  const upper = String(val ?? "CI").trim().toUpperCase();
+  if (upper === "RUC" || upper === "DNI") return upper;
+  return "CI";
+}
+
+function normalizarRuc(val: unknown): string | null {
+  if (val === null || val === undefined) return null;
+  const limpio = String(val).replace(/[^\d-]/g, "").trim();
+  return limpio ? limpio : null;
 }
 
 function normalizarTelefonosExtra(raw: unknown): string[] {
@@ -123,7 +137,9 @@ function formatearGarantes(
 function detectarCambiosCliente(
   anterior: {
     nombre: string;
+    tipoDocumento: string;
     ci: string | null;
+    ruc: string | null;
     fechaNacimiento: Date | null;
     codigoFacturacion: string | null;
     telefono: string | null;
@@ -153,7 +169,9 @@ function detectarCambiosCliente(
   },
   actualizado: {
     nombre: string;
+    tipoDocumento: string;
     ci: string | null;
+    ruc: string | null;
     fechaNacimiento: Date | null;
     codigoFacturacion: string | null;
     telefono: string | null;
@@ -222,7 +240,9 @@ function detectarCambiosCliente(
 
   const camposTexto: Array<[keyof typeof anterior, string]> = [
     ["nombre", "Nombre"],
-    ["ci", "CI"],
+    ["tipoDocumento", "Tipo Documento"],
+    ["ci", "N° Documento (CI/DNI)"],
+    ["ruc", "RUC"],
     ["codigoFacturacion", "Código Facturación"],
     ["telefono", "Teléfono"],
     ["email", "Email"],
@@ -320,6 +340,11 @@ export async function PATCH(
       );
     }
 
+    const tipoDocumento =
+      body?.tipoDocumento !== undefined
+        ? normalizarTipoDocumento(body.tipoDocumento)
+        : normalizarTipoDocumento(anterior.tipoDocumento);
+
     const ci =
       body?.ci !== undefined
         ? body.ci
@@ -327,20 +352,43 @@ export async function PATCH(
           : null
         : anterior.ci;
 
-    // Validar que la CI no pertenezca a otro cliente distinto
+    const ruc =
+      body?.ruc !== undefined ? normalizarRuc(body.ruc) : anterior.ruc;
+
+    // Validar que la CI/DNI no pertenezca a otro cliente distinto
     if (ci) {
       const duplicado = await prisma.cliente.findFirst({
         where: {
           ci,
           id: { not: clienteId },
         },
-        select: { id: true, nombre: true },
+        select: { id: true, nombre: true, tipoDocumento: true },
       });
 
       if (duplicado) {
         return NextResponse.json(
           {
-            error: `La CI ${ci} ya está asignada a ${duplicado.nombre} (ID #${duplicado.id}).`,
+            error: `El documento ${duplicado.tipoDocumento || "CI"} ${ci} ya está asignado a ${duplicado.nombre} (ID #${duplicado.id}).`,
+          },
+          { status: 409 }
+        );
+      }
+    }
+
+    // Validar que el RUC no pertenezca a otro cliente distinto
+    if (ruc) {
+      const duplicadoRuc = await prisma.cliente.findFirst({
+        where: {
+          ruc,
+          id: { not: clienteId },
+        },
+        select: { id: true, nombre: true },
+      });
+
+      if (duplicadoRuc) {
+        return NextResponse.json(
+          {
+            error: `El RUC ${ruc} ya está asignado a ${duplicadoRuc.nombre} (ID #${duplicadoRuc.id}).`,
           },
           { status: 409 }
         );
@@ -399,7 +447,9 @@ export async function PATCH(
         where: { id: clienteId },
         data: {
           nombre,
+          tipoDocumento,
           ci,
+          ruc,
           fechaNacimiento,
           codigoFacturacion: optStr(
             body,
@@ -549,9 +599,9 @@ export async function DELETE(
         entidadId: clienteId,
         descripcion: `Cliente eliminado permanentemente: ${
           cliente?.nombre || `ID #${clienteId}`
-        } (CI: ${cliente?.ci || "Sin CI"}, ${
-          cobranzaIds.length
-        } operaciones borradas).`,
+        } (${cliente?.tipoDocumento || "CI"}: ${cliente?.ci || "Sin doc."}${
+          cliente?.ruc ? `, RUC: ${cliente.ruc}` : ""
+        }, ${cobranzaIds.length} operaciones borradas).`,
         detalle: {
           clienteEliminado: cliente,
         },

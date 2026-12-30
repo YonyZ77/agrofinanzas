@@ -42,7 +42,9 @@ interface TrabajoItem {
 interface ClienteEditable {
   id: number;
   nombre: string;
+  tipoDocumento?: string | null;
   ci: string | null;
+  ruc?: string | null;
   fechaNacimiento?: string | Date | null;
   codigoFacturacion?: string | null;
   telefono: string | null;
@@ -73,6 +75,11 @@ interface ClienteEditable {
   ciDorsoUrl: string | null;
   casaFotoUrl: string | null;
   activo: boolean;
+}
+
+function normalizarTipoDocumento(val?: string | null): "CI" | "RUC" | "DNI" {
+  if (val === "RUC" || val === "DNI") return val;
+  return "CI";
 }
 
 function formatearFechaInput(val?: string | Date | null): string {
@@ -164,7 +171,11 @@ export function EditarClienteModal({ cliente }: { cliente: ClienteEditable }) {
 
   const [abierto, setAbierto] = useState(false);
   const [nombre, setNombre] = useState(cliente.nombre);
+  const [tipoDocumento, setTipoDocumento] = useState<"CI" | "RUC" | "DNI">(() =>
+    normalizarTipoDocumento(cliente.tipoDocumento)
+  );
   const [ci, setCi] = useState(cliente.ci || "");
+  const [ruc, setRuc] = useState(cliente.ruc || "");
   const [fechaNacimiento, setFechaNacimiento] = useState(() =>
     formatearFechaInput(cliente.fechaNacimiento)
   );
@@ -247,7 +258,9 @@ export function EditarClienteModal({ cliente }: { cliente: ClienteEditable }) {
 
   const abrir = () => {
     setNombre(cliente.nombre);
+    setTipoDocumento(normalizarTipoDocumento(cliente.tipoDocumento));
     setCi(cliente.ci || "");
+    setRuc(cliente.ruc || "");
     setFechaNacimiento(formatearFechaInput(cliente.fechaNacimiento));
     setCodigoFacturacion(cliente.codigoFacturacion || "");
     setTelefono(cliente.telefono || "");
@@ -482,6 +495,7 @@ export function EditarClienteModal({ cliente }: { cliente: ClienteEditable }) {
     }
 
     const ciLimpio = ci.replace(/[^\d]/g, "").trim() || null;
+    const rucLimpio = ruc.replace(/[^\d-]/g, "").trim() || null;
     const telefonosExtraLimpios = telefonosExtra
       .map((t) => t.trim())
       .filter((t) => t.length > 0);
@@ -529,9 +543,11 @@ export function EditarClienteModal({ cliente }: { cliente: ClienteEditable }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           nombre: nombre.trim(),
+          tipoDocumento,
           ci: ciLimpio,
+          ruc: rucLimpio,
           fechaNacimiento: fechaNacimiento || null,
-          codigoFacturacion: codigoFacturacion.trim() || ciLimpio,
+          codigoFacturacion: codigoFacturacion.trim() || rucLimpio || ciLimpio,
           telefono: telefono.trim() || null,
           telefonosExtra: telefonosExtraLimpios,
           email: email.trim() || null,
@@ -701,17 +717,55 @@ export function EditarClienteModal({ cliente }: { cliente: ClienteEditable }) {
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
-                        <label className={labelClass}>Cédula (CI)</label>
+                        <label className={labelClass}>Tipo Documento</label>
+                        <select
+                          value={tipoDocumento}
+                          onChange={(e) =>
+                            setTipoDocumento(
+                              e.target.value as "CI" | "RUC" | "DNI"
+                            )
+                          }
+                          className={inputClass}
+                        >
+                          <option value="CI">CI (Paraguay)</option>
+                          <option value="RUC">RUC</option>
+                          <option value="DNI">DNI (Extranjero)</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className={labelClass}>
+                          {tipoDocumento === "DNI"
+                            ? "Número de DNI"
+                            : "Cédula (CI)"}
+                        </label>
                         <input
                           type="text"
                           inputMode="numeric"
                           value={ci}
                           onChange={(e) => setCi(e.target.value)}
-                          placeholder="Ej: 5061299"
+                          placeholder={
+                            tipoDocumento === "DNI"
+                              ? "Ej: 35123456"
+                              : "Ej: 5061299"
+                          }
                           className={inputClass}
                         />
                       </div>
 
+                      <div>
+                        <label className={labelClass}>RUC (Opcional)</label>
+                        <input
+                          type="text"
+                          value={ruc}
+                          onChange={(e) => setRuc(e.target.value)}
+                          placeholder="Ej: 5061299-4"
+                          className={inputClass}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className={labelClass}>
                           Fecha de Nacimiento
@@ -732,7 +786,7 @@ export function EditarClienteModal({ cliente }: { cliente: ClienteEditable }) {
                           type="text"
                           value={codigoFacturacion}
                           onChange={(e) => setCodigoFacturacion(e.target.value)}
-                          placeholder="Se autocompleta con CI"
+                          placeholder="Se autocompleta con RUC o CI"
                           className={inputClass}
                         />
                       </div>

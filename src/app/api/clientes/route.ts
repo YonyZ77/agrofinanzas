@@ -3,10 +3,24 @@ import { prisma } from "@/lib/prisma";
 import { exigirSesion } from "@/lib/session-server";
 import { registrarAuditoria } from "@/lib/auditoria";
 
+type TipoDocumento = "CI" | "RUC" | "DNI";
+
 function strOrNull(val: unknown): string | null {
   if (val === null || val === undefined) return null;
   const trimmed = String(val).trim();
   return trimmed ? trimmed : null;
+}
+
+function normalizarTipoDocumento(val: unknown): TipoDocumento {
+  const upper = String(val ?? "CI").trim().toUpperCase();
+  if (upper === "RUC" || upper === "DNI") return upper;
+  return "CI";
+}
+
+function normalizarRuc(val: unknown): string | null {
+  if (val === null || val === undefined) return null;
+  const limpio = String(val).replace(/[^\d-]/g, "").trim();
+  return limpio ? limpio : null;
 }
 
 function normalizarTelefonosExtra(raw: unknown): string[] {
@@ -68,6 +82,7 @@ export async function GET(req: NextRequest) {
             OR: [
               { nombre: { contains: q, mode: "insensitive" } },
               { ci: { contains: q, mode: "insensitive" } },
+              { ruc: { contains: q, mode: "insensitive" } },
               { codigoFacturacion: { contains: q, mode: "insensitive" } },
               { telefono: { contains: q, mode: "insensitive" } },
             ],
@@ -101,11 +116,14 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const nombre = String(body?.nombre ?? "").trim();
+    const tipoDocumento = normalizarTipoDocumento(body?.tipoDocumento);
     const ci = body?.ci
       ? String(body.ci).replace(/[^\d]/g, "").trim() || null
       : null;
+    const ruc = normalizarRuc(body?.ruc);
     const fechaNacimiento = fechaOrNull(body?.fechaNacimiento);
-    const codigoFacturacion = strOrNull(body?.codigoFacturacion) ?? ci;
+    const codigoFacturacion =
+      strOrNull(body?.codigoFacturacion) ?? ruc ?? ci;
     const telefono = strOrNull(body?.telefono);
     const telefonosExtra = normalizarTelefonosExtra(body?.telefonosExtra);
     const email = strOrNull(body?.email);
@@ -130,24 +148,44 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 1. Validar si ya existe un cliente con la misma CI
+    // 1. Validar duplicado por CI / DNI
     if (ci) {
       const existentePorCi = await prisma.cliente.findFirst({
         where: { ci },
-        select: { id: true, nombre: true, ci: true },
+        select: { id: true, nombre: true, ci: true, tipoDocumento: true },
       });
 
       if (existentePorCi) {
         return NextResponse.json(
           {
-            error: `Ya existe un cliente registrado con la CI ${ci}: ${existentePorCi.nombre} (ID #${existentePorCi.id}).`,
+            error: `Ya existe un cliente registrado con ${existentePorCi.tipoDocumento || "CI"} ${ci}: ${existentePorCi.nombre} (ID #${existentePorCi.id}).`,
             clienteId: existentePorCi.id,
           },
           { status: 409 }
         );
       }
-    } else {
-      // 2. Si no cargó CI, validar si ya existe exactamente el mismo nombre
+    }
+
+    // 2. Validar duplicado por RUC
+    if (ruc) {
+      const existentePorRuc = await prisma.cliente.findFirst({
+        where: { ruc },
+        select: { id: true, nombre: true, ruc: true },
+      });
+
+      if (existentePorRuc) {
+        return NextResponse.json(
+          {
+            error: `Ya existe un cliente registrado con el RUC ${ruc}: ${existentePorRuc.nombre} (ID #${existentePorRuc.id}).`,
+            clienteId: existentePorRuc.id,
+          },
+          { status: 409 }
+        );
+      }
+    }
+
+    // 3. Si no cargó ni CI ni RUC, validar si ya existe exactamente el mismo nombre
+    if (!ci && !ruc) {
       const existentePorNombre = await prisma.cliente.findFirst({
         where: {
           nombre: { equals: nombre, mode: "insensitive" },
@@ -158,7 +196,7 @@ export async function POST(req: NextRequest) {
       if (existentePorNombre) {
         return NextResponse.json(
           {
-            error: `Ya existe un cliente con el nombre "${existentePorNombre.nombre}" (ID #${existentePorNombre.id}). Si es otra persona, agrega su número de CI.`,
+            error: `Ya existe un cliente con el nombre "${existentePorNombre.nombre}" (ID #${existentePorNombre.id}). Si es otra persona, agrega su documento o RUC.`,
             clienteId: existentePorNombre.id,
           },
           { status: 409 }
@@ -192,7 +230,9 @@ export async function POST(req: NextRequest) {
       const nuevoCliente = await tx.cliente.create({
         data: {
           nombre,
+          tipoDocumento,
           ci,
+          ruc,
           fechaNacimiento,
           codigoFacturacion,
           telefono,
@@ -246,7 +286,7 @@ export async function POST(req: NextRequest) {
         accion: "CREAR_CLIENTE",
         entidad: "CLIENTE",
         entidadId: nuevoCliente.id,
-        descripcion: `Cliente registrado: ${nuevoCliente.nombre} (CI: ${nuevoCliente.ci || "Sin CI"}, ${tieneDocs} foto${tieneDocs === 1 ? "" : "s"}, ${garantes.length} garante${garantes.length === 1 ? "" : "s"}${docsGarantes > 0 ? `, ${docsGarantes} foto${docsGarantes === 1 ? "" : "s"} de garante` : ""}).`,
+        descripcion: `Cliente registrado: ${nuevoCliente.nombre} (${nuevoCliente.tipoDocumento}: ${nuevoCliente.ci || "Sin doc."}${nuevoCliente.ruc ? `, RUC: ${nuevoCliente.ruc}` : ""}, ${tieneDocs} foto${tieneDocs === 1 ? "" : "s"}, ${garantes.length} garante${garantes.length === 1 ? "" : "s"}${docsGarantes > 0 ? `, ${docsGarantes} foto${docsGarantes === 1 ? "" : "s"} de garante` : ""}).`,
         detalle: {
           clienteCreado: nuevoCliente,
         },
