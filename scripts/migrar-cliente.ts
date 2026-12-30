@@ -51,16 +51,6 @@ function normalizarNombre(raw?: string | null): string {
   return String(raw).replace(/\s+/g, " ").trim();
 }
 
-function normalizarClaveProducto(nombre: string): string {
-  return nombre
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9\s]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
 function esNumeroTelefonoPyOAr(valor: string): boolean {
   const limpio = valor.replace(/[\s\-().]/g, "");
   // Internacional explícito (+595 Paraguay, +54 Argentina, +1 EEUU, etc.)
@@ -129,6 +119,33 @@ function detectarDocumento(parte: string): {
   return null;
 }
 
+// Busca CI, RUC o DNI dentro de obs / descripcion del cliente
+function extraerDocumentoDeTexto(texto?: string | null): {
+  tipo: TipoDoc;
+  valor: string;
+} | null {
+  if (!texto) return null;
+  const str = String(texto);
+
+  // 1) RUC paraguayo explícito o con guion y DV (ej: 4567890-1, 80012345-6)
+  const rucMatch = str.match(/(?:ruc\s*[:\-]?\s*)?(\d{5,8}-\d)\b/i);
+  if (rucMatch) return { tipo: "RUC", valor: rucMatch[1] };
+
+  // 2) DNI explícito (ej: DNI 38.451.234 o DNI: 38451234)
+  const dniMatch = str.match(/dni\s*[:\-]?\s*(\d{1,2}\.?\d{3}\.?\d{3})\b/i);
+  if (dniMatch) {
+    return { tipo: "DNI", valor: dniMatch[1].replace(/[^\d]/g, "") };
+  }
+
+  // 3) CI explícita (ej: CI 5.061.299 o C.I.: 5061299)
+  const ciMatch = str.match(/c\.?\s*i\.?\s*[:\-]?\s*(\d{1,2}\.?\d{3}\.?\d{3}|\d{6,7})\b/i);
+  if (ciMatch) {
+    return { tipo: "CI", valor: ciMatch[1].replace(/[^\d]/g, "") };
+  }
+
+  return null;
+}
+
 function separarCiYTelefono(
   rawCelular?: string | null,
   rawTel?: string | null,
@@ -192,7 +209,6 @@ function separarCiYTelefono(
         telefonosLimpios.push(parte);
       }
     } else if (soloDigitos.length >= 8 && !telefonosLimpios.includes(parte)) {
-      // Cualquier otro formato largo se conserva como teléfono
       telefonosLimpios.push(parte);
     }
   }
@@ -221,7 +237,6 @@ function procesarObservacionYCosto(obs?: string | null): {
 
     if (match) {
       let rawNumStr = match[1];
-      // Corrige error de tipeo tipo "32.0000" -> "32000"
       const partesPunto = rawNumStr.split(".");
       if (partesPunto.length > 1 && partesPunto[partesPunto.length - 1].length === 4) {
         partesPunto[partesPunto.length - 1] = partesPunto[partesPunto.length - 1].slice(0, 3);
@@ -345,16 +360,6 @@ async function main() {
     cobranzas: any[];
   }> = [];
 
-  // Deduplicación de productos del catálogo
-  const productosMap = new Map<
-    string,
-    {
-      nombre: string;
-      precio: number;
-      costo: number | null;
-    }
-  >();
-
   const conteoPorModalidad = new Map<number, number>(
     MODALIDADES_LIMPIAS.map((m) => [m.id, 0])
   );
@@ -362,6 +367,7 @@ async function main() {
   let cisExtraidos = 0;
   let rucsExtraidos = 0;
   let dnisExtraidos = 0;
+  let docsDeObs = 0;
   let telefonosExtraidos = 0;
   let obsClientesPreservadas = 0;
   let cobrosConHoraPreservada = 0;
@@ -376,11 +382,34 @@ async function main() {
     const c = clientesRaw[i];
     const legacyId = i + 1;
 
-    const { ci, ruc, tipoDocumento, telefono } = separarCiYTelefono(
+    const obsCliente = String(c.obs || c.descripcion || "").trim();
+
+    let { ci, ruc, tipoDocumento, telefono } = separarCiYTelefono(
       c.celular,
       c.telefono,
       c.ci || c.documento || c.ruc
     );
+
+    // Si no tenía CI ni RUC, buscar dentro de obs / descripcion
+    if (!ci && !ruc && obsCliente) {
+      const docEnObs = extraerDocumentoDeTexto(obsCliente);
+      if (docEnObs) {
+        if (docEnObs.tipo === "RUC") {
+          ruc = docEnObs.valor;
+          ci = docEnObs.valor; // también se guarda en ci
+        } else {
+          ci = docEnObs.valor;
+        }
+        tipoDocumento = docEnObs.tipo;
+        docsDeObs++;
+      }
+    }
+
+    // Si sí vino RUC pero ci quedó vacío, copiarlo también a ci
+    if (!ci && ruc) {
+      ci = ruc;
+    }
+
     if (tipoDocumento === "RUC" || ruc) rucsExtraidos++;
     else if (tipoDocumento === "DNI") dnisExtraidos++;
     else if (ci) cisExtraidos++;
@@ -388,7 +417,6 @@ async function main() {
 
     // Preservar obs del cliente (referencias/negocios) concatenándola a direccion
     const domBase = String(c.dom || c.direccion || c.domicilio || "").trim();
-    const obsCliente = c.obs ? String(c.obs).trim() : "";
     if (obsCliente) obsClientesPreservadas++;
 
     const direccionFinal =
@@ -418,26 +446,6 @@ async function main() {
         creditosSinCosto++;
       }
 
-      // Acumular producto único
-      const nombreProducto = normalizarNombre(
-        cob.nombre || cob.concepto || cob.articulo || cob.descripcion || "Credito / Venta"
-      );
-      const claveProd = normalizarClaveProducto(nombreProducto);
-      if (claveProd && nombreProducto !== "Credito / Venta") {
-        const previo = productosMap.get(claveProd);
-        if (!previo) {
-          productosMap.set(claveProd, {
-            nombre: nombreProducto,
-            precio: precio > 0 ? precio : 0,
-            costo,
-          });
-        } else {
-          // Actualizar con el precio más reciente o costo si antes era null
-          if (precio > 0) previo.precio = precio;
-          if (costo !== null && previo.costo === null) previo.costo = costo;
-        }
-      }
-
       totalCobrosCount += cobrosRaw.length;
       for (const p of cobrosRaw) {
         if (p.fechaCobro && p.horaCobro) cobrosConHoraPreservada++;
@@ -464,8 +472,8 @@ async function main() {
   console.log(`CIs paraguayas:            ${cisExtraidos}`);
   console.log(`RUCs detectados:           ${rucsExtraidos}`);
   console.log(`DNIs detectados:           ${dnisExtraidos}`);
+  console.log(`Docs rescatados de obs:    ${docsDeObs}`);
   console.log(`Refs (obs cliente) unidas: ${obsClientesPreservadas}`);
-  console.log(`Productos unicos catalogo: ${productosMap.size}`);
   console.log(`Creditos / Ventas:         ${totalCobranzasCount}`);
   console.log(`Costos reales (de obs):    ${costosRealesObs}`);
   console.log(`Creditos sin costo (null): ${creditosSinCosto}`);
@@ -498,40 +506,16 @@ async function main() {
   fs.writeFileSync(snapshotPath, JSON.stringify(clientesPrevios, null, 2), "utf-8");
   console.log(`\n[RESPALDO] Copia previa guardada en:\n  ${snapshotPath}`);
 
-  // Limpiar tablas y cargar nuevos datos
+  // Limpiar tablas y cargar nuevos datos (no toca la tabla Producto)
   console.log("\nLimpiando registros anteriores en Supabase...");
   await prisma.cobro.deleteMany();
   await prisma.cobranza.deleteMany();
-  await prisma.producto.deleteMany();
   await prisma.cliente.deleteMany();
   await prisma.modalidadPago.deleteMany();
 
   await prisma.modalidadPago.createMany({
     data: [...MODALIDADES_LIMPIAS],
   });
-
-  // Crear catálogo de productos sin duplicados
-  const productosData = Array.from(productosMap.values()).map((p) => ({
-    nombre: p.nombre,
-    precio: p.precio,
-    costo: p.costo,
-    costoInstalacion: 0,
-    costoFlete: 0,
-    stock: 0,
-    activo: true,
-  }));
-
-  if (productosData.length > 0) {
-    await prisma.producto.createMany({ data: productosData });
-  }
-
-  const dbProductos = await prisma.producto.findMany({
-    select: { id: true, nombre: true },
-  });
-  const productoIdMap = new Map<string, number>();
-  for (const dp of dbProductos) {
-    productoIdMap.set(normalizarClaveProducto(dp.nombre), dp.id);
-  }
 
   await prisma.cliente.createMany({
     data: clientesLimpios.map(({ cobranzas: _c, ruc: _r, tipoDocumento: _t, ...rest }) => ({
@@ -580,14 +564,11 @@ async function main() {
       const nombreProducto = normalizarNombre(
         cob.nombre || cob.concepto || cob.articulo || cob.descripcion || "Credito / Venta"
       );
-      const productoId =
-        productoIdMap.get(normalizarClaveProducto(nombreProducto)) ?? null;
 
       cobranzasData.push({
         legacyId: legacyCobId,
         clienteId: dbClienteId,
         modalidadPagoId,
-        productoId,
         concepto: nombreProducto,
         precio,
         costo,

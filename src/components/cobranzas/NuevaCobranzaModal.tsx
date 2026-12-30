@@ -561,7 +561,7 @@ export function NuevaCobranzaModal({
           telefono: nuevoTelefono.trim() || null,
           email: nuevoEmail.trim() || null,
           departamento: nuevoDepartamento.trim() || null,
-          ciudad: nuevoCiudad.trim() || null,
+          ciudad: nuevaCiudad.trim() || null,
           barrio: nuevoBarrio.trim() || null,
           direccion: nuevaDireccion.trim() || null,
           mapsUrl: nuevoMapsUrl.trim() || null,
