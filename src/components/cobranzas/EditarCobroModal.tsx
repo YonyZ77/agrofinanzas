@@ -12,6 +12,7 @@ export interface CobroEditable {
   monto: number;
   cargoExtra: number;
   fechaCobro: string | Date;
+  cobrador?: string | null;
   observacion: string | null;
 }
 
@@ -41,12 +42,14 @@ export function EditarCobroModal({
   const [fechaCobro, setFechaCobro] = useState(() =>
     toInputDate(cobro.fechaCobro)
   );
+  const [cobrador, setCobrador] = useState(cobro.cobrador || "");
   const [observacion, setObservacion] = useState(cobro.observacion || "");
 
   const abrirModal = () => {
     setMonto(String(cobro.monto));
     setCargoExtra(String(cobro.cargoExtra || 0));
     setFechaCobro(toInputDate(cobro.fechaCobro));
+    setCobrador(cobro.cobrador || "");
     setObservacion(cobro.observacion || "");
     setAbierto(true);
   };
@@ -69,6 +72,7 @@ export function EditarCobroModal({
           monto: montoNum,
           cargoExtra: parsearMilesInput(cargoExtra),
           fechaCobro,
+          cobrador: cobrador.trim() || null,
           observacion: observacion.trim() || null,
         }),
       });
@@ -87,7 +91,7 @@ export function EditarCobroModal({
       } else {
         toast.success(
           "Pago actualizado",
-          "El monto se corrigio y quedo registrado en Auditoria."
+          "El pago se corrigio y quedo registrado en Auditoria."
         );
       }
 
@@ -171,17 +175,32 @@ export function EditarCobroModal({
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Observacion
-                </label>
-                <input
-                  type="text"
-                  value={observacion}
-                  onChange={(e) => setObservacion(e.target.value)}
-                  placeholder="Ej. Pago parcial, transferencia..."
-                  className="w-full px-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Cobrado por
+                  </label>
+                  <input
+                    type="text"
+                    value={cobrador}
+                    onChange={(e) => setCobrador(e.target.value)}
+                    placeholder="Ej. David Ibarra..."
+                    className="w-full px-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Observacion / Comentario
+                  </label>
+                  <input
+                    type="text"
+                    value={observacion}
+                    onChange={(e) => setObservacion(e.target.value)}
+                    placeholder="Ej. Pago parcial, transferencia..."
+                    className="w-full px-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                  />
+                </div>
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">

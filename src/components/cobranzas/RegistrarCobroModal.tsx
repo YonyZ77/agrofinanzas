@@ -8,6 +8,7 @@ import {
   X,
   Calendar,
   FileText,
+  UserCheck,
   CheckCircle2,
   Sparkles,
 } from "lucide-react";
@@ -45,7 +46,7 @@ export function RegistrarCobroModal({
   triggerVariant = "table",
 }: RegistrarCobroModalProps) {
   const router = useRouter();
-  const { toast, confirm } = useUI();
+  const { toast } = useUI();
 
   const hoyIso = hoyIsoParaguay();
   const montoInicial = Math.min(saldoPendiente, Math.max(1, cuotaSugerida));
@@ -55,6 +56,7 @@ export function RegistrarCobroModal({
   const [monto, setMonto] = useState<string>(String(montoInicial));
   const [cargoExtra, setCargoExtra] = useState<string>("0");
   const [fechaCobro, setFechaCobro] = useState<string>(hoyIso);
+  const [cobrador, setCobrador] = useState<string>("");
   const [observacion, setObservacion] = useState<string>("");
   const [guardando, setGuardando] = useState(false);
   const [ticketCobro, setTicketCobro] = useState<DatosTicket | null>(null);
@@ -67,6 +69,7 @@ export function RegistrarCobroModal({
     setMonto(String(Math.min(saldoPendiente, Math.max(1, cuotaSugerida))));
     setCargoExtra("0");
     setFechaCobro(hoyIsoParaguay());
+    setCobrador("");
     setObservacion("");
     setAbierto(true);
   };
@@ -88,16 +91,11 @@ export function RegistrarCobroModal({
     }
 
     if (montoNum > saldoPendiente) {
-      const continuarExceso = await confirm({
-        title: "El monto supera el saldo pendiente",
-        message: `Vas a registrar ${gs(montoNum)} sobre un saldo de ${gs(
-          saldoPendiente
-        )}. Deseas continuar igualmente?`,
-        confirmText: "Si, registrar cobro",
-        cancelText: "Corregir monto",
-        variant: "warning",
-      });
-      if (!continuarExceso) return;
+      toast.warning(
+        "El monto supera el saldo pendiente",
+        `El máximo permitido para esta deuda es ${gs(saldoPendiente)}.`
+      );
+      return;
     }
 
     setGuardando(true);
@@ -109,6 +107,7 @@ export function RegistrarCobroModal({
           monto: montoNum,
           cargoExtra: cargoNum,
           fechaCobro,
+          cobrador: cobrador.trim() || null,
           observacion: observacion.trim() || null,
         }),
       });
@@ -272,19 +271,37 @@ export function RegistrarCobroModal({
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                    Nota / Comprobante (Opcional)
-                  </label>
-                  <div className="relative">
-                    <FileText className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
-                    <input
-                      type="text"
-                      value={observacion}
-                      onChange={(e) => setObservacion(e.target.value)}
-                      placeholder="Ej: Transferencia, Recibo #045..."
-                      className="w-full pl-9 pr-3 py-2.5 text-sm sm:text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                    />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                      Cobrado por
+                    </label>
+                    <div className="relative">
+                      <UserCheck className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={cobrador}
+                        onChange={(e) => setCobrador(e.target.value)}
+                        placeholder="Usuario actual si queda vacío"
+                        className="w-full pl-9 pr-3 py-2.5 text-sm sm:text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                      Comentario / Nota
+                    </label>
+                    <div className="relative">
+                      <FileText className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={observacion}
+                        onChange={(e) => setObservacion(e.target.value)}
+                        placeholder="Ej: Transferencia, Recibo #045..."
+                        className="w-full pl-9 pr-3 py-2.5 text-sm sm:text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      />
+                    </div>
                   </div>
                 </div>
 

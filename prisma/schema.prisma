@@ -20,9 +20,11 @@ model Cliente {
   id                  Int        @id @default(autoincrement())
   legacyId            Int?       @unique
   nombre              String
-  ci                  String?
+  tipoDocumento       String     @default("CI") // "CI" | "RUC" | "DNI"
+  ci                  String?    // Número principal (CI o DNI)
+  ruc                 String?    // Opcional: RUC con DV (ej: 4567890-1)
   fechaNacimiento     DateTime?
-  codigoFacturacion   String?    // Nuevo: si queda vacío, podés usar el CI sin puntos
+  codigoFacturacion   String?    // Nuevo: si queda vacío, podés usar el CI/RUC sin puntos
   telefono            String?
   telefonosExtra      String[]   @default([]) // Nuevo: teléfonos adicionales opcionales
   email               String?    // Nuevo
@@ -49,6 +51,7 @@ model Cliente {
 
   @@index([activo, nombre])
   @@index([ci])
+  @@index([ruc])
 }
 
 model Garante {
@@ -66,6 +69,27 @@ model Garante {
   @@index([clienteId])
 }
 
+model Producto {
+  id               Int        @id @default(autoincrement())
+  codigo           String?    @unique // SKU o código interno opcional
+  nombre           String
+  categoria        String?    // Ej: Electrónica, Muebles, Electrodomésticos
+  proveedor        String?    // Ej: Laser Import
+  descripcion      String?
+  costo            Int?
+  costoInstalacion Int        @default(0)
+  costoFlete       Int        @default(0)
+  precio           Int        // Precio de venta sugerido
+  stock            Int        @default(0)
+  activo           Boolean    @default(true)
+  creadoEn         DateTime   @default(now())
+  actualizado      DateTime   @updatedAt
+  cobranzas        Cobranza[]
+
+  @@index([activo, nombre])
+  @@index([categoria])
+}
+
 model Cobranza {
   id                 Int                  @id @default(autoincrement())
   legacyId           Int?                 @unique
@@ -73,6 +97,8 @@ model Cobranza {
   cliente            Cliente              @relation(fields: [clienteId], references: [id], onDelete: Cascade)
   modalidadPagoId    Int
   modalidadPago      ModalidadPago        @relation(fields: [modalidadPagoId], references: [id])
+  productoId         Int?
+  producto           Producto?            @relation(fields: [productoId], references: [id], onDelete: SetNull)
   categoria          String?              // Nuevo (opcional): Crédito, Electrónica, Muebles, Electrodomésticos
   concepto           String               // Producto (ej: Lavarropas Midas... (Cambio de Producto))
   proveedor          String?              // Nuevo: ej. Laser Import
@@ -94,6 +120,7 @@ model Cobranza {
   historialModalidad HistorialModalidad[]
 
   @@index([clienteId])
+  @@index([productoId])
   @@index([estado, fechaCompra(sort: Desc)])
   @@index([categoria])
 }
@@ -109,7 +136,8 @@ model Cobro {
   fechaRegistro DateTime @default(now())
   latitud       Float?
   longitud      Float?
-  observacion   String?
+  cobrador      String?  // Persona que realizó el cobro
+  observacion   String?  // Comentario opcional del cobro
 
   @@index([cobranzaId])
   @@index([fechaCobro(sort: Desc)])

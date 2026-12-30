@@ -33,8 +33,15 @@ export async function POST(
       return NextResponse.json({ error: firstError }, { status: 400 });
     }
 
-    const { monto, cargoExtra, observacion, fechaCobro: fechaCobroRaw } =
-      parsed.data;
+    const {
+      monto,
+      cargoExtra,
+      cobrador: cobradorInput,
+      observacion,
+      fechaCobro: fechaCobroRaw,
+    } = parsed.data;
+
+    const cobrador = cobradorInput ?? sesion.usuario;
 
     const fechaCobro = fechaCobroRaw
       ? new Date(`${fechaCobroRaw}T12:00:00.000Z`)
@@ -82,6 +89,7 @@ export async function POST(
           monto,
           cargoExtra,
           fechaCobro,
+          cobrador,
           observacion,
         },
       });
@@ -107,13 +115,15 @@ export async function POST(
         accion: "REGISTRAR_COBRO",
         entidad: "COBRO",
         entidadId: cobro.id,
-        descripcion: `Cobro de Gs. ${monto.toLocaleString("es-PY")} registrado a ${cobranza.cliente.nombre} (${cobranza.concepto}). Saldo restante: Gs. ${saldoRestante.toLocaleString("es-PY")}.`,
+        descripcion: `Cobro de Gs. ${monto.toLocaleString("es-PY")} registrado a ${cobranza.cliente.nombre} (${cobranza.concepto}) por ${cobrador}. Saldo restante: Gs. ${saldoRestante.toLocaleString("es-PY")}.`,
         detalle: {
           cobranzaId,
           clienteNombre: cobranza.cliente.nombre,
           concepto: cobranza.concepto,
           montoAbonado: monto,
           cargoExtra,
+          cobrador,
+          observacion,
           saldoRestante,
         },
         req,
@@ -139,8 +149,8 @@ export async function POST(
         );
       }
       if (error.message === "SOBREPAGO") {
-        const saldo = (error as Error & { saldoDisponible?: number })
-          .saldoDisponible ?? 0;
+        const saldo =
+          (error as Error & { saldoDisponible?: number }).saldoDisponible ?? 0;
         return NextResponse.json(
           {
             error: `El monto supera el saldo pendiente (Gs. ${saldo.toLocaleString("es-PY")}).`,

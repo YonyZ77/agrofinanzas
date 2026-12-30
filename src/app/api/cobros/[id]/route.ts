@@ -37,6 +37,7 @@ export async function PATCH(
     const { monto, cargoExtra: cargoExtraInput, fechaCobro: fechaCobroRaw } =
       parsed.data;
     const tieneCargoExtra = body?.cargoExtra !== undefined;
+    const tieneCobrador = body?.cobrador !== undefined;
     const tieneObservacion = body?.observacion !== undefined;
 
     const resultado = await prisma.$transaction(async (tx) => {
@@ -59,11 +60,11 @@ export async function PATCH(
       const cargoExtra = tieneCargoExtra ? cargoExtraInput : actual.cargoExtra;
       const fechaCobro =
         parseFechaMediodiaUtc(fechaCobroRaw) ?? actual.fechaCobro;
+      const cobrador = tieneCobrador ? parsed.data.cobrador : actual.cobrador;
       const observacion = tieneObservacion
         ? parsed.data.observacion
         : actual.observacion;
 
-      // Recalcular el total pagado de la cobranza con el nuevo monto y bloquear sobrepago
       const otrosCobrosTotal = actual.cobranza.cobros
         .filter((c) => c.id !== cobroId)
         .reduce((acc, c) => acc + c.monto, 0);
@@ -94,7 +95,12 @@ export async function PATCH(
       if (fechaAntIso !== fechaNuevaIso) {
         cambios.push(`Fecha: ${fechaAntIso} -> ${fechaNuevaIso}`);
       }
-      if ((actual.observacion ?? null) !== observacion) {
+      if ((actual.cobrador ?? null) !== (cobrador ?? null)) {
+        cambios.push(
+          `Cobrador: ${actual.cobrador || "(vacío)"} -> ${cobrador || "(vacío)"}`
+        );
+      }
+      if ((actual.observacion ?? null) !== (observacion ?? null)) {
         cambios.push("Observacion actualizada");
       }
 
@@ -116,6 +122,7 @@ export async function PATCH(
           monto,
           cargoExtra,
           fechaCobro,
+          cobrador,
           observacion,
         },
       });
@@ -143,12 +150,14 @@ export async function PATCH(
             monto: actual.monto,
             cargoExtra: actual.cargoExtra,
             fechaCobro: fechaAntIso,
+            cobrador: actual.cobrador,
             observacion: actual.observacion,
           },
           despues: {
             monto,
             cargoExtra,
             fechaCobro: fechaNuevaIso,
+            cobrador,
             observacion,
           },
           nuevoSaldoRestante,

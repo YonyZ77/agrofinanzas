@@ -790,6 +790,7 @@ export default async function ClienteDetallePage({
                             <tr className="border-b border-slate-200 bg-slate-50 text-slate-500 uppercase">
                               <th className="py-2 px-3">Fecha</th>
                               <th className="py-2 px-3">Observacion</th>
+                              <th className="py-2 px-3">Cobrado por</th>
                               <th className="py-2 px-3 text-right">
                                 Cargo Extra
                               </th>
@@ -810,6 +811,16 @@ export default async function ClienteDetallePage({
                                 <td className="py-2 px-3 text-slate-500">
                                   {pago.observacion || "-"}
                                 </td>
+                                <td className="py-2 px-3 text-slate-600 whitespace-nowrap">
+                                  {pago.cobrador ? (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 text-[#09359A] border border-blue-200/70 font-medium">
+                                      <UserCheck className="w-3 h-3" />
+                                      {pago.cobrador}
+                                    </span>
+                                  ) : (
+                                    <span className="text-slate-400">-</span>
+                                  )}
+                                </td>
                                 <td className="py-2 px-3 text-right text-slate-500">
                                   {pago.cargoExtra > 0
                                     ? formatGuaranies(pago.cargoExtra)
@@ -827,6 +838,7 @@ export default async function ClienteDetallePage({
                                       monto: pago.monto,
                                       cargoExtra: pago.cargoExtra,
                                       fechaCobro: pago.fechaCobro,
+                                      cobrador: pago.cobrador,
                                       observacion: pago.observacion,
                                     }}
                                   />

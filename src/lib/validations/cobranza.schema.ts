@@ -47,6 +47,14 @@ export const crearCobranzaSchema = z
         }
         return Number(val);
       }),
+    productoId: z
+      .union([z.coerce.number().int().positive(), z.literal(""), z.null(), z.undefined()])
+      .transform((val) => {
+        if (val === "" || val === null || val === undefined || Number.isNaN(val)) {
+          return null;
+        }
+        return Number(val);
+      }),
     categoria: optionalStrOrNull,
     concepto: z
       .string()
@@ -87,6 +95,7 @@ export const registrarCobroSchema = z.object({
     .positive("El monto debe ser mayor a Gs. 0"),
   cargoExtra: optionalIntOrZero,
   fechaCobro: z.string().optional().nullable(),
+  cobrador: optionalStrOrNull,
   observacion: optionalStrOrNull,
 });
 
