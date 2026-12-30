@@ -38,40 +38,40 @@ export async function POST(
     const body = await req.json().catch(() => ({}));
     const motivo = String(body?.motivo ?? "").trim();
 
-    const registro = await prisma.auditoria.findUnique({
-      where: { id: auditoriaId },
-    });
+    const resultado = await prisma.$transaction(async (tx) => {
+      const registro = await tx.auditoria.findUnique({
+        where: { id: auditoriaId },
+      });
 
-    if (!registro) {
-      return NextResponse.json(
-        { error: "Registro de auditoria no encontrado." },
-        { status: 404 }
-      );
-    }
-
-    const detalleActual =
-      registro.detalleJson && typeof registro.detalleJson === "object"
-        ? (registro.detalleJson as Record<string, any>)
-        : {};
-
-    if (detalleActual.revertido) {
-      return NextResponse.json(
-        { error: "Este movimiento ya fue revertido anteriormente." },
-        { status: 400 }
-      );
-    }
-
-    // CASO 1: REVERTIR UN COBRO REGISTRADO
-    if (registro.accion === "REGISTRAR_COBRO") {
-      const cobroId = registro.entidadId;
-      if (!cobroId) {
-        return NextResponse.json(
-          { error: "El registro no tiene un ID de cobro asociado." },
-          { status: 400 }
-        );
+      if (!registro) {
+        return {
+          error: "Registro de auditoria no encontrado.",
+          status: 404 as const,
+        };
       }
 
-      await prisma.$transaction(async (tx) => {
+      const detalleActual =
+        registro.detalleJson && typeof registro.detalleJson === "object"
+          ? (registro.detalleJson as Record<string, unknown>)
+          : {};
+
+      if (detalleActual.revertido) {
+        return {
+          error: "Este movimiento ya fue revertido anteriormente.",
+          status: 400 as const,
+        };
+      }
+
+      // CASO 1: REVERTIR UN COBRO REGISTRADO
+      if (registro.accion === "REGISTRAR_COBRO") {
+        const cobroId = registro.entidadId;
+        if (!cobroId) {
+          return {
+            error: "El registro no tiene un ID de cobro asociado.",
+            status: 400 as const,
+          };
+        }
+
         const cobro = await tx.cobro.findUnique({
           where: { id: cobroId },
           include: {
@@ -85,7 +85,10 @@ export async function POST(
         });
 
         if (!cobro) {
-          throw new Error("COBRO_NO_EXISTE");
+          return {
+            error: "El cobro ya no existe o fue eliminado previamente.",
+            status: 404 as const,
+          };
         }
 
         await tx.cobro.delete({
@@ -96,7 +99,10 @@ export async function POST(
           .filter((c) => c.id !== cobroId)
           .reduce((acc, c) => acc + c.monto, 0);
 
-        const nuevoSaldo = Math.max(0, cobro.cobranza.precio - pagadoSinEsteCobro);
+        const nuevoSaldo = Math.max(
+          0,
+          cobro.cobranza.precio - pagadoSinEsteCobro
+        );
 
         if (nuevoSaldo > 0 && cobro.cobranza.estado === "PAGADO") {
           await tx.cobranza.update({
@@ -139,27 +145,26 @@ export async function POST(
           req,
           tx,
         });
-      });
 
-      return NextResponse.json({
-        ok: true,
-        mensaje: "Cobro anulado y saldo restaurado correctamente.",
-      });
-    }
-
-    // CASO 2: REVERTIR UN DESCUENTO APLICADO
-    if (registro.accion === "APLICAR_DESCUENTO") {
-      const cobranzaId = registro.entidadId;
-      const descuentoAplicado = Number(detalleActual.descuentoAplicado ?? 0);
-
-      if (!cobranzaId || descuentoAplicado <= 0) {
-        return NextResponse.json(
-          { error: "Datos insuficientes en el registro para revertir el descuento." },
-          { status: 400 }
-        );
+        return {
+          ok: true as const,
+          mensaje: "Cobro anulado y saldo restaurado correctamente.",
+        };
       }
 
-      await prisma.$transaction(async (tx) => {
+      // CASO 2: REVERTIR UN DESCUENTO APLICADO
+      if (registro.accion === "APLICAR_DESCUENTO") {
+        const cobranzaId = registro.entidadId;
+        const descuentoAplicado = Number(detalleActual.descuentoAplicado ?? 0);
+
+        if (!cobranzaId || descuentoAplicado <= 0) {
+          return {
+            error:
+              "Datos insuficientes en el registro para revertir el descuento.",
+            status: 400 as const,
+          };
+        }
+
         const cobranza = await tx.cobranza.findUnique({
           where: { id: cobranzaId },
           include: {
@@ -169,12 +174,19 @@ export async function POST(
         });
 
         if (!cobranza) {
-          throw new Error("COBRANZA_NO_EXISTE");
+          return {
+            error: "La venta o credito asociado ya no existe.",
+            status: 404 as const,
+          };
         }
 
-        const totalPagado = cobranza.cobros.reduce((acc, c) => acc + c.monto, 0);
+        const totalPagado = cobranza.cobros.reduce(
+          (acc, c) => acc + c.monto,
+          0
+        );
         const precioRestaurado = cobranza.precio + descuentoAplicado;
-        const nuevoEstado = precioRestaurado <= totalPagado ? "PAGADO" : "ACTIVO";
+        const nuevoEstado =
+          precioRestaurado <= totalPagado ? "PAGADO" : "ACTIVO";
 
         const fechaHoy = new Date().toLocaleDateString("es-PY", {
           timeZone: "America/Asuncion",
@@ -234,31 +246,28 @@ export async function POST(
           req,
           tx,
         });
-      });
 
-      return NextResponse.json({
-        ok: true,
-        mensaje: "Descuento revertido y total de la deuda restaurado.",
-      });
-    }
+        return {
+          ok: true as const,
+          mensaje: "Descuento revertido y total de la deuda restaurado.",
+        };
+      }
 
-    return NextResponse.json(
-      { error: "Este tipo de movimiento no admite reversion automatica." },
-      { status: 400 }
-    );
-  } catch (error: any) {
-    if (error?.message === "COBRO_NO_EXISTE") {
+      return {
+        error: "Este tipo de movimiento no admite reversion automatica.",
+        status: 400 as const,
+      };
+    });
+
+    if ("error" in resultado) {
       return NextResponse.json(
-        { error: "El cobro ya no existe o fue eliminado previamente." },
-        { status: 404 }
+        { error: resultado.error },
+        { status: resultado.status }
       );
     }
-    if (error?.message === "COBRANZA_NO_EXISTE") {
-      return NextResponse.json(
-        { error: "La venta o credito asociado ya no existe." },
-        { status: 404 }
-      );
-    }
+
+    return NextResponse.json(resultado);
+  } catch (error) {
     console.error("Error revirtiendo movimiento:", error);
     return NextResponse.json(
       { error: "No se pudo revertir el movimiento." },

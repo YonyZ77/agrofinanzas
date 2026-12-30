@@ -3,14 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { exigirSesion } from "@/lib/session-server";
 import { registrarAuditoria } from "@/lib/auditoria";
 import { registrarCobroSchema } from "@/lib/validations/cobranza.schema";
-
-function parseFechaMediodiaUtc(fechaStr?: string | null): Date | null {
-  if (!fechaStr) return null;
-  const limpia = String(fechaStr).trim().slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(limpia)) return null;
-  const parsed = new Date(`${limpia}T12:00:00.000Z`);
-  return Number.isNaN(parsed.getTime()) ? null : parsed;
-}
+import { hoyIsoParaguay, parseFechaMediodiaUtc } from "@/lib/formatters";
 
 export async function PATCH(
   req: NextRequest,
@@ -74,7 +67,10 @@ export async function PATCH(
       const otrosCobrosTotal = actual.cobranza.cobros
         .filter((c) => c.id !== cobroId)
         .reduce((acc, c) => acc + c.monto, 0);
-      const maxPermitido = Math.max(0, actual.cobranza.precio - otrosCobrosTotal);
+      const maxPermitido = Math.max(
+        0,
+        actual.cobranza.precio - otrosCobrosTotal
+      );
 
       if (monto > maxPermitido) {
         const err = new Error("SOBREPAGO") as Error & { maxPermitido?: number };
@@ -93,8 +89,8 @@ export async function PATCH(
           `Cargo extra: Gs. ${actual.cargoExtra.toLocaleString("es-PY")} -> Gs. ${cargoExtra.toLocaleString("es-PY")}`
         );
       }
-      const fechaAntIso = actual.fechaCobro.toISOString().slice(0, 10);
-      const fechaNuevaIso = fechaCobro.toISOString().slice(0, 10);
+      const fechaAntIso = hoyIsoParaguay(actual.fechaCobro);
+      const fechaNuevaIso = hoyIsoParaguay(fechaCobro);
       if (fechaAntIso !== fechaNuevaIso) {
         cambios.push(`Fecha: ${fechaAntIso} -> ${fechaNuevaIso}`);
       }
