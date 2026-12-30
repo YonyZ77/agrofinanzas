@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   Users,
   Wallet,
+  Package,
   CalendarClock,
   BarChart3,
   ShieldCheck,
@@ -30,6 +31,11 @@ const navItems = [
     icon: Wallet,
   },
   {
+    href: "/productos",
+    label: "Productos",
+    icon: Package,
+  },
+  {
     href: "/calendario",
     label: "Agenda",
     icon: CalendarClock,
@@ -46,7 +52,14 @@ const navItems = [
   },
 ];
 
-const mobileBottomItems = navItems.slice(0, 5);
+// En la barra inferior móvil dejamos las 5 pestañas principales
+const mobileBottomItems = [
+  navItems[0], // Inicio
+  navItems[1], // Clientes
+  navItems[2], // Cobranzas
+  navItems[4], // Agenda
+  navItems[5], // Reportes
+];
 
 export function Sidebar() {
   const pathname = usePathname();
@@ -55,6 +68,7 @@ export function Sidebar() {
     return null;
   }
 
+  const productosActivo = pathname.startsWith("/productos");
   const auditoriaActiva = pathname.startsWith("/auditoria");
 
   const manejarSalidaAuditoria = (destinoHref: string) => {
@@ -145,6 +159,20 @@ export function Sidebar() {
         </Link>
 
         <div className="flex items-center gap-2 shrink-0">
+          <Link
+            href="/productos"
+            onClick={() => manejarSalidaAuditoria("/productos")}
+            aria-label="Catálogo de Productos"
+            title="Productos"
+            className={`p-2 rounded-xl border transition-colors ${
+              productosActivo
+                ? "bg-[#47B527] text-[#003B73] border-[#47B527]"
+                : "bg-white/10 text-[#47B527] border-white/15 hover:bg-white/20"
+            }`}
+          >
+            <Package className="w-4 h-4" />
+          </Link>
+
           <Link
             href="/auditoria"
             aria-label="Registro de Auditoria"

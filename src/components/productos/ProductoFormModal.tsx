@@ -1,0 +1,475 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
+import { useRouter } from "next/navigation";
+import {
+  Plus,
+  Pencil,
+  X,
+  Save,
+  Loader2,
+  Package,
+  Tag,
+  Truck,
+  Barcode,
+} from "lucide-react";
+import { useUI } from "@/components/ui/UIProvider";
+import { InputGuaranies } from "@/components/ui/InputGuaranies";
+import { formatGuaranies, parsearMilesInput } from "@/lib/formatters";
+
+export interface ProductoItem {
+  id: number;
+  codigo: string | null;
+  nombre: string;
+  categoria: string | null;
+  proveedor: string | null;
+  descripcion: string | null;
+  costo: number | null;
+  costoInstalacion: number;
+  costoFlete: number;
+  precio: number;
+  stock: number;
+  activo: boolean;
+  _count?: {
+    cobranzas: number;
+  };
+}
+
+interface ProductoFormModalProps {
+  modo: "crear" | "editar";
+  producto?: ProductoItem;
+  categoriasSugeridas?: string[];
+  onSuccess?: (producto: ProductoItem) => void;
+}
+
+export function ProductoFormModal({
+  modo,
+  producto,
+  categoriasSugeridas = [],
+  onSuccess,
+}: ProductoFormModalProps) {
+  const router = useRouter();
+  const { toast } = useUI();
+
+  const [mounted, setMounted] = useState(false);
+  const [abierto, setAbierto] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+
+  const [codigo, setCodigo] = useState("");
+  const [nombre, setNombre] = useState("");
+  const [categoria, setCategoria] = useState("");
+  const [proveedor, setProveedor] = useState("");
+  const [descripcion, setDescripcion] = useState("");
+  const [costo, setCosto] = useState("");
+  const [costoInstalacion, setCostoInstalacion] = useState("0");
+  const [costoFlete, setCostoFlete] = useState("0");
+  const [precio, setPrecio] = useState("");
+  const [stock, setStock] = useState("0");
+  const [activo, setActivo] = useState(true);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const cargarEstadoInicial = () => {
+    if (modo === "editar" && producto) {
+      setCodigo(producto.codigo ?? "");
+      setNombre(producto.nombre);
+      setCategoria(producto.categoria ?? "");
+      setProveedor(producto.proveedor ?? "");
+      setDescripcion(producto.descripcion ?? "");
+      setCosto(producto.costo !== null ? String(producto.costo) : "");
+      setCostoInstalacion(String(producto.costoInstalacion ?? 0));
+      setCostoFlete(String(producto.costoFlete ?? 0));
+      setPrecio(String(producto.precio));
+      setStock(String(producto.stock ?? 0));
+      setActivo(producto.activo);
+    } else {
+      setCodigo("");
+      setNombre("");
+      setCategoria("");
+      setProveedor("");
+      setDescripcion("");
+      setCosto("");
+      setCostoInstalacion("0");
+      setCostoFlete("0");
+      setPrecio("");
+      setStock("0");
+      setActivo(true);
+    }
+  };
+
+  const abrirModal = () => {
+    cargarEstadoInicial();
+    setAbierto(true);
+  };
+
+  const costoNum = costo.trim() !== "" ? parsearMilesInput(costo) : null;
+  const instNum = parsearMilesInput(costoInstalacion);
+  const fleteNum = parsearMilesInput(costoFlete);
+  const precioNum = parsearMilesInput(precio);
+  const costoTotalCalculado =
+    costoNum !== null ? costoNum + instNum + fleteNum : null;
+  const gananciaEstimada =
+    costoTotalCalculado !== null && precioNum > 0
+      ? precioNum - costoTotalCalculado
+      : null;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (nombre.trim().length < 2) {
+      toast.warning(
+        "Nombre requerido",
+        "Ingresa un nombre de al menos 2 caracteres."
+      );
+      return;
+    }
+
+    if (!Number.isFinite(precioNum) || precioNum <= 0) {
+      toast.warning(
+        "Precio inválido",
+        "El precio de venta debe ser mayor a Gs. 0."
+      );
+      return;
+    }
+
+    const stockNum = Math.max(0, Math.round(Number(stock) || 0));
+
+    const payload = {
+      codigo: codigo.trim() || null,
+      nombre: nombre.trim(),
+      categoria: categoria.trim() || null,
+      proveedor: proveedor.trim() || null,
+      descripcion: descripcion.trim() || null,
+      costo: costoNum,
+      costoInstalacion: instNum,
+      costoFlete: fleteNum,
+      precio: precioNum,
+      stock: stockNum,
+      activo,
+    };
+
+    setGuardando(true);
+    try {
+      const url =
+        modo === "editar" && producto
+          ? `/api/productos/${producto.id}`
+          : "/api/productos";
+      const method = modo === "editar" ? "PATCH" : "POST";
+
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(
+          modo === "editar"
+            ? "No se pudo actualizar"
+            : "No se pudo crear el producto",
+          data.error || "Verifica los datos e intenta nuevamente."
+        );
+        return;
+      }
+
+      toast.success(
+        modo === "editar" ? "Producto actualizado" : "Producto creado",
+        `"${data.nombre}" quedó guardado en el catálogo.`
+      );
+
+      setAbierto(false);
+      onSuccess?.(data);
+      router.refresh();
+    } catch {
+      toast.error("Error de red", "No se pudo conectar con el servidor.");
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  return (
+    <>
+      {modo === "crear" ? (
+        <button
+          type="button"
+          onClick={abrirModal}
+          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold bg-[#5FD136] hover:bg-[#52ba2d] text-[#061B49] rounded-xl transition-colors shadow-sm"
+        >
+          <Plus className="w-4 h-4" />
+          Nuevo Producto
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={abrirModal}
+          className="inline-flex items-center justify-center p-1.5 text-slate-500 hover:text-[#09359A] hover:bg-blue-50 rounded-lg transition-colors"
+          title="Editar producto"
+        >
+          <Pencil className="w-4 h-4" />
+        </button>
+      )}
+
+      {mounted &&
+        abierto &&
+        createPortal(
+          <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4">
+            <div className="w-full sm:max-w-xl bg-white rounded-t-2xl sm:rounded-2xl border border-slate-200 shadow-2xl overflow-hidden text-left max-h-[92dvh] flex flex-col">
+              {/* Cabecera */}
+              <div className="px-5 py-4 bg-[#061B49] text-white flex items-center justify-between shrink-0">
+                <div className="min-w-0 pr-2">
+                  <h3 className="text-base font-bold flex items-center gap-2">
+                    <Package className="w-4 h-4 text-[#5FD136]" />
+                    {modo === "editar" ? "Editar Producto" : "Nuevo Producto"}
+                  </h3>
+                  <p className="text-xs text-blue-200 truncate">
+                    {modo === "editar" && producto
+                      ? producto.nombre
+                      : "Agrega un artículo al catálogo de ventas"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAbierto(false)}
+                  className="p-1.5 rounded-lg text-blue-200 hover:text-white hover:bg-white/15 transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <form
+                onSubmit={handleSubmit}
+                className="p-5 space-y-4 overflow-y-auto"
+              >
+                {/* Nombre y Código */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Nombre del Producto *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      autoFocus
+                      value={nombre}
+                      onChange={(e) => setNombre(e.target.value)}
+                      placeholder="Ej: Lavarropas Midas 8kg"
+                      className="w-full px-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Código / SKU
+                    </label>
+                    <div className="relative">
+                      <Barcode className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={codigo}
+                        onChange={(e) => setCodigo(e.target.value)}
+                        placeholder="Opcional"
+                        className="w-full pl-8 pr-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Categoría y Proveedor */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Categoría
+                    </label>
+                    <div className="relative">
+                      <Tag className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        list="categorias-productos-list"
+                        value={categoria}
+                        onChange={(e) => setCategoria(e.target.value)}
+                        placeholder="Ej: Electrodomésticos, Muebles..."
+                        className="w-full pl-8 pr-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                      />
+                      <datalist id="categorias-productos-list">
+                        {categoriasSugeridas.map((cat) => (
+                          <option key={cat} value={cat} />
+                        ))}
+                      </datalist>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Proveedor
+                    </label>
+                    <div className="relative">
+                      <Truck className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={proveedor}
+                        onChange={(e) => setProveedor(e.target.value)}
+                        placeholder="Ej: Laser Import"
+                        className="w-full pl-8 pr-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Costos */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Costo Base (Gs.)
+                    </label>
+                    <InputGuaranies
+                      placeholder="Opcional"
+                      value={costo}
+                      onValueChange={(val) => setCosto(val)}
+                      className="w-full px-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Instalación (Gs.)
+                    </label>
+                    <InputGuaranies
+                      placeholder="0"
+                      value={costoInstalacion}
+                      onValueChange={(val) => setCostoInstalacion(val || "0")}
+                      className="w-full px-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Flete (Gs.)
+                    </label>
+                    <InputGuaranies
+                      placeholder="0"
+                      value={costoFlete}
+                      onValueChange={(val) => setCostoFlete(val || "0")}
+                      className="w-full px-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                    />
+                  </div>
+                </div>
+
+                {/* Precio de venta y Stock */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Precio de Venta Sugerido (Gs.) *
+                    </label>
+                    <InputGuaranies
+                      required
+                      placeholder="0"
+                      value={precio}
+                      onValueChange={(val) => setPrecio(val)}
+                      className="w-full px-3 py-2 text-sm font-bold bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Stock
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step={1}
+                      value={stock}
+                      onChange={(e) => setStock(e.target.value)}
+                      className="w-full px-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                    />
+                  </div>
+                </div>
+
+                {/* Resumen de margen */}
+                {costoTotalCalculado !== null && (
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="text-slate-600">
+                      Costo total:{" "}
+                      <strong className="text-slate-900">
+                        {formatGuaranies(costoTotalCalculado)}
+                      </strong>
+                    </span>
+                    {gananciaEstimada !== null && (
+                      <span
+                        className={`font-semibold ${
+                          gananciaEstimada >= 0
+                            ? "text-[#27851B]"
+                            : "text-red-600"
+                        }`}
+                      >
+                        Ganancia estimada: {formatGuaranies(gananciaEstimada)}
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {/* Descripción */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Descripción / Detalles (Opcional)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={descripcion}
+                    onChange={(e) => setDescripcion(e.target.value)}
+                    placeholder="Modelo, garantía, observaciones..."
+                    className="w-full px-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                  />
+                </div>
+
+                {/* Estado activo */}
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={activo}
+                    onChange={(e) => setActivo(e.target.checked)}
+                    className="w-4 h-4 rounded border-slate-300 text-[#09359A] focus:ring-[#09359A]"
+                  />
+                  Producto activo (disponible para nuevas ventas)
+                </label>
+
+                {/* Botones */}
+                <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setAbierto(false)}
+                    disabled={guardando}
+                    className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={guardando}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#5FD136] hover:bg-[#52ba2d] text-[#061B49] rounded-xl transition-colors shadow-sm disabled:opacity-60"
+                  >
+                    {guardando ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Save className="w-3.5 h-3.5" />
+                    )}
+                    <span>
+                      {guardando
+                        ? "Guardando..."
+                        : modo === "editar"
+                        ? "Guardar Cambios"
+                        : "Crear Producto"}
+                    </span>
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body
+        )}
+    </>
+  );
+}
