@@ -14,9 +14,10 @@ import {
   Phone,
   Briefcase,
   IdCard,
+  CheckCircle2,
+  Archive,
 } from "lucide-react";
 import { useUI } from "@/components/ui/UIProvider";
-import { CustomSelect } from "@/components/ui/CustomSelect";
 import {
   DocumentosClienteUploader,
   DocumentosGaranteUploader,
@@ -52,6 +53,7 @@ export function NuevoClienteModal() {
   const [fechaNacimiento, setFechaNacimiento] = useState("");
   const [codigoFacturacion, setCodigoFacturacion] = useState("");
   const [telefono, setTelefono] = useState("");
+  const [telefonosExtra, setTelefonosExtra] = useState<string[]>([]);
   const [email, setEmail] = useState("");
   const [departamento, setDepartamento] = useState("");
   const [ciudad, setCiudad] = useState("");
@@ -59,6 +61,7 @@ export function NuevoClienteModal() {
   const [direccion, setDireccion] = useState("");
   const [mapsUrl, setMapsUrl] = useState("");
   const [lugarTrabajo, setLugarTrabajo] = useState("");
+  const [lugarTrabajoMapsUrl, setLugarTrabajoMapsUrl] = useState("");
   const [referencias, setReferencias] = useState("");
   const [garantes, setGarantes] = useState<GaranteItem[]>([
     crearGaranteVacio(),
@@ -115,6 +118,7 @@ export function NuevoClienteModal() {
     setFechaNacimiento("");
     setCodigoFacturacion("");
     setTelefono("");
+    setTelefonosExtra([]);
     setEmail("");
     setDepartamento("");
     setCiudad("");
@@ -122,12 +126,27 @@ export function NuevoClienteModal() {
     setDireccion("");
     setMapsUrl("");
     setLugarTrabajo("");
+    setLugarTrabajoMapsUrl("");
     setReferencias("");
     setGarantes([crearGaranteVacio()]);
     setCiFrenteUrl(null);
     setCiDorsoUrl(null);
     setCasaFotoUrl(null);
     setEstadoActivo("true");
+  };
+
+  const agregarTelefonoExtra = () => {
+    setTelefonosExtra((prev) => [...prev, ""]);
+  };
+
+  const actualizarTelefonoExtra = (idx: number, valor: string) => {
+    setTelefonosExtra((prev) =>
+      prev.map((tel, i) => (i === idx ? valor : tel))
+    );
+  };
+
+  const quitarTelefonoExtra = (idx: number) => {
+    setTelefonosExtra((prev) => prev.filter((_, i) => i !== idx));
   };
 
   const handleLeerCedula = async () => {
@@ -291,6 +310,9 @@ export function NuevoClienteModal() {
     }
 
     const ciLimpio = ci.replace(/[^\d]/g, "").trim() || null;
+    const telefonosExtraLimpios = telefonosExtra
+      .map((t) => t.trim())
+      .filter((t) => t.length > 0);
     const garantesLimpios = garantes
       .map((g) => ({
         nombre: g.nombre.trim(),
@@ -313,6 +335,7 @@ export function NuevoClienteModal() {
           fechaNacimiento: fechaNacimiento || null,
           codigoFacturacion: codigoFacturacion.trim() || ciLimpio,
           telefono: telefono.trim() || null,
+          telefonosExtra: telefonosExtraLimpios,
           email: email.trim() || null,
           departamento: departamento.trim() || null,
           ciudad: ciudad.trim() || null,
@@ -320,6 +343,7 @@ export function NuevoClienteModal() {
           direccion: direccion.trim() || null,
           mapsUrl: mapsUrl.trim() || null,
           lugarTrabajo: lugarTrabajo.trim() || null,
+          lugarTrabajoMapsUrl: lugarTrabajoMapsUrl.trim() || null,
           referencias: referencias.trim() || null,
           garantes: garantesLimpios,
           garanteNombre: garantesLimpios[0]?.nombre ?? null,
@@ -518,12 +542,22 @@ export function NuevoClienteModal() {
                   </div>
                 </div>
 
-                {/* 2. Contacto */}
+                {/* 2. Contacto (con múltiples teléfonos opcionales) */}
                 <div className={cardClass}>
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#003B73]">
-                    <Phone className="w-4 h-4 text-[#128A2A]" />
-                    2. Contacto
-                  </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#003B73]">
+                      <Phone className="w-4 h-4 text-[#128A2A]" />
+                      2. Contacto
+                    </span>
+                    <button
+                      type="button"
+                      onClick={agregarTelefonoExtra}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#006B3C] bg-[#47B527]/15 border border-[#47B527]/35 rounded-lg hover:bg-[#47B527]/25 transition-colors"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Agregar teléfono
+                    </button>
+                  </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
@@ -549,6 +583,36 @@ export function NuevoClienteModal() {
                       />
                     </div>
                   </div>
+
+                  {telefonosExtra.length > 0 && (
+                    <div className="space-y-2 pt-1">
+                      <label className={labelClass}>
+                        Teléfonos adicionales (Opcional)
+                      </label>
+                      {telefonosExtra.map((telExtra, idx) => (
+                        <div key={idx} className="flex items-center gap-2">
+                          <input
+                            type="tel"
+                            inputMode="tel"
+                            value={telExtra}
+                            onChange={(e) =>
+                              actualizarTelefonoExtra(idx, e.target.value)
+                            }
+                            placeholder={`Teléfono adicional #${idx + 1}`}
+                            className={inputClass}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => quitarTelefonoExtra(idx)}
+                            aria-label={`Quitar teléfono adicional ${idx + 1}`}
+                            className="p-2.5 text-rose-600 bg-white border border-rose-200 rounded-xl hover:bg-rose-50 transition-colors shrink-0"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {/* 3. Ubicación */}
@@ -631,14 +695,14 @@ export function NuevoClienteModal() {
                   </div>
                 </div>
 
-                {/* 4. Trabajo y referencias */}
+                {/* 4. Trabajo y referencias (apilado: Referencias debajo en PC y móvil) */}
                 <div className={cardClass}>
                   <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#003B73]">
                     <Briefcase className="w-4 h-4 text-[#0058A8]" />
                     4. Trabajo y Referencias
                   </span>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-3">
                     <div>
                       <label className={labelClass}>Lugar de Trabajo</label>
                       <input
@@ -646,6 +710,34 @@ export function NuevoClienteModal() {
                         value={lugarTrabajo}
                         onChange={(e) => setLugarTrabajo(e.target.value)}
                         placeholder="Ej: Comedor Mirian (Placita)"
+                        className={inputClass}
+                      />
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="block text-[11px] font-bold text-[#003B73]/80 uppercase tracking-wide">
+                          Google Maps del Trabajo (Opcional)
+                        </label>
+                        {lugarTrabajoMapsUrl.trim().startsWith("http") && (
+                          <a
+                            href={lugarTrabajoMapsUrl.trim()}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-[#006B3C] hover:underline"
+                          >
+                            <MapPin className="w-3.5 h-3.5" />
+                            Abrir mapa
+                          </a>
+                        )}
+                      </div>
+                      <input
+                        type="text"
+                        value={lugarTrabajoMapsUrl}
+                        onChange={(e) =>
+                          setLugarTrabajoMapsUrl(e.target.value)
+                        }
+                        placeholder="https://maps.app.goo.gl/... o coordenadas del trabajo"
                         className={inputClass}
                       />
                     </div>
@@ -820,25 +912,62 @@ export function NuevoClienteModal() {
                   </div>
                 </div>
 
-                {/* 6. Estado en Cartera */}
+                {/* 6. Estado en Cartera (sin dropdown flotante para evitar saltos en PC) */}
                 <div className={cardClass}>
                   <label className={labelClass}>6. Estado en Cartera</label>
-                  <CustomSelect
-                    value={estadoActivo}
-                    onChange={setEstadoActivo}
-                    options={[
-                      {
-                        value: "true",
-                        label: "Activo",
-                        sublabel: "Visible en listados y nuevas ventas",
-                      },
-                      {
-                        value: "false",
-                        label: "Inactivo / Archivado",
-                        sublabel: "Oculto en selecciones rapidas",
-                      },
-                    ]}
-                  />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setEstadoActivo("true")}
+                      className={`p-3 rounded-xl border text-left transition-all flex items-start gap-2.5 ${
+                        estadoActivo === "true"
+                          ? "bg-[#47B527]/10 border-[#47B527] ring-2 ring-[#47B527]/20"
+                          : "bg-white border-slate-200 hover:border-slate-300"
+                      }`}
+                    >
+                      <CheckCircle2
+                        className={`w-4 h-4 mt-0.5 shrink-0 ${
+                          estadoActivo === "true"
+                            ? "text-[#128A2A]"
+                            : "text-slate-400"
+                        }`}
+                      />
+                      <div>
+                        <span className="block text-xs font-bold text-slate-900">
+                          Activo
+                        </span>
+                        <span className="block text-[11px] text-slate-500">
+                          Visible en listados y nuevas ventas
+                        </span>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setEstadoActivo("false")}
+                      className={`p-3 rounded-xl border text-left transition-all flex items-start gap-2.5 ${
+                        estadoActivo === "false"
+                          ? "bg-slate-200/70 border-slate-500 ring-2 ring-slate-400/25"
+                          : "bg-white border-slate-200 hover:border-slate-300"
+                      }`}
+                    >
+                      <Archive
+                        className={`w-4 h-4 mt-0.5 shrink-0 ${
+                          estadoActivo === "false"
+                            ? "text-slate-700"
+                            : "text-slate-400"
+                        }`}
+                      />
+                      <div>
+                        <span className="block text-xs font-bold text-slate-900">
+                          Inactivo / Archivado
+                        </span>
+                        <span className="block text-[11px] text-slate-500">
+                          Oculto en selecciones rápidas
+                        </span>
+                      </div>
+                    </button>
+                  </div>
                 </div>
               </div>
 

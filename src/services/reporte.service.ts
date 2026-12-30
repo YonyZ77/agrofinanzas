@@ -23,7 +23,9 @@ export interface VentaDetalleReporte {
   concepto: string;
   modalidadNombre: string;
   fechaCompra: Date;
+  costo: number | null;
   precio: number;
+  posibleGanancia: number | null;
   pagadoEnRango: number;
   totalPagado: number;
   saldoPendiente: number;
@@ -91,7 +93,10 @@ export interface ReporteFinanciero {
     totalCargosExtraRango: number;
     cantidadPagosRango: number;
     cobrosDetalle: CobroDetalleReporte[];
+    totalCostoRango: number;
     totalVendidoRango: number;
+    posiblesGananciasRango: number;
+    cantidadVentasSinCostoRango: number;
     cantidadVentasRango: number;
     totalCobradoDeVentasRango: number;
     totalPendienteDeVentasRango: number;
@@ -211,6 +216,7 @@ export async function obtenerReporteFinanciero({
         concepto: string;
         modalidadNombre: string;
         fechaCompra: Date;
+        costo: number | null;
         precio: number;
         estado: string;
         pagadoEnRango: bigint;
@@ -225,6 +231,7 @@ export async function obtenerReporteFinanciero({
         c.concepto,
         mp.nombre AS "modalidadNombre",
         c."fechaCompra",
+        c.costo,
         c.precio,
         c.estado,
         COALESCE((
@@ -399,6 +406,8 @@ export async function obtenerReporteFinanciero({
 
   const ventasDetalle: VentaDetalleReporte[] = ventasRangoRaw.map((v) => {
     const precio = Number(v.precio);
+    const costo = v.costo !== null && v.costo !== undefined ? Number(v.costo) : null;
+    const posibleGanancia = costo !== null ? precio - costo : null;
     const totalPagado = Number(v.totalPagado);
     const pagadoEnRango = Number(v.pagadoEnRango);
     return {
@@ -409,7 +418,9 @@ export async function obtenerReporteFinanciero({
       concepto: v.concepto,
       modalidadNombre: v.modalidadNombre,
       fechaCompra: v.fechaCompra,
+      costo,
       precio,
+      posibleGanancia,
       pagadoEnRango,
       totalPagado,
       saldoPendiente: Math.max(0, precio - totalPagado),
@@ -422,7 +433,18 @@ export async function obtenerReporteFinanciero({
     (acc, item) => acc + item.cargoExtra,
     0
   );
+  const totalCostoRango = ventasDetalle.reduce(
+    (acc, item) => acc + (item.costo ?? 0),
+    0
+  );
   const totalVendidoRango = ventasDetalle.reduce((acc, item) => acc + item.precio, 0);
+  const posiblesGananciasRango = ventasDetalle.reduce(
+    (acc, item) => acc + (item.posibleGanancia ?? 0),
+    0
+  );
+  const cantidadVentasSinCostoRango = ventasDetalle.filter(
+    (item) => item.costo === null
+  ).length;
   const totalCobradoDeVentasRango = ventasDetalle.reduce(
     (acc, item) => acc + item.pagadoEnRango,
     0
@@ -540,7 +562,10 @@ export async function obtenerReporteFinanciero({
       totalCargosExtraRango,
       cantidadPagosRango: cobrosDetalle.length,
       cobrosDetalle,
+      totalCostoRango,
       totalVendidoRango,
+      posiblesGananciasRango,
+      cantidadVentasSinCostoRango,
       cantidadVentasRango: ventasDetalle.length,
       totalCobradoDeVentasRango,
       totalPendienteDeVentasRango,

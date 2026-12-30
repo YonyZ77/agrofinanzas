@@ -17,33 +17,35 @@ model ModalidadPago {
 }
 
 model Cliente {
-  id                Int        @id @default(autoincrement())
-  legacyId          Int?       @unique
-  nombre            String
-  ci                String?
-  fechaNacimiento   DateTime?
-  codigoFacturacion String?    // Nuevo: si queda vacío, podés usar el CI sin puntos
-  telefono          String?
-  email             String?    // Nuevo
-  departamento      String?    // Nuevo
-  ciudad            String?    // Nuevo
-  barrio            String?    // Nuevo
-  direccion         String?
-  mapsUrl           String?    // Nuevo: link o coordenadas de Google Maps
-  lugarTrabajo      String?    // Nuevo
-  referencias       String?    // Nuevo: ej. "Verónica González / Celeste González"
-  garanteNombre     String?    // Se mantiene por compatibilidad
-  garanteCi         String?    // Se mantiene por compatibilidad
-  garanteTelefono   String?    // Se mantiene por compatibilidad
-  garantes          Garante[]  // Nuevo: múltiples garantes
-  ciFrenteUrl       String?
-  ciDorsoUrl        String?
-  casaFotoUrl       String?
-  enInforconf       Boolean    @default(false) // Nuevo: seguimiento manual (la alerta 90 días se calcula automático)
-  activo            Boolean    @default(true)
-  creadoEn          DateTime   @default(now())
-  actualizado       DateTime   @updatedAt
-  cobranzas         Cobranza[]
+  id                  Int        @id @default(autoincrement())
+  legacyId            Int?       @unique
+  nombre              String
+  ci                  String?
+  fechaNacimiento     DateTime?
+  codigoFacturacion   String?    // Nuevo: si queda vacío, podés usar el CI sin puntos
+  telefono            String?
+  telefonosExtra      String[]   @default([]) // Nuevo: teléfonos adicionales opcionales
+  email               String?    // Nuevo
+  departamento        String?    // Nuevo
+  ciudad              String?    // Nuevo
+  barrio              String?    // Nuevo
+  direccion           String?
+  mapsUrl             String?    // Nuevo: link o coordenadas de Google Maps
+  lugarTrabajo        String?    // Nuevo
+  lugarTrabajoMapsUrl String?    // Nuevo: link o coordenadas de Google Maps del trabajo
+  referencias         String?    // Nuevo: ej. "Verónica González / Celeste González"
+  garanteNombre       String?    // Se mantiene por compatibilidad
+  garanteCi           String?    // Se mantiene por compatibilidad
+  garanteTelefono     String?    // Se mantiene por compatibilidad
+  garantes            Garante[]  // Nuevo: múltiples garantes
+  ciFrenteUrl         String?
+  ciDorsoUrl          String?
+  casaFotoUrl         String?
+  enInforconf         Boolean    @default(false) // Nuevo: seguimiento manual (la alerta 90 días se calcula automático)
+  activo              Boolean    @default(true)
+  creadoEn            DateTime   @default(now())
+  actualizado         DateTime   @updatedAt
+  cobranzas           Cobranza[]
 
   @@index([activo, nombre])
   @@index([ci])

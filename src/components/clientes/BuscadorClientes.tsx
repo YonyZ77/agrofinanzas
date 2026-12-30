@@ -17,15 +17,26 @@ export function BuscadorClientes({
   const [isPending, startTransition] = useTransition();
   const [valor, setValor] = useState(queryInicial);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const ultimoEnviadoRef = useRef(queryInicial.trim());
+  const inputRef = useRef<HTMLInputElement | null>(null);
 
-  // Sincronizar si la URL cambia externamente (ej. clic en "Limpiar busqueda")
+  // Sincronizar solo cuando la URL cambia externamente (ej. clic en "Limpiar")
+  // y nunca pisar lo que el usuario está escribiendo activamente
   useEffect(() => {
-    setValor(queryInicial);
+    const limpio = queryInicial.trim();
+    if (limpio === ultimoEnviadoRef.current) return;
+
+    ultimoEnviadoRef.current = limpio;
+    if (document.activeElement !== inputRef.current) {
+      setValor(queryInicial);
+    }
   }, [queryInicial]);
 
   const navegar = (texto: string, replace = false) => {
-    const sp = new URLSearchParams();
     const limpio = texto.trim();
+    ultimoEnviadoRef.current = limpio;
+
+    const sp = new URLSearchParams();
     if (limpio) sp.set("q", limpio);
     if (estadoFiltro) sp.set("estado", estadoFiltro);
 
@@ -39,22 +50,22 @@ export function BuscadorClientes({
     });
   };
 
-  // Debounce automático: espera 350 ms tras dejar de escribir
+  // Debounce automático: espera 450 ms tras dejar de escribir
   useEffect(() => {
-    const limpio = valor.trim();
-    const inicialLimpio = queryInicial.trim();
+    if (timerRef.current) clearTimeout(timerRef.current);
 
-    if (limpio === inicialLimpio) return;
+    const limpio = valor.trim();
+    if (limpio === ultimoEnviadoRef.current) return;
     if (limpio.length === 1) return;
 
     timerRef.current = setTimeout(() => {
       navegar(limpio, true);
-    }, 350);
+    }, 450);
 
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
     };
-  }, [valor, queryInicial, estadoFiltro]);
+  }, [valor, estadoFiltro]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -66,6 +77,7 @@ export function BuscadorClientes({
     if (timerRef.current) clearTimeout(timerRef.current);
     setValor("");
     navegar("", true);
+    inputRef.current?.focus();
   };
 
   return (
@@ -76,6 +88,7 @@ export function BuscadorClientes({
       <div className="relative flex-1">
         <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
         <input
+          ref={inputRef}
           type="text"
           value={valor}
           onChange={(e) => setValor(e.target.value)}
