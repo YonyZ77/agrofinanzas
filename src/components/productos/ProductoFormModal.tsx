@@ -13,6 +13,7 @@ import {
   Tag,
   Truck,
   Barcode,
+  Percent,
 } from "lucide-react";
 import { useUI } from "@/components/ui/UIProvider";
 import { InputGuaranies } from "@/components/ui/InputGuaranies";
@@ -43,6 +44,23 @@ interface ProductoFormModalProps {
   onSuccess?: (producto: ProductoItem) => void;
 }
 
+function calcularPrecioConMargen(costoVal: number, pctVal: number): string {
+  if (!Number.isFinite(costoVal) || costoVal <= 0) return "";
+  const pct = Number.isFinite(pctVal) ? pctVal : 0;
+  const sugerido = Math.round(costoVal * (1 + pct / 100));
+  return sugerido > 0 ? String(sugerido) : "";
+}
+
+function calcularPorcentajeDesdePrecios(
+  costoVal: number | null,
+  precioVal: number
+): string {
+  if (!costoVal || costoVal <= 0 || precioVal <= 0) return "20";
+  const pct = ((precioVal - costoVal) / costoVal) * 100;
+  if (!Number.isFinite(pct)) return "20";
+  return Number.isInteger(pct) ? String(pct) : pct.toFixed(1);
+}
+
 export function ProductoFormModal({
   modo,
   producto,
@@ -62,8 +80,7 @@ export function ProductoFormModal({
   const [proveedor, setProveedor] = useState("");
   const [descripcion, setDescripcion] = useState("");
   const [costo, setCosto] = useState("");
-  const [costoInstalacion, setCostoInstalacion] = useState("0");
-  const [costoFlete, setCostoFlete] = useState("0");
+  const [porcentajeGanancia, setPorcentajeGanancia] = useState("20");
   const [precio, setPrecio] = useState("");
   const [stock, setStock] = useState("0");
   const [activo, setActivo] = useState(true);
@@ -80,8 +97,9 @@ export function ProductoFormModal({
       setProveedor(producto.proveedor ?? "");
       setDescripcion(producto.descripcion ?? "");
       setCosto(producto.costo !== null ? String(producto.costo) : "");
-      setCostoInstalacion(String(producto.costoInstalacion ?? 0));
-      setCostoFlete(String(producto.costoFlete ?? 0));
+      setPorcentajeGanancia(
+        calcularPorcentajeDesdePrecios(producto.costo, producto.precio)
+      );
       setPrecio(String(producto.precio));
       setStock(String(producto.stock ?? 0));
       setActivo(producto.activo);
@@ -92,8 +110,7 @@ export function ProductoFormModal({
       setProveedor("");
       setDescripcion("");
       setCosto("");
-      setCostoInstalacion("0");
-      setCostoFlete("0");
+      setPorcentajeGanancia("20");
       setPrecio("");
       setStock("0");
       setActivo(true);
@@ -105,15 +122,45 @@ export function ProductoFormModal({
     setAbierto(true);
   };
 
+  const handleCostoChange = (val: string) => {
+    setCosto(val);
+    const costoActual = val.trim() !== "" ? parsearMilesInput(val) : 0;
+    const pctActual = Number(porcentajeGanancia.replace(",", "."));
+    if (costoActual > 0) {
+      setPrecio(calcularPrecioConMargen(costoActual, pctActual));
+    } else if (val.trim() === "") {
+      setPrecio("");
+    }
+  };
+
+  const handlePorcentajeChange = (val: string) => {
+    // Permitir números, punto o coma
+    if (val !== "" && !/^-?\d*[.,]?\d*$/.test(val)) return;
+    setPorcentajeGanancia(val);
+
+    const costoActual = costo.trim() !== "" ? parsearMilesInput(costo) : 0;
+    const pctActual = Number(val.replace(",", "."));
+    if (costoActual > 0 && Number.isFinite(pctActual)) {
+      setPrecio(calcularPrecioConMargen(costoActual, pctActual));
+    }
+  };
+
+  const handlePrecioChange = (val: string) => {
+    setPrecio(val);
+    const costoActual = costo.trim() !== "" ? parsearMilesInput(costo) : 0;
+    const precioActual = val.trim() !== "" ? parsearMilesInput(val) : 0;
+    if (costoActual > 0 && precioActual > 0) {
+      setPorcentajeGanancia(
+        calcularPorcentajeDesdePrecios(costoActual, precioActual)
+      );
+    }
+  };
+
   const costoNum = costo.trim() !== "" ? parsearMilesInput(costo) : null;
-  const instNum = parsearMilesInput(costoInstalacion);
-  const fleteNum = parsearMilesInput(costoFlete);
   const precioNum = parsearMilesInput(precio);
-  const costoTotalCalculado =
-    costoNum !== null ? costoNum + instNum + fleteNum : null;
   const gananciaEstimada =
-    costoTotalCalculado !== null && precioNum > 0
-      ? precioNum - costoTotalCalculado
+    costoNum !== null && costoNum > 0 && precioNum > 0
+      ? precioNum - costoNum
       : null;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -144,8 +191,8 @@ export function ProductoFormModal({
       proveedor: proveedor.trim() || null,
       descripcion: descripcion.trim() || null,
       costo: costoNum,
-      costoInstalacion: instNum,
-      costoFlete: fleteNum,
+      costoInstalacion: 0,
+      costoFlete: 0,
       precio: precioNum,
       stock: stockNum,
       activo,
@@ -319,58 +366,75 @@ export function ProductoFormModal({
                   </div>
                 </div>
 
-                {/* Costos */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
+                {/* Costo Base + % Ganancia + Precio de Venta Sugerido */}
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                  <div className="sm:col-span-5">
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
                       Costo Base (Gs.)
                     </label>
                     <InputGuaranies
-                      placeholder="Opcional"
+                      placeholder="Ej: 1.000.000"
                       value={costo}
-                      onValueChange={(val) => setCosto(val)}
+                      onValueChange={handleCostoChange}
                       className="w-full px-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                     />
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Instalación (Gs.)
-                    </label>
-                    <InputGuaranies
-                      placeholder="0"
-                      value={costoInstalacion}
-                      onValueChange={(val) => setCostoInstalacion(val || "0")}
-                      className="w-full px-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Flete (Gs.)
-                    </label>
-                    <InputGuaranies
-                      placeholder="0"
-                      value={costoFlete}
-                      onValueChange={(val) => setCostoFlete(val || "0")}
-                      className="w-full px-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                    />
-                  </div>
-                </div>
-
-                {/* Precio de venta y Stock */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="sm:col-span-2">
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Precio de Venta Sugerido (Gs.) *
+                      Margen %
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={porcentajeGanancia}
+                        onChange={(e) => handlePorcentajeChange(e.target.value)}
+                        placeholder="20"
+                        className="w-full pl-2.5 pr-6 py-2 text-sm font-semibold text-center bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                      />
+                      <Percent className="w-3 h-3 text-slate-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    </div>
+                  </div>
+
+                  <div className="sm:col-span-5">
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Precio Venta Sugerido (Gs.) *
                     </label>
                     <InputGuaranies
                       required
                       placeholder="0"
                       value={precio}
-                      onValueChange={(val) => setPrecio(val)}
-                      className="w-full px-3 py-2 text-sm font-bold bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                      onValueChange={handlePrecioChange}
+                      className="w-full px-3 py-2 text-sm font-bold bg-white text-[#09359A] border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                     />
+                  </div>
+                </div>
+
+                {/* Resumen de ganancia + Stock */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                  <div className="sm:col-span-2">
+                    {costoNum !== null && costoNum > 0 && gananciaEstimada !== null ? (
+                      <div className="p-2.5 px-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 text-xs">
+                        <span className="text-slate-600">
+                          Ganancia estimada:
+                        </span>
+                        <span
+                          className={`font-bold ${
+                            gananciaEstimada >= 0
+                              ? "text-[#27851B]"
+                              : "text-red-600"
+                          }`}
+                        >
+                          {formatGuaranies(gananciaEstimada)}
+                        </span>
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-slate-400 py-2">
+                        Al escribir el costo base se calcula el precio con el{" "}
+                        {porcentajeGanancia || "20"}% automáticamente.
+                      </p>
+                    )}
                   </div>
 
                   <div>
@@ -387,29 +451,6 @@ export function ProductoFormModal({
                     />
                   </div>
                 </div>
-
-                {/* Resumen de margen */}
-                {costoTotalCalculado !== null && (
-                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="text-slate-600">
-                      Costo total:{" "}
-                      <strong className="text-slate-900">
-                        {formatGuaranies(costoTotalCalculado)}
-                      </strong>
-                    </span>
-                    {gananciaEstimada !== null && (
-                      <span
-                        className={`font-semibold ${
-                          gananciaEstimada >= 0
-                            ? "text-[#27851B]"
-                            : "text-red-600"
-                        }`}
-                      >
-                        Ganancia estimada: {formatGuaranies(gananciaEstimada)}
-                      </span>
-                    )}
-                  </div>
-                )}
 
                 {/* Descripción */}
                 <div>
