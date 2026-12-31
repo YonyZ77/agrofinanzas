@@ -1,12 +1,8 @@
 import { z } from "zod";
 
 const optionalIntOrNull = z
-  .union([
-    z.coerce.number().int().nonnegative(),
-    z.literal(""),
-    z.null(),
-    z.undefined(),
-  ])
+  .union([z.coerce.number().int().nonnegative(), z.literal(""), z.null()])
+  .optional()
   .transform((val) => {
     if (val === "" || val === null || val === undefined || Number.isNaN(val)) {
       return null;
@@ -15,12 +11,8 @@ const optionalIntOrNull = z
   });
 
 const optionalIntOrZero = z
-  .union([
-    z.coerce.number().int().nonnegative(),
-    z.literal(""),
-    z.null(),
-    z.undefined(),
-  ])
+  .union([z.coerce.number().int().nonnegative(), z.literal(""), z.null()])
+  .optional()
   .transform((val) => {
     if (val === "" || val === null || val === undefined || Number.isNaN(val)) {
       return 0;
@@ -29,7 +21,8 @@ const optionalIntOrZero = z
   });
 
 const optionalStrOrNull = z
-  .union([z.string(), z.null(), z.undefined()])
+  .union([z.string(), z.null()])
+  .optional()
   .transform((val) => {
     if (val === null || val === undefined) return null;
     const trimmed = val.trim();
@@ -40,7 +33,8 @@ export const crearCobranzaSchema = z
   .object({
     clienteId: z.coerce.number().int().positive("Selecciona un cliente valido"),
     modalidadPagoId: z
-      .union([z.coerce.number().int().nonnegative(), z.literal(""), z.null(), z.undefined()])
+      .union([z.coerce.number().int().nonnegative(), z.literal(""), z.null()])
+      .optional()
       .transform((val) => {
         if (val === "" || val === null || val === undefined || Number.isNaN(val)) {
           return 4;
@@ -48,7 +42,8 @@ export const crearCobranzaSchema = z
         return Number(val);
       }),
     productoId: z
-      .union([z.coerce.number().int().positive(), z.literal(""), z.null(), z.undefined()])
+      .union([z.coerce.number().int().positive(), z.literal(""), z.null()])
+      .optional()
       .transform((val) => {
         if (val === "" || val === null || val === undefined || Number.isNaN(val)) {
           return null;
@@ -118,7 +113,8 @@ export const ampliarCobranzaSchema = z.object({
     .max(120, "Maximo 120 cuotas")
     .default(1),
   modalidadPagoId: z
-    .union([z.coerce.number().int().positive(), z.literal(""), z.null(), z.undefined()])
+    .union([z.coerce.number().int().positive(), z.literal(""), z.null()])
+    .optional()
     .transform((val) => {
       if (val === "" || val === null || val === undefined || Number.isNaN(val)) {
         return null;

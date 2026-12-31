@@ -6,7 +6,8 @@ import { exigirSesion } from "@/lib/session-server";
 import { registrarAuditoria } from "@/lib/auditoria";
 
 const optionalStrOrNull = z
-  .union([z.string(), z.null(), z.undefined()])
+  .union([z.string(), z.null()])
+  .optional()
   .transform((val) => {
     if (val === null || val === undefined) return null;
     const trimmed = val.trim();
@@ -14,12 +15,8 @@ const optionalStrOrNull = z
   });
 
 const optionalIntOrNull = z
-  .union([
-    z.coerce.number().int().nonnegative(),
-    z.literal(""),
-    z.null(),
-    z.undefined(),
-  ])
+  .union([z.coerce.number().int().nonnegative(), z.literal(""), z.null()])
+  .optional()
   .transform((val) => {
     if (val === "" || val === null || val === undefined || Number.isNaN(val)) {
       return null;
@@ -28,12 +25,8 @@ const optionalIntOrNull = z
   });
 
 const optionalIntOrZero = z
-  .union([
-    z.coerce.number().int().nonnegative(),
-    z.literal(""),
-    z.null(),
-    z.undefined(),
-  ])
+  .union([z.coerce.number().int().nonnegative(), z.literal(""), z.null()])
+  .optional()
   .transform((val) => {
     if (val === "" || val === null || val === undefined || Number.isNaN(val)) {
       return 0;

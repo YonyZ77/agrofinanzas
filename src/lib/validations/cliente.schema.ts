@@ -1,7 +1,8 @@
 import { z } from "zod";
 
 const optionalStrOrNull = z
-  .union([z.string(), z.null(), z.undefined()])
+  .union([z.string(), z.null()])
+  .optional()
   .transform((val) => {
     if (val === null || val === undefined) return null;
     const trimmed = val.trim();
@@ -9,7 +10,8 @@ const optionalStrOrNull = z
   });
 
 const optionalCiOrNull = z
-  .union([z.string(), z.null(), z.undefined()])
+  .union([z.string(), z.null()])
+  .optional()
   .transform((val) => {
     if (!val) return null;
     const limpio = val.replace(/[^\d]/g, "").trim();
@@ -34,7 +36,8 @@ export const clienteSchema = z.object({
   tipoDocumento: z.enum(["CI", "RUC", "DNI"]).optional().default("CI"),
   ci: optionalCiOrNull,
   ruc: z
-    .union([z.string(), z.null(), z.undefined()])
+    .union([z.string(), z.null()])
+    .optional()
     .transform((val) => {
       if (!val) return null;
       const limpio = val.replace(/[^\d-]/g, "").trim();
