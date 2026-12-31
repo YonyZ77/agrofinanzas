@@ -153,8 +153,11 @@ export async function PATCH(
           : costoInstalacionInput;
       const costoFlete =
         costoFleteInput === undefined ? actual.costoFlete : costoFleteInput;
-      // Instalación y flete los realiza el propio vendedor, por lo que forman parte de su ganancia
-      const ganancia = costo !== null ? precio - costo : null;
+      const hayCostos =
+        costo !== null || costoInstalacion > 0 || costoFlete > 0;
+      const ganancia = hayCostos
+        ? precio - ((costo ?? 0) + costoInstalacion + costoFlete)
+        : null;
       const cantidadPagos = cantidadPagosInput ?? actual.cantidadPagos;
       const fechaCompra =
         parseFechaMediodiaUtc(fechaCompraRaw) ?? actual.fechaCompra;

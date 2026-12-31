@@ -61,12 +61,12 @@ export async function POST(req: NextRequest) {
         ? productoIdParsed
         : null;
 
-    // Si viene ganancia explícita la guarda; si no, la calcula como precio - costo (instalación y flete son ganancia propia)
+    // Si viene ganancia explícita la guarda; si no, la calcula solo cuando existe costo
     const ganancia =
       gananciaInput !== null
         ? gananciaInput
         : costo !== null
-        ? precio - costo
+        ? precio - (costo + costoInstalacion + costoFlete)
         : null;
 
     const fechaCompra = fechaCompraRaw

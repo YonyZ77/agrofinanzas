@@ -493,12 +493,15 @@ export function NuevaCobranzaModal({
     ? 1
     : Math.max(1, Math.min(120, Math.round(Number(cantidadPagos || 1))));
 
-  const hayCostosCargados = costo.trim() !== "";
+  const hayCostosCargados =
+    costo.trim() !== "" ||
+    costoInstalacion.trim() !== "" ||
+    costoFlete.trim() !== "";
 
-  const costoTotalCalculado = costoNum;
+  const costoTotalCalculado = costoNum + instalacionNum + fleteNum;
   const gananciaEstimada =
     hayCostosCargados && precioNum > 0
-      ? precioNum - costoNum
+      ? precioNum - costoTotalCalculado
       : null;
 
   const saldoAFinanciar = Math.max(0, precioNum - entregaNum);

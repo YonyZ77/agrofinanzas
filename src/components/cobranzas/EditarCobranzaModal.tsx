@@ -111,10 +111,10 @@ export function EditarCobranzaModal({
   const instNum =
     costoInstalacion.trim() === "" ? 0 : parsearMilesInput(costoInstalacion);
   const fleteNum = costoFlete.trim() === "" ? 0 : parsearMilesInput(costoFlete);
-  const hayCostos = costoNum !== null;
+  const hayCostos = costoNum !== null || instNum > 0 || fleteNum > 0;
   const gananciaEstimada =
     hayCostos && precioNum > 0
-      ? precioNum - costoNum
+      ? precioNum - ((costoNum ?? 0) + instNum + fleteNum)
       : null;
 
   const handleGuardar = async (e: React.FormEvent) => {
