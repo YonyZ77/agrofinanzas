@@ -61,7 +61,7 @@ export function CalendarioCobranzaClient({
 }: {
   resumen: ResumenCalendario;
 }) {
-  const [vista, setVista] = useState<"agenda" | "calendario">("agenda");
+  const [vista, setVista] = useState<"agenda" | "calendario">("calendario");
   const [filtroAgenda, setFiltroAgenda] = useState<"HOY" | "ATRASADO" | "PROXIMO">(
     resumen.hoy.length > 0 ? "HOY" : "ATRASADO"
   );
@@ -165,22 +165,6 @@ export function CalendarioCobranzaClient({
         <div className="inline-flex p-1 bg-white/15 backdrop-blur-xs border border-white/20 rounded-xl self-start sm:self-auto">
           <button
             type="button"
-            onClick={() => setVista("agenda")}
-            className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
-              vista === "agenda"
-                ? "bg-white text-[#061B49] shadow-sm"
-                : "text-blue-100 hover:text-white"
-            }`}
-          >
-            <ListFilter
-              className={`w-3.5 h-3.5 ${
-                vista === "agenda" ? "text-[#27851B]" : "text-[#7CE84B]"
-              }`}
-            />
-            Alertas y Ruta
-          </button>
-          <button
-            type="button"
             onClick={() => setVista("calendario")}
             className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
               vista === "calendario"
@@ -194,6 +178,22 @@ export function CalendarioCobranzaClient({
               }`}
             />
             Calendario Mensual
+          </button>
+          <button
+            type="button"
+            onClick={() => setVista("agenda")}
+            className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
+              vista === "agenda"
+                ? "bg-white text-[#061B49] shadow-sm"
+                : "text-blue-100 hover:text-white"
+            }`}
+          >
+            <ListFilter
+              className={`w-3.5 h-3.5 ${
+                vista === "agenda" ? "text-[#27851B]" : "text-[#7CE84B]"
+              }`}
+            />
+            Alertas y Ruta
           </button>
         </div>
       </div>

@@ -174,7 +174,7 @@ export default async function ClientesPage({
         </div>
       </div>
 
-      {/* Pestanas de Resumen: Activos / Al dia / Total */}
+      {/* Pestanas de Resumen: Con saldo / Sin deuda / Todos */}
       <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
         <Link
           href={buildUrl(1, "ACTIVOS")}
@@ -185,14 +185,17 @@ export default async function ClientesPage({
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs sm:text-sm font-semibold text-slate-600">
-              Activos (Con saldo)
+            <span className="text-xs sm:text-sm font-semibold text-slate-700">
+              Con saldo pendiente
             </span>
             <Clock className="w-4 h-4 text-amber-600 hidden sm:block" />
           </div>
           <p className="text-lg sm:text-2xl font-bold text-amber-700 mt-1">
             {activosCount}
           </p>
+          <span className="text-[11px] text-amber-700/80 hidden sm:block mt-0.5">
+            Con cuotas por cobrar
+          </span>
         </Link>
 
         <Link
@@ -204,14 +207,17 @@ export default async function ClientesPage({
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs sm:text-sm font-semibold text-slate-600">
-              Al dia
+            <span className="text-xs sm:text-sm font-semibold text-slate-700">
+              Sin deuda / Al día
             </span>
             <CheckCircle2 className="w-4 h-4 text-[#27851B] hidden sm:block" />
           </div>
           <p className="text-lg sm:text-2xl font-bold text-[#27851B] mt-1">
             {alDiaCount}
           </p>
+          <span className="text-[11px] text-[#27851B]/80 hidden sm:block mt-0.5">
+            Sin cuotas pendientes
+          </span>
         </Link>
 
         <Link
@@ -225,10 +231,10 @@ export default async function ClientesPage({
           <div className="flex items-center justify-between">
             <span
               className={`text-xs sm:text-sm font-semibold ${
-                estadoFiltro === "TODOS" ? "text-blue-200" : "text-slate-600"
+                estadoFiltro === "TODOS" ? "text-blue-100" : "text-slate-700"
               }`}
             >
-              Total clientes
+              Todos los clientes
             </span>
             <Users
               className={`w-4 h-4 hidden sm:block ${
@@ -237,6 +243,13 @@ export default async function ClientesPage({
             />
           </div>
           <p className="text-lg sm:text-2xl font-bold mt-1">{totalCount}</p>
+          <span
+            className={`text-[11px] hidden sm:block mt-0.5 ${
+              estadoFiltro === "TODOS" ? "text-blue-200/80" : "text-slate-500"
+            }`}
+          >
+            Total registrados
+          </span>
         </Link>
       </div>
 
@@ -330,12 +343,11 @@ export default async function ClientesPage({
 
                 {c.creditosActivos > 0 ? (
                   <span className="px-2 py-0.5 text-[11px] font-semibold bg-amber-100 text-amber-800 rounded-full shrink-0">
-                    {c.creditosActivos} activo
-                    {c.creditosActivos > 1 ? "s" : ""}
+                    Con saldo ({c.creditosActivos})
                   </span>
                 ) : (
                   <span className="px-2 py-0.5 text-[11px] font-semibold bg-[#5FD136]/20 text-[#27851B] rounded-full shrink-0">
-                    Al dia
+                    {c.totalCreditos > 0 ? "Al día" : "Sin compras"}
                   </span>
                 )}
               </div>
@@ -435,12 +447,11 @@ export default async function ClientesPage({
                     <td className="py-3 px-4 text-center whitespace-nowrap">
                       {c.creditosActivos > 0 ? (
                         <span className="px-2.5 py-0.5 text-xs font-semibold bg-amber-100 text-amber-800 rounded-full">
-                          {c.creditosActivos} activo
-                          {c.creditosActivos > 1 ? "s" : ""}
+                          Con saldo ({c.creditosActivos})
                         </span>
                       ) : (
                         <span className="px-2.5 py-0.5 text-xs font-semibold bg-[#5FD136]/20 text-[#27851B] rounded-full">
-                          {c.totalCreditos > 0 ? "Al dia" : "Sin compras"}
+                          {c.totalCreditos > 0 ? "Al día" : "Sin compras"}
                         </span>
                       )}
                     </td>

@@ -25,6 +25,9 @@ import {
   Tooltip,
   CartesianGrid,
   Cell,
+  PieChart,
+  Pie,
+  Legend,
 } from "recharts";
 import type { ReporteFinanciero } from "@/services/reporte.service";
 import { ExportarCsvButton } from "./ExportarCsvButton";
@@ -498,76 +501,293 @@ export function ReportesDashboardClient({
       )}
 
       {/* PESTANA 2: RANKING DE PRODUCTOS Y MARGENES */}
-      {tab === "productos" && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h2 className="font-semibold text-slate-900">
-                Articulos con Mayor Facturacion y Ganancia
-              </h2>
-              <p className="text-xs text-slate-500">
-                Ordenados por monto total vendido y margen neto extraido de costos
-              </p>
-            </div>
-            <div className="relative w-full sm:w-64">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={filtroProducto}
-                onChange={(e) => setFiltroProducto(e.target.value)}
-                placeholder="Filtrar articulo..."
-                className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0058A8]"
-              />
-            </div>
-          </div>
+      {tab === "productos" && (() => {
+        const COLORS_PRODUCTOS = [
+          "#003B73",
+          "#0058A8",
+          "#269E68",
+          "#47B527",
+          "#F59E0B",
+          "#94A3B8",
+        ];
+        const top10 = productosFiltrados.slice(0, 10).map((p) => ({
+          nombre: p.producto.length > 22 ? `${p.producto.slice(0, 20)}…` : p.producto,
+          nombreCompleto: p.producto,
+          Vendido: p.ingresosTotales,
+          Ganancia: p.gananciaTotal,
+        }));
+        const top5 = productosFiltrados.slice(0, 5);
+        const otrosVentas = productosFiltrados
+          .slice(5)
+          .reduce((acc, p) => acc + p.ingresosTotales, 0);
+        const dataDona = [
+          ...top5.map((p) => ({
+            name: p.producto,
+            value: p.ingresosTotales,
+          })),
+          ...(otrosVentas > 0 ? [{ name: "Otros", value: otrosVentas }] : []),
+        ];
+        const productoTop: (typeof productosFiltrados)[number] | null =
+          productosFiltrados[0] ?? null;
+        const productoMayorMargen = productosFiltrados.reduce<
+          (typeof productosFiltrados)[number] | null
+        >(
+          (best, curr) =>
+            !best || curr.margenPorcentaje > best.margenPorcentaje ? curr : best,
+          null
+        );
+        const unidadesTotales = productosFiltrados.reduce(
+          (acc, p) => acc + p.cantidadVendida,
+          0
+        );
+        const maxMargen = Math.max(
+          1,
+          ...productosFiltrados.map((p) => p.margenPorcentaje)
+        );
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                  <th className="py-3 px-4">#</th>
-                  <th className="py-3 px-4">Producto</th>
-                  <th className="py-3 px-4 text-center">Unidades</th>
-                  <th className="py-3 px-4 text-right">Total Vendido</th>
-                  <th className="py-3 px-4 text-right">Costo Total</th>
-                  <th className="py-3 px-4 text-right">Ganancia Neta</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
-                {productosFiltrados.map((prod, idx) => (
-                  <tr key={prod.producto} className="hover:bg-[#D9E4EC]/25">
-                    <td className="py-3 px-4 text-xs font-bold text-slate-400">
-                      {idx + 1}
-                    </td>
-                    <td className="py-3 px-4 font-medium text-slate-900">
-                      {prod.producto}
-                    </td>
-                    <td className="py-3 px-4 text-center">
-                      <span className="px-2.5 py-0.5 text-xs font-semibold bg-blue-50 text-[#0058A8] rounded-full">
-                        {prod.cantidadVendida}
+        return (
+          <div className="space-y-4">
+            {/* 3 Mini KPIs de Productos */}
+            {productosFiltrados.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                  <span className="text-[11px] font-semibold uppercase text-slate-500 flex items-center gap-1.5">
+                    <Award className="w-3.5 h-3.5 text-[#003B73]" />
+                    #1 en Facturación
+                  </span>
+                  <p className="mt-1.5 text-base font-bold text-[#003B73] truncate" title={productoTop?.producto}>
+                    {productoTop?.producto || "—"}
+                  </p>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {productoTop ? `${gs(productoTop.ingresosTotales)} · ${productoTop.cantidadVendida} u.` : ""}
+                  </p>
+                </div>
+
+                <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                  <span className="text-[11px] font-semibold uppercase text-slate-500 flex items-center gap-1.5">
+                    <TrendingUp className="w-3.5 h-3.5 text-emerald-600" />
+                    Mayor Margen
+                  </span>
+                  <p className="mt-1.5 text-base font-bold text-emerald-700 truncate" title={productoMayorMargen?.producto}>
+                    {productoMayorMargen?.producto || "—"}
+                  </p>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {productoMayorMargen ? `${productoMayorMargen.margenPorcentaje}% margen · ${gs(productoMayorMargen.gananciaTotal)}` : ""}
+                  </p>
+                </div>
+
+                <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                  <span className="text-[11px] font-semibold uppercase text-slate-500 flex items-center gap-1.5">
+                    <ShoppingBag className="w-3.5 h-3.5 text-[#269E68]" />
+                    Unidades Vendidas
+                  </span>
+                  <p className="mt-1.5 text-2xl font-bold text-slate-900">
+                    {unidadesTotales.toLocaleString("es-PY")}
+                  </p>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    En {productosFiltrados.length} artículo(s) distintos
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Gráficos: Top 10 Barras Horizontales + Participación Dona */}
+            {productosFiltrados.length > 0 && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <div className="lg:col-span-7 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-semibold text-slate-900">
+                        Top {top10.length}: Facturación vs. Ganancia Neta
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        Comparativa directa de ingresos y utilidad por artículo
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3 text-xs">
+                      <span className="flex items-center gap-1.5 text-slate-600">
+                        <span className="w-2.5 h-2.5 rounded-sm bg-[#003B73] inline-block" />
+                        Vendido
                       </span>
-                    </td>
-                    <td className="py-3 px-4 text-right text-xs font-medium text-slate-800 whitespace-nowrap">
-                      {gs(prod.ingresosTotales)}
-                    </td>
-                    <td className="py-3 px-4 text-right text-xs text-slate-500 whitespace-nowrap">
-                      {gs(prod.costoTotal)}
-                    </td>
-                    <td className="py-3 px-4 text-right whitespace-nowrap">
-                      <span className="text-xs font-bold text-[#006B3C] block">
-                        {gs(prod.gananciaTotal)}
+                      <span className="flex items-center gap-1.5 text-slate-600">
+                        <span className="w-2.5 h-2.5 rounded-sm bg-[#47B527] inline-block" />
+                        Ganancia
                       </span>
-                      <span className="text-[11px] text-slate-400">
-                        Margen {prod.margenPorcentaje}%
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                    </div>
+                  </div>
+                  <div className="h-72 w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        data={top10}
+                        layout="vertical"
+                        margin={{ top: 4, right: 20, left: 8, bottom: 4 }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e2e8f0" />
+                        <XAxis
+                          type="number"
+                          tickFormatter={gsCorto}
+                          tick={{ fontSize: 11, fill: "#64748b" }}
+                          axisLine={false}
+                          tickLine={false}
+                        />
+                        <YAxis
+                          type="category"
+                          dataKey="nombre"
+                          tick={{ fontSize: 11, fill: "#334155", fontWeight: 500 }}
+                          axisLine={false}
+                          tickLine={false}
+                          width={120}
+                        />
+                        <Tooltip
+                          formatter={(value) => gs(Number(value ?? 0))}
+                          labelFormatter={(_, payload) =>
+                            payload?.[0]?.payload?.nombreCompleto ?? ""
+                          }
+                          contentStyle={{
+                            borderRadius: "12px",
+                            border: "1px solid #e2e8f0",
+                            fontSize: "12px",
+                          }}
+                        />
+                        <Bar dataKey="Vendido" fill="#003B73" radius={[0, 5, 5, 0]} barSize={10} />
+                        <Bar dataKey="Ganancia" fill="#47B527" radius={[0, 5, 5, 0]} barSize={10} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+
+                <div className="lg:col-span-5 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col">
+                  <div className="mb-2">
+                    <h3 className="text-sm font-semibold text-slate-900">
+                      Participación en Ventas
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Top 5 artículos frente al resto
+                    </p>
+                  </div>
+                  <div className="h-72 w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={dataDona}
+                          dataKey="value"
+                          nameKey="name"
+                          cx="50%"
+                          cy="48%"
+                          innerRadius={56}
+                          outerRadius={88}
+                          paddingAngle={2}
+                        >
+                          {dataDona.map((_, idx) => (
+                            <Cell
+                              key={`pie-${idx}`}
+                              fill={COLORS_PRODUCTOS[idx % COLORS_PRODUCTOS.length]}
+                            />
+                          ))}
+                        </Pie>
+                        <Tooltip
+                          formatter={(value) => gs(Number(value ?? 0))}
+                          contentStyle={{
+                            borderRadius: "12px",
+                            border: "1px solid #e2e8f0",
+                            fontSize: "12px",
+                          }}
+                        />
+                        <Legend
+                          wrapperStyle={{ fontSize: "11px" }}
+                          formatter={(value) =>
+                            typeof value === "string" && value.length > 22
+                              ? `${value.slice(0, 20)}…`
+                              : value
+                          }
+                        />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Tabla detallada con buscador y barra visual de margen */}
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+              <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-semibold text-slate-900">
+                    Articulos con Mayor Facturacion y Ganancia
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Ordenados por monto total vendido y margen neto extraido de costos
+                  </p>
+                </div>
+                <div className="relative w-full sm:w-64">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={filtroProducto}
+                    onChange={(e) => setFiltroProducto(e.target.value)}
+                    placeholder="Filtrar articulo..."
+                    className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0058A8]"
+                  />
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                      <th className="py-3 px-4">#</th>
+                      <th className="py-3 px-4">Producto</th>
+                      <th className="py-3 px-4 text-center">Unidades</th>
+                      <th className="py-3 px-4 text-right">Total Vendido</th>
+                      <th className="py-3 px-4 text-right">Costo Total</th>
+                      <th className="py-3 px-4 text-right">Ganancia Neta</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-sm">
+                    {productosFiltrados.map((prod, idx) => (
+                      <tr key={prod.producto} className="hover:bg-[#D9E4EC]/25">
+                        <td className="py-3 px-4 text-xs font-bold text-slate-400">
+                          {idx + 1}
+                        </td>
+                        <td className="py-3 px-4 font-medium text-slate-900">
+                          {prod.producto}
+                        </td>
+                        <td className="py-3 px-4 text-center">
+                          <span className="px-2.5 py-0.5 text-xs font-semibold bg-blue-50 text-[#0058A8] rounded-full">
+                            {prod.cantidadVendida}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-right text-xs font-medium text-slate-800 whitespace-nowrap">
+                          {gs(prod.ingresosTotales)}
+                        </td>
+                        <td className="py-3 px-4 text-right text-xs text-slate-500 whitespace-nowrap">
+                          {gs(prod.costoTotal)}
+                        </td>
+                        <td className="py-3 px-4 text-right whitespace-nowrap">
+                          <span className="text-xs font-bold text-[#006B3C] block">
+                            {gs(prod.gananciaTotal)}
+                          </span>
+                          <div className="flex items-center justify-end gap-1.5 mt-0.5">
+                            <div className="w-14 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                              <div
+                                className="h-full rounded-full bg-[#47B527]"
+                                style={{ width: `${Math.min(100, Math.round((prod.margenPorcentaje / maxMargen) * 100))}%` }}
+                              />
+                            </div>
+                            <span className="text-[11px] text-slate-500 font-medium">
+                              {prod.margenPorcentaje}%
+                            </span>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* PESTANA 3: CIERRE DE CAJA (COSTO, VENTA, GANANCIAS Y TOTAL) */}
       {tab === "caja" && (
@@ -633,131 +853,131 @@ export function ReportesDashboardClient({
             </div>
           </div>
 
-          {/* 4 Tarjetas Resumen: Precio Costo, Precio Venta, Posibles Ganancias y Total */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-              <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
-                <span>Precio Costo</span>
-                <Receipt className="w-4 h-4 text-slate-500" />
-              </div>
-              <p className="mt-2 text-xl font-bold text-slate-800">
-                {gs(reporte.rango.totalCostoRango)}
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                {reporte.rango.cantidadVentasSinCostoRango > 0
-                  ? `${reporte.rango.cantidadVentasSinCostoRango} venta(s) sin costo cargado`
-                  : "Todas las ventas tienen costo"}
-              </p>
-            </div>
-
-            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-              <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
-                <span>Precio Venta</span>
-                <ShoppingBag className="w-4 h-4 text-[#003B73]" />
-              </div>
-              <p className="mt-2 text-xl font-bold text-[#003B73]">
-                {gs(reporte.rango.totalVendidoRango)}
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                {reporte.rango.cantidadVentasRango}{" "}
-                {reporte.rango.cantidadVentasRango === 1
-                  ? "venta registrada"
-                  : "ventas registradas"}{" "}
-                (contado + credito)
-              </p>
-            </div>
-
-            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-              <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
-                <span>Posibles Ganancias</span>
-                <TrendingUp className="w-4 h-4 text-emerald-600" />
-              </div>
-              <p className="mt-2 text-xl font-bold text-emerald-700">
-                {gs(reporte.rango.posiblesGananciasRango)}
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Venta - Costo (ventas con costo)
-              </p>
-            </div>
-
-            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-              <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
-                <span>Total (Cobrado)</span>
-                <Banknote className="w-4 h-4 text-[#128A2A]" />
-              </div>
-              <p className="mt-2 text-xl font-bold text-[#006B3C]">
-                {gs(reporte.rango.totalCobradoRango)}
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                {reporte.rango.cantidadPagosRango}{" "}
-                {reporte.rango.cantidadPagosRango === 1 ? "recibo" : "recibos"}{" "}
-                en caja
-              </p>
-            </div>
-          </div>
-
-          {/* Grafico Comparativo: Ventas vs. Cobros */}
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-              <div>
-                <h2 className="font-semibold text-slate-900 text-sm">
-                  Comparativo Ventas vs. Cobros ({formatearFechaParaguay(reporte.rango.desde)} al{" "}
-                  {formatearFechaParaguay(reporte.rango.hasta)})
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Total colocado en ventas frente al dinero real ingresado en caja
+          {/* KPIs (Izquierda 2x2) + Grafico Comparativo Ventas vs. Cobros (Derecha) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
+                  <span>Precio Costo</span>
+                  <Receipt className="w-4 h-4 text-slate-500" />
+                </div>
+                <p className="mt-2 text-lg xl:text-xl font-bold text-slate-800">
+                  {gs(reporte.rango.totalCostoRango)}
+                </p>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  {reporte.rango.cantidadVentasSinCostoRango > 0
+                    ? `${reporte.rango.cantidadVentasSinCostoRango} venta(s) sin costo`
+                    : "Todas las ventas tienen costo"}
                 </p>
               </div>
-              <div className="flex items-center gap-4 text-xs">
-                <span className="flex items-center gap-1.5 text-slate-600">
-                  <span className="w-3 h-3 rounded bg-[#003B73] inline-block" />
-                  Ventas
-                </span>
-                <span className="flex items-center gap-1.5 text-slate-600">
-                  <span className="w-3 h-3 rounded bg-[#47B527] inline-block" />
-                  Cobros
-                </span>
+
+              <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
+                  <span>Precio Venta</span>
+                  <ShoppingBag className="w-4 h-4 text-[#003B73]" />
+                </div>
+                <p className="mt-2 text-lg xl:text-xl font-bold text-[#003B73]">
+                  {gs(reporte.rango.totalVendidoRango)}
+                </p>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  {reporte.rango.cantidadVentasRango}{" "}
+                  {reporte.rango.cantidadVentasRango === 1
+                    ? "venta registrada"
+                    : "ventas registradas"}
+                </p>
+              </div>
+
+              <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
+                  <span>Posibles Ganancias</span>
+                  <TrendingUp className="w-4 h-4 text-emerald-600" />
+                </div>
+                <p className="mt-2 text-lg xl:text-xl font-bold text-emerald-700">
+                  {gs(reporte.rango.posiblesGananciasRango)}
+                </p>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Venta - Costo (con costo)
+                </p>
+              </div>
+
+              <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
+                  <span>Total (Cobrado)</span>
+                  <Banknote className="w-4 h-4 text-[#128A2A]" />
+                </div>
+                <p className="mt-2 text-lg xl:text-xl font-bold text-[#006B3C]">
+                  {gs(reporte.rango.totalCobradoRango)}
+                </p>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  {reporte.rango.cantidadPagosRango}{" "}
+                  {reporte.rango.cantidadPagosRango === 1 ? "recibo" : "recibos"}{" "}
+                  en caja
+                </p>
               </div>
             </div>
 
-            <div className="h-52 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={dataComparativaRango}
-                  layout="vertical"
-                  margin={{ top: 4, right: 24, left: 10, bottom: 4 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e2e8f0" />
-                  <XAxis
-                    type="number"
-                    tickFormatter={gsCorto}
-                    tick={{ fontSize: 12, fill: "#64748b" }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    type="category"
-                    dataKey="categoria"
-                    tick={{ fontSize: 12, fill: "#334155", fontWeight: 600 }}
-                    axisLine={false}
-                    tickLine={false}
-                    width={132}
-                  />
-                  <Tooltip
-                    formatter={(value) => gs(Number(value ?? 0))}
-                    contentStyle={{
-                      borderRadius: "12px",
-                      border: "1px solid #e2e8f0",
-                      fontSize: "12px",
-                    }}
-                  />
-                  <Bar dataKey="Monto" radius={[0, 8, 8, 0]} barSize={32}>
-                    {dataComparativaRango.map((entry, idx) => (
-                      <Cell key={`comp-${idx}`} fill={entry.color} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
+            <div className="lg:col-span-7 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div>
+                  <h2 className="font-semibold text-slate-900 text-sm">
+                    Comparativo Ventas vs. Cobros ({formatearFechaParaguay(reporte.rango.desde)} al{" "}
+                    {formatearFechaParaguay(reporte.rango.hasta)})
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Total colocado en ventas frente al dinero real ingresado en caja
+                  </p>
+                </div>
+                <div className="flex items-center gap-4 text-xs">
+                  <span className="flex items-center gap-1.5 text-slate-600">
+                    <span className="w-3 h-3 rounded bg-[#003B73] inline-block" />
+                    Ventas
+                  </span>
+                  <span className="flex items-center gap-1.5 text-slate-600">
+                    <span className="w-3 h-3 rounded bg-[#47B527] inline-block" />
+                    Cobros
+                  </span>
+                </div>
+              </div>
+
+              <div className="h-48 lg:flex-1 lg:min-h-[180px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={dataComparativaRango}
+                    layout="vertical"
+                    margin={{ top: 4, right: 24, left: 10, bottom: 4 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e2e8f0" />
+                    <XAxis
+                      type="number"
+                      tickFormatter={gsCorto}
+                      tick={{ fontSize: 12, fill: "#64748b" }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      type="category"
+                      dataKey="categoria"
+                      tick={{ fontSize: 12, fill: "#334155", fontWeight: 600 }}
+                      axisLine={false}
+                      tickLine={false}
+                      width={120}
+                    />
+                    <Tooltip
+                      formatter={(value) => gs(Number(value ?? 0))}
+                      contentStyle={{
+                        borderRadius: "12px",
+                        border: "1px solid #e2e8f0",
+                        fontSize: "12px",
+                      }}
+                    />
+                    <Bar dataKey="Monto" radius={[0, 8, 8, 0]} barSize={32}>
+                      {dataComparativaRango.map((entry, idx) => (
+                        <Cell key={`comp-${idx}`} fill={entry.color} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
             </div>
           </div>
 
