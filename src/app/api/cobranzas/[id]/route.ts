@@ -5,6 +5,29 @@ import { exigirSesion } from "@/lib/session-server";
 import { registrarAuditoria } from "@/lib/auditoria";
 import { hoyIsoParaguay, parseFechaMediodiaUtc } from "@/lib/formatters";
 
+const optionalStrOrNull = z
+  .union([z.string(), z.null()])
+  .optional()
+  .transform((val) => {
+    if (val === undefined) return undefined;
+    if (val === null) return null;
+    const trimmed = val.trim();
+    return trimmed ? trimmed : null;
+  });
+
+const optionalIntOrZero = z
+  .union([
+    z.coerce.number().int().nonnegative("El monto ingresado es invalido."),
+    z.literal(""),
+    z.null(),
+  ])
+  .optional()
+  .transform((val) => {
+    if (val === undefined) return undefined;
+    if (val === "" || val === null || Number.isNaN(val)) return 0;
+    return Math.round(Number(val));
+  });
+
 const editarCobranzaSchema = z.object({
   concepto: z
     .string()
@@ -12,6 +35,9 @@ const editarCobranzaSchema = z.object({
     .min(1, "El concepto o producto es obligatorio.")
     .max(180, "El concepto es demasiado largo.")
     .optional(),
+  categoria: optionalStrOrNull,
+  proveedor: optionalStrOrNull,
+  facturaNumero: optionalStrOrNull,
   precio: z.coerce
     .number()
     .int()
@@ -28,6 +54,8 @@ const editarCobranzaSchema = z.object({
       if (val === "" || val === null || Number.isNaN(val)) return null;
       return Math.round(Number(val));
     }),
+  costoInstalacion: optionalIntOrZero,
+  costoFlete: optionalIntOrZero,
   cantidadPagos: z.coerce
     .number()
     .int()
@@ -35,15 +63,8 @@ const editarCobranzaSchema = z.object({
     .max(120, "Maximo 120 cuotas.")
     .optional(),
   fechaCompra: z.string().optional().nullable(),
-  observacion: z
-    .union([z.string(), z.null()])
-    .optional()
-    .transform((val) => {
-      if (val === undefined) return undefined;
-      if (val === null) return null;
-      const trimmed = val.trim();
-      return trimmed ? trimmed : null;
-    }),
+  fechaInicio: z.string().optional().nullable(),
+  observacion: optionalStrOrNull,
 });
 
 export async function PATCH(
@@ -77,10 +98,16 @@ export async function PATCH(
 
     const {
       concepto: conceptoInput,
+      categoria: categoriaInput,
+      proveedor: proveedorInput,
+      facturaNumero: facturaNumeroInput,
       precio,
       costo: costoInput,
+      costoInstalacion: costoInstalacionInput,
+      costoFlete: costoFleteInput,
       cantidadPagos: cantidadPagosInput,
       fechaCompra: fechaCompraRaw,
+      fechaInicio: fechaInicioRaw,
       observacion: observacionInput,
     } = parsed.data;
 
@@ -98,6 +125,14 @@ export async function PATCH(
       }
 
       const concepto = conceptoInput ?? actual.concepto;
+      const categoria =
+        categoriaInput === undefined ? actual.categoria : categoriaInput;
+      const proveedor =
+        proveedorInput === undefined ? actual.proveedor : proveedorInput;
+      const facturaNumero =
+        facturaNumeroInput === undefined
+          ? actual.facturaNumero
+          : facturaNumeroInput;
       const totalPagado = actual.cobros.reduce((acc, c) => acc + c.monto, 0);
 
       if (precio < totalPagado) {
@@ -108,9 +143,22 @@ export async function PATCH(
       }
 
       const costo = costoInput === undefined ? actual.costo : costoInput;
+      const costoInstalacion =
+        costoInstalacionInput === undefined
+          ? actual.costoInstalacion
+          : costoInstalacionInput;
+      const costoFlete =
+        costoFleteInput === undefined ? actual.costoFlete : costoFleteInput;
+      const hayCostos =
+        costo !== null || costoInstalacion > 0 || costoFlete > 0;
+      const ganancia = hayCostos
+        ? precio - ((costo ?? 0) + costoInstalacion + costoFlete)
+        : null;
       const cantidadPagos = cantidadPagosInput ?? actual.cantidadPagos;
       const fechaCompra =
         parseFechaMediodiaUtc(fechaCompraRaw) ?? actual.fechaCompra;
+      const fechaInicio =
+        parseFechaMediodiaUtc(fechaInicioRaw) ?? actual.fechaInicio;
       const observacion =
         observacionInput === undefined ? actual.observacion : observacionInput;
 
@@ -119,6 +167,21 @@ export async function PATCH(
       const cambios: string[] = [];
       if (actual.concepto !== concepto) {
         cambios.push(`Producto: "${actual.concepto}" -> "${concepto}"`);
+      }
+      if ((actual.categoria ?? null) !== categoria) {
+        cambios.push(
+          `Categoria: ${actual.categoria || "(vacía)"} -> ${categoria || "(vacía)"}`
+        );
+      }
+      if ((actual.proveedor ?? null) !== proveedor) {
+        cambios.push(
+          `Proveedor: ${actual.proveedor || "(vacío)"} -> ${proveedor || "(vacío)"}`
+        );
+      }
+      if ((actual.facturaNumero ?? null) !== facturaNumero) {
+        cambios.push(
+          `Factura: ${actual.facturaNumero || "(vacía)"} -> ${facturaNumero || "(vacía)"}`
+        );
       }
       if (actual.precio !== precio) {
         cambios.push(
@@ -138,6 +201,16 @@ export async function PATCH(
           }`
         );
       }
+      if (actual.costoInstalacion !== costoInstalacion) {
+        cambios.push(
+          `Instalación: Gs. ${actual.costoInstalacion.toLocaleString("es-PY")} -> Gs. ${costoInstalacion.toLocaleString("es-PY")}`
+        );
+      }
+      if (actual.costoFlete !== costoFlete) {
+        cambios.push(
+          `Flete: Gs. ${actual.costoFlete.toLocaleString("es-PY")} -> Gs. ${costoFlete.toLocaleString("es-PY")}`
+        );
+      }
       if (actual.cantidadPagos !== cantidadPagos) {
         cambios.push(`Cuotas: ${actual.cantidadPagos} -> ${cantidadPagos}`);
       }
@@ -145,6 +218,11 @@ export async function PATCH(
       const fechaNuevaIso = hoyIsoParaguay(fechaCompra);
       if (fechaAntIso !== fechaNuevaIso) {
         cambios.push(`Fecha compra: ${fechaAntIso} -> ${fechaNuevaIso}`);
+      }
+      const inicioAntIso = hoyIsoParaguay(actual.fechaInicio);
+      const inicioNuevaIso = hoyIsoParaguay(fechaInicio);
+      if (inicioAntIso !== inicioNuevaIso) {
+        cambios.push(`Fecha 1er pago: ${inicioAntIso} -> ${inicioNuevaIso}`);
       }
       if ((actual.observacion ?? null) !== observacion) {
         cambios.push("Observacion actualizada");
@@ -158,10 +236,17 @@ export async function PATCH(
         where: { id: cobranzaId },
         data: {
           concepto,
+          categoria,
+          proveedor,
+          facturaNumero,
           precio,
           costo,
+          costoInstalacion,
+          costoFlete,
+          ganancia,
           cantidadPagos,
           fechaCompra,
+          fechaInicio,
           observacion,
           estado: nuevoEstado,
         },
@@ -178,19 +263,33 @@ export async function PATCH(
           clienteNombre: actual.cliente.nombre,
           antes: {
             concepto: actual.concepto,
+            categoria: actual.categoria,
+            proveedor: actual.proveedor,
+            facturaNumero: actual.facturaNumero,
             precio: actual.precio,
             costo: actual.costo,
+            costoInstalacion: actual.costoInstalacion,
+            costoFlete: actual.costoFlete,
+            ganancia: actual.ganancia,
             cantidadPagos: actual.cantidadPagos,
             fechaCompra: fechaAntIso,
+            fechaInicio: inicioAntIso,
             observacion: actual.observacion,
             estado: actual.estado,
           },
           despues: {
             concepto,
+            categoria,
+            proveedor,
+            facturaNumero,
             precio,
             costo,
+            costoInstalacion,
+            costoFlete,
+            ganancia,
             cantidadPagos,
             fechaCompra: fechaNuevaIso,
+            fechaInicio: inicioNuevaIso,
             observacion,
             estado: nuevoEstado,
           },

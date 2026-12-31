@@ -750,10 +750,16 @@ export default async function ClienteDetallePage({
                           cobranza={{
                             id: cob.id,
                             concepto: cob.concepto,
+                            categoria: cob.categoria,
+                            proveedor: cob.proveedor,
+                            facturaNumero: cob.facturaNumero,
                             precio: cob.precio,
                             costo: cob.costo,
+                            costoInstalacion: cob.costoInstalacion,
+                            costoFlete: cob.costoFlete,
                             cantidadPagos: cob.cantidadPagos,
                             fechaCompra: cob.fechaCompra,
+                            fechaInicio: cob.fechaInicio,
                             observacion: cob.observacion,
                             pagado: cob.pagado,
                           }}

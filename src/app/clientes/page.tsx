@@ -43,6 +43,8 @@ export default async function ClientesPage({
         OR: [
           { nombre: { contains: query, mode: "insensitive" } },
           { ci: { contains: query, mode: "insensitive" } },
+          { ruc: { contains: query, mode: "insensitive" } },
+          { codigoFacturacion: { contains: query, mode: "insensitive" } },
           { telefono: { contains: query, mode: "insensitive" } },
           { direccion: { contains: query, mode: "insensitive" } },
           { barrio: { contains: query, mode: "insensitive" } },

@@ -5,20 +5,31 @@ import { useRouter } from "next/navigation";
 import { Pencil, X, Save, Loader2 } from "lucide-react";
 import { useUI } from "@/components/ui/UIProvider";
 import { InputGuaranies } from "@/components/ui/InputGuaranies";
-import { hoyIsoParaguay, parsearMilesInput } from "@/lib/formatters";
+import {
+  formatGuaranies,
+  hoyIsoParaguay,
+  parsearMilesInput,
+} from "@/lib/formatters";
 
 export interface CobranzaEditable {
   id: number;
   concepto: string;
+  categoria?: string | null;
+  proveedor?: string | null;
+  facturaNumero?: string | null;
   precio: number;
   costo: number | null;
+  costoInstalacion?: number;
+  costoFlete?: number;
   cantidadPagos: number;
   fechaCompra: string | Date;
+  fechaInicio?: string | Date;
   observacion: string | null;
   pagado: number;
 }
 
-function toInputDate(fecha: string | Date): string {
+function toInputDate(fecha: string | Date | undefined): string {
+  if (!fecha) return hoyIsoParaguay();
   const d = typeof fecha === "string" ? new Date(fecha) : fecha;
   if (Number.isNaN(d.getTime())) return hoyIsoParaguay();
   return hoyIsoParaguay(d);
@@ -38,9 +49,24 @@ export function EditarCobranzaModal({
   const [guardando, setGuardando] = useState(false);
 
   const [concepto, setConcepto] = useState(cobranza.concepto);
+  const [categoria, setCategoria] = useState(cobranza.categoria || "");
+  const [proveedor, setProveedor] = useState(cobranza.proveedor || "");
+  const [facturaNumero, setFacturaNumero] = useState(
+    cobranza.facturaNumero || ""
+  );
   const [precio, setPrecio] = useState(String(cobranza.precio));
   const [costo, setCosto] = useState(
     cobranza.costo !== null ? String(cobranza.costo) : ""
+  );
+  const [costoInstalacion, setCostoInstalacion] = useState(
+    cobranza.costoInstalacion && cobranza.costoInstalacion > 0
+      ? String(cobranza.costoInstalacion)
+      : ""
+  );
+  const [costoFlete, setCostoFlete] = useState(
+    cobranza.costoFlete && cobranza.costoFlete > 0
+      ? String(cobranza.costoFlete)
+      : ""
   );
   const [cantidadPagos, setCantidadPagos] = useState(
     String(cobranza.cantidadPagos)
@@ -48,21 +74,48 @@ export function EditarCobranzaModal({
   const [fechaCompra, setFechaCompra] = useState(() =>
     toInputDate(cobranza.fechaCompra)
   );
+  const [fechaInicio, setFechaInicio] = useState(() =>
+    toInputDate(cobranza.fechaInicio ?? cobranza.fechaCompra)
+  );
   const [observacion, setObservacion] = useState(cobranza.observacion || "");
 
   const abrirModal = () => {
     setConcepto(cobranza.concepto);
+    setCategoria(cobranza.categoria || "");
+    setProveedor(cobranza.proveedor || "");
+    setFacturaNumero(cobranza.facturaNumero || "");
     setPrecio(String(cobranza.precio));
     setCosto(cobranza.costo !== null ? String(cobranza.costo) : "");
+    setCostoInstalacion(
+      cobranza.costoInstalacion && cobranza.costoInstalacion > 0
+        ? String(cobranza.costoInstalacion)
+        : ""
+    );
+    setCostoFlete(
+      cobranza.costoFlete && cobranza.costoFlete > 0
+        ? String(cobranza.costoFlete)
+        : ""
+    );
     setCantidadPagos(String(cobranza.cantidadPagos));
     setFechaCompra(toInputDate(cobranza.fechaCompra));
+    setFechaInicio(toInputDate(cobranza.fechaInicio ?? cobranza.fechaCompra));
     setObservacion(cobranza.observacion || "");
     setAbierto(true);
   };
 
+  const precioNum = parsearMilesInput(precio);
+  const costoNum = costo.trim() === "" ? null : parsearMilesInput(costo);
+  const instNum =
+    costoInstalacion.trim() === "" ? 0 : parsearMilesInput(costoInstalacion);
+  const fleteNum = costoFlete.trim() === "" ? 0 : parsearMilesInput(costoFlete);
+  const hayCostos = costoNum !== null || instNum > 0 || fleteNum > 0;
+  const gananciaEstimada =
+    hayCostos && precioNum > 0
+      ? precioNum - ((costoNum ?? 0) + instNum + fleteNum)
+      : null;
+
   const handleGuardar = async (e: React.FormEvent) => {
     e.preventDefault();
-    const precioNum = parsearMilesInput(precio);
 
     if (!concepto.trim()) {
       toast.error(
@@ -83,6 +136,15 @@ export function EditarCobranzaModal({
       return;
     }
 
+    const cuotasNum = Number(cantidadPagos);
+    if (!Number.isInteger(cuotasNum) || cuotasNum < 1 || cuotasNum > 120) {
+      toast.error(
+        "Cuotas inválidas",
+        "La cantidad de cuotas debe estar entre 1 y 120."
+      );
+      return;
+    }
+
     setGuardando(true);
     try {
       const res = await fetch(`/api/cobranzas/${cobranza.id}`, {
@@ -90,10 +152,16 @@ export function EditarCobranzaModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           concepto: concepto.trim(),
+          categoria: categoria.trim() || null,
+          proveedor: proveedor.trim() || null,
+          facturaNumero: facturaNumero.trim() || null,
           precio: precioNum,
-          costo: costo.trim() === "" ? null : parsearMilesInput(costo),
-          cantidadPagos: Number(cantidadPagos),
+          costo: costoNum,
+          costoInstalacion: instNum,
+          costoFlete: fleteNum,
+          cantidadPagos: cuotasNum,
           fechaCompra,
+          fechaInicio,
           observacion: observacion.trim() || null,
         }),
       });
@@ -138,9 +206,9 @@ export function EditarCobranzaModal({
       </button>
 
       {abierto && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md overflow-hidden">
-            <div className="px-5 py-4 bg-[#061B49] text-white flex items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/60 p-0 sm:p-4">
+          <div className="bg-white rounded-t-2xl sm:rounded-2xl border border-slate-200 shadow-xl w-full sm:max-w-lg max-h-[92dvh] flex flex-col overflow-hidden">
+            <div className="px-5 py-4 bg-[#061B49] text-white flex items-center justify-between shrink-0">
               <div>
                 <h3 className="text-base font-bold">Editar Venta / Credito</h3>
                 <p className="text-xs text-blue-200">
@@ -156,7 +224,10 @@ export function EditarCobranzaModal({
               </button>
             </div>
 
-            <form onSubmit={handleGuardar} className="p-5 space-y-4">
+            <form
+              onSubmit={handleGuardar}
+              className="flex-1 overflow-y-auto overscroll-contain touch-pan-y p-5 space-y-4"
+            >
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Producto / Concepto *
@@ -168,6 +239,47 @@ export function EditarCobranzaModal({
                   onChange={(e) => setConcepto(e.target.value)}
                   className="w-full px-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                 />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Categoría
+                  </label>
+                  <input
+                    type="text"
+                    value={categoria}
+                    onChange={(e) => setCategoria(e.target.value)}
+                    placeholder="Ej: Crédito, Muebles..."
+                    className="w-full px-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Proveedor
+                  </label>
+                  <input
+                    type="text"
+                    value={proveedor}
+                    onChange={(e) => setProveedor(e.target.value)}
+                    placeholder="Opcional"
+                    className="w-full px-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    N° Factura
+                  </label>
+                  <input
+                    type="text"
+                    value={facturaNumero}
+                    onChange={(e) => setFacturaNumero(e.target.value)}
+                    placeholder="Opcional"
+                    className="w-full px-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -191,7 +303,7 @@ export function EditarCobranzaModal({
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Costo (Gs.)
+                    Costo Base (Gs.)
                   </label>
                   <InputGuaranies
                     placeholder="Opcional"
@@ -205,13 +317,52 @@ export function EditarCobranzaModal({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Cantidad de Cuotas *
+                    Costo Instalación (Gs.)
+                  </label>
+                  <InputGuaranies
+                    placeholder="0"
+                    value={costoInstalacion}
+                    onValueChange={(val) => setCostoInstalacion(val)}
+                    className="w-full px-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Costo Flete (Gs.)
+                  </label>
+                  <InputGuaranies
+                    placeholder="0"
+                    value={costoFlete}
+                    onValueChange={(val) => setCostoFlete(val)}
+                    className="w-full px-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                  />
+                </div>
+              </div>
+
+              {gananciaEstimada !== null && (
+                <div className="p-2.5 px-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
+                  <span className="text-slate-600">Ganancia recalculada:</span>
+                  <span
+                    className={`font-bold ${
+                      gananciaEstimada >= 0 ? "text-[#27851B]" : "text-red-600"
+                    }`}
+                  >
+                    {formatGuaranies(gananciaEstimada)}
+                  </span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Cuotas (1-120) *
                   </label>
                   <input
                     type="number"
                     required
                     min={1}
-                    max={365}
+                    max={120}
                     value={cantidadPagos}
                     onChange={(e) => setCantidadPagos(e.target.value)}
                     className="w-full px-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
@@ -220,13 +371,26 @@ export function EditarCobranzaModal({
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Fecha de Compra *
+                    Fecha Compra *
                   </label>
                   <input
                     type="date"
                     required
                     value={fechaCompra}
                     onChange={(e) => setFechaCompra(e.target.value)}
+                    className="w-full px-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Fecha 1er Pago *
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={fechaInicio}
+                    onChange={(e) => setFechaInicio(e.target.value)}
                     className="w-full px-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                   />
                 </div>
