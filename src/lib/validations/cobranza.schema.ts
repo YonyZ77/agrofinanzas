@@ -122,6 +122,7 @@ export const ampliarCobranzaSchema = z.object({
       return Number(val);
     }),
   fechaInicio: z.string().optional().nullable(),
+  cobrador: optionalStrOrNull,
 });
 
 export type CrearCobranzaInput = z.infer<typeof crearCobranzaSchema>;

@@ -42,6 +42,7 @@ export async function POST(
       nuevasCuotasRestantes,
       modalidadPagoId,
       fechaInicio: fechaInicioRaw,
+      cobrador,
     } = parsed.data;
 
     const fechaInicioNueva = parseFechaMediodiaUtc(fechaInicioRaw);
@@ -102,7 +103,10 @@ export async function POST(
         year: "numeric",
       });
 
-      const notaAmpliacion = `Ampliacion (${fechaHoy}): +${productoNuevo} (Gs. ${precioAdicional.toLocaleString("es-PY")}). Saldo unificado: Gs. ${nuevoSaldoFinal.toLocaleString("es-PY")} en ${nuevasCuotasRestantes} cuotas de ~Gs. ${cuotaNuevaAcordada.toLocaleString("es-PY")}`;
+      const cobradorFinal =
+        cobrador && cobrador.trim() ? cobrador.trim() : sesion.usuario;
+
+      const notaAmpliacion = `Ampliacion (${fechaHoy}): +${productoNuevo} (Gs. ${precioAdicional.toLocaleString("es-PY")}) - Vendido por: ${cobradorFinal}. Saldo unificado: Gs. ${nuevoSaldoFinal.toLocaleString("es-PY")} en ${nuevasCuotasRestantes} cuotas de ~Gs. ${cuotaNuevaAcordada.toLocaleString("es-PY")}`;
 
       const nuevaObservacion = actual.observacion
         ? `${actual.observacion} | ${notaAmpliacion}`
@@ -119,6 +123,7 @@ export async function POST(
             monto: entregaAdicional,
             cargoExtra: 0,
             fechaCobro: new Date(),
+            cobrador: cobradorFinal,
             observacion: `Entrega por ampliacion: ${productoNuevo}`,
           },
         });
@@ -155,12 +160,13 @@ export async function POST(
         accion: "AMPLIAR_COBRANZA",
         entidad: "COBRANZA",
         entidadId: cobranzaId,
-        descripcion: `Ampliacion de credito para ${actual.cliente.nombre}: se sumo "${productoNuevo}" (+Gs. ${precioAdicional.toLocaleString("es-PY")}) a "${actual.concepto}". Nuevo saldo: Gs. ${nuevoSaldoFinal.toLocaleString("es-PY")} en ${nuevasCuotasRestantes} cuotas.`,
+        descripcion: `Ampliacion de credito para ${actual.cliente.nombre}: se sumo "${productoNuevo}" (+Gs. ${precioAdicional.toLocaleString("es-PY")}) a "${actual.concepto}" por ${cobradorFinal}. Nuevo saldo: Gs. ${nuevoSaldoFinal.toLocaleString("es-PY")} en ${nuevasCuotasRestantes} cuotas.`,
         detalle: {
           clienteId: actual.cliente.id,
           clienteNombre: actual.cliente.nombre,
           conceptoAnterior: actual.concepto,
           productoAgregado: productoNuevo,
+          cobrador: cobradorFinal,
           precioAnterior: actual.precio,
           costoAnterior: actual.costo,
           costoAdicional,

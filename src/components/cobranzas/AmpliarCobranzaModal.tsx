@@ -13,6 +13,7 @@ import {
   Search,
   Check,
   Package,
+  UserCheck,
 } from "lucide-react";
 import { useUI } from "@/components/ui/UIProvider";
 import { InputGuaranies } from "@/components/ui/InputGuaranies";
@@ -100,6 +101,7 @@ export function AmpliarCobranzaModal({
   const [mostrarSugerencias, setMostrarSugerencias] = useState(false);
 
   // Formulario
+  const [cobrador, setCobrador] = useState("");
   const [productoNuevo, setProductoNuevo] = useState("");
   const [precioAdicional, setPrecioAdicional] = useState("");
   const [costoAdicional, setCostoAdicional] = useState("");
@@ -262,6 +264,7 @@ export function AmpliarCobranzaModal({
   ]);
 
   const abrirModal = () => {
+    setCobrador("");
     setProductoId("");
     setProductoNuevo("");
     setPrecioAdicional("");
@@ -314,6 +317,7 @@ export function AmpliarCobranzaModal({
           nuevasCuotasRestantes: cuotasNum,
           modalidadPagoId: Number(modalidadPagoId),
           fechaInicio,
+          cobrador: cobrador.trim() || null,
         }),
       });
 
@@ -383,6 +387,23 @@ export function AmpliarCobranzaModal({
                       <strong className="text-sm text-amber-700 mt-0.5">
                         {gs(saldoActual)}
                       </strong>
+                    </div>
+                  </div>
+
+                  {/* Vendido por / Cobrador */}
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                      Vendido por / Cobrador
+                    </label>
+                    <div className="relative">
+                      <UserCheck className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={cobrador}
+                        onChange={(e) => setCobrador(e.target.value)}
+                        placeholder="Usuario actual si queda vacío"
+                        className="w-full h-10 pl-9 pr-3 text-sm sm:text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                      />
                     </div>
                   </div>
 
