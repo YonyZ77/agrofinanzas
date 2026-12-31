@@ -1230,65 +1230,6 @@ export function NuevaCobranzaModal({
                     )}
                   </div>
 
-                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 uppercase mb-1.5">
-                        Plan de Pago *
-                      </label>
-                      <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
-                        {modalidades.map((m) => {
-                          const seleccionada = m.id === modalidadActual.id;
-                          return (
-                            <button
-                              key={m.id}
-                              type="button"
-                              onClick={() => handleModalidadChange(String(m.id))}
-                              className={`px-2 py-2 rounded-lg text-xs font-semibold border transition-colors text-center ${
-                                seleccionada
-                                  ? "bg-[#061B49] text-white border-[#061B49] shadow-sm"
-                                  : "bg-white text-slate-700 border-slate-300 hover:bg-blue-50/40"
-                              }`}
-                            >
-                              {m.nombre}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {!esContado && (
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
-                          <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                            Cant. Cuotas
-                          </label>
-                          <input
-                            type="number"
-                            inputMode="numeric"
-                            required
-                            min={1}
-                            max={120}
-                            value={cantidadPagos}
-                            onChange={(e) => setCantidadPagos(e.target.value)}
-                            className="w-full px-3 py-2 text-sm text-slate-900 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                            Entrega Inicial (Gs.)
-                          </label>
-                          <InputGuaranies
-                            value={entregaInicial}
-                            onValueChange={(val) => setEntregaInicial(val)}
-                            placeholder="0"
-                            className="w-full px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
                   {/* Buscador unificado de Producto / Catálogo + Categoría */}
                   <div className="space-y-3">
                     <div className="relative">
@@ -1490,7 +1431,7 @@ export function NuevaCobranzaModal({
                           ) : (
                             <>
                               <Plus className="w-3.5 h-3.5" />
-                              <span>+ Nueva categoría</span>
+                              <span>Nueva categoría</span>
                             </>
                           )}
                         </button>
@@ -1655,6 +1596,66 @@ export function NuevaCobranzaModal({
                             onChange={(e) => setFacturaNumero(e.target.value)}
                             placeholder="001-001-..."
                             className="w-full px-2.5 py-2 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Plan de Pago */}
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 uppercase mb-1.5">
+                        Plan de Pago *
+                      </label>
+                      <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
+                        {modalidades.map((m) => {
+                          const seleccionada = m.id === modalidadActual.id;
+                          return (
+                            <button
+                              key={m.id}
+                              type="button"
+                              onClick={() => handleModalidadChange(String(m.id))}
+                              className={`px-2 py-2 rounded-lg text-xs font-semibold border transition-colors text-center ${
+                                seleccionada
+                                  ? "bg-[#061B49] text-white border-[#061B49] shadow-sm"
+                                  : "bg-white text-slate-700 border-slate-300 hover:bg-blue-50/40"
+                              }`}
+                            >
+                              {m.nombre}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {!esContado && (
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                            Cant. Cuotas
+                          </label>
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            required
+                            min={1}
+                            max={120}
+                            value={cantidadPagos}
+                            onChange={(e) => setCantidadPagos(e.target.value)}
+                            className="w-full px-3 py-2 text-sm text-slate-900 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                            Entrega Inicial (Gs.)
+                          </label>
+                          <InputGuaranies
+                            value={entregaInicial}
+                            onValueChange={(val) => setEntregaInicial(val)}
+                            placeholder="0"
+                            className="w-full px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
                           />
                         </div>
                       </div>
