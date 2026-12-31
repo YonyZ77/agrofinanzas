@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import {
+  calcularProximaCuotaParaguay,
   obtenerFechaParaguayPartes,
-  sumarCicloParaguay,
 } from "@/lib/fechas-cuotas";
 
 export interface TopDeudor {
@@ -121,7 +121,7 @@ export async function obtenerResumenFinanciero(): Promise<ResumenDashboard> {
         (SELECT COUNT(*) FROM "Cobranza" WHERE estado = 'ACTIVO') AS "cobranzasActivas",
         (SELECT COUNT(*) FROM "Cobranza" WHERE estado = 'PAGADO') AS "cobranzasPagadas",
         (SELECT COALESCE(SUM(precio), 0) FROM "Cobranza") AS "totalVendido",
-        (SELECT COALESCE(SUM(precio - costo), 0) FROM "Cobranza" WHERE costo IS NOT NULL) AS "gananciaEstimada",
+        (SELECT COALESCE(SUM(precio - (costo + COALESCE("costoInstalacion", 0) + COALESCE("costoFlete", 0))), 0) FROM "Cobranza" WHERE costo IS NOT NULL) AS "gananciaEstimada",
         (SELECT COUNT(*) FROM "Cobranza" WHERE costo IS NOT NULL) AS "operacionesConCosto",
         (SELECT COALESCE(SUM(monto), 0) FROM "Cobro") AS "totalCobrado",
         (SELECT COALESCE(SUM(monto), 0) FROM "Cobro" WHERE "fechaCobro" >= ${inicioMes}) AS "cobradoMes",
@@ -270,22 +270,19 @@ export async function obtenerResumenFinanciero(): Promise<ResumenDashboard> {
     modEntry.saldoPendiente += pendiente;
     mapaModalidades.set(cob.modalidadPagoId, modEntry);
 
-    const cuotasTotales = Math.max(1, cob.cantidadPagos);
-    const valorCuotaBase = Math.ceil(cob.precio / cuotasTotales);
-    const cuotasCubiertas =
-      valorCuotaBase > 0 ? Math.floor(pagado / valorCuotaBase) : 0;
-    const indiceProximaCuota = Math.min(cuotasTotales - 1, cuotasCubiertas);
+    const calculo = calcularProximaCuotaParaguay({
+      precio: cob.precio,
+      totalPagado: pagado,
+      cantidadPagos: cob.cantidadPagos,
+      fechaInicio: cob.fechaInicio,
+      fechaCompra: cob.fechaCompra,
+      diasCiclo: cob.modalidadPago.diasCiclo,
+      nombreModalidad: cob.modalidadPago.nombre,
+      hoyUtcMediodia: hoyParaguayMediodia,
+    });
+    if (!calculo) continue;
 
-    const fechaBase = cob.fechaInicio || cob.fechaCompra;
-    const fechaProximaCuota = sumarCicloParaguay(
-      fechaBase,
-      indiceProximaCuota,
-      cob.modalidadPago.diasCiclo || 30,
-      cob.modalidadPago.nombre
-    );
-
-    const diffMs = hoyParaguayMediodia - fechaProximaCuota.getTime();
-    const diasAtraso = Math.round(diffMs / (1000 * 60 * 60 * 24));
+    const diasAtraso = -calculo.diasDiferencia;
 
     if (diasAtraso >= 0) {
       agendaCompleta.push({
@@ -295,10 +292,10 @@ export async function obtenerResumenFinanciero(): Promise<ResumenDashboard> {
         telefono: cob.cliente.telefono,
         concepto: cob.concepto,
         modalidadNombre: cob.modalidadPago.nombre,
-        cuotaSugerida: Math.min(pendiente, valorCuotaBase),
-        pendiente,
+        cuotaSugerida: calculo.montoCuota,
+        pendiente: calculo.saldoPendiente,
         diasAtraso,
-        fechaProximaCuota,
+        fechaProximaCuota: calculo.fechaVencimiento,
       });
     }
   }

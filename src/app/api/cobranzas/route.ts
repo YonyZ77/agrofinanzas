@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { exigirSesion } from "@/lib/session-server";
 import { registrarAuditoria } from "@/lib/auditoria";
+import { parseFechaMediodiaUtc } from "@/lib/formatters";
 import { crearCobranzaSchema } from "@/lib/validations/cobranza.schema";
 
 export async function POST(req: NextRequest) {
@@ -69,16 +70,13 @@ export async function POST(req: NextRequest) {
         : null;
 
     const fechaCompra = fechaCompraRaw
-      ? new Date(`${fechaCompraRaw}T12:00:00.000Z`)
+      ? parseFechaMediodiaUtc(fechaCompraRaw)
       : new Date();
     const fechaInicio = fechaInicioRaw
-      ? new Date(`${fechaInicioRaw}T12:00:00.000Z`)
+      ? parseFechaMediodiaUtc(fechaInicioRaw)
       : fechaCompra;
 
-    if (
-      Number.isNaN(fechaCompra.getTime()) ||
-      Number.isNaN(fechaInicio.getTime())
-    ) {
+    if (!fechaCompra || !fechaInicio) {
       return NextResponse.json(
         { error: "Las fechas ingresadas no son validas" },
         { status: 400 }
@@ -101,20 +99,18 @@ export async function POST(req: NextRequest) {
       if (productoId !== null) {
         const producto = await tx.producto.findUnique({
           where: { id: productoId },
-          select: { id: true, stock: true },
+          select: { id: true },
         });
 
         if (!producto) {
           throw new Error("PRODUCTO_NO_ENCONTRADO");
         }
 
-        if (producto.stock > 0) {
-          await tx.producto.update({
-            where: { id: productoId },
-            data: { stock: { decrement: 1 } },
-          });
-          stockDescontado = true;
-        }
+        const descuento = await tx.producto.updateMany({
+          where: { id: productoId, stock: { gt: 0 } },
+          data: { stock: { decrement: 1 } },
+        });
+        stockDescontado = descuento.count > 0;
       }
 
       const cobradorFinal = cobrador && cobrador.trim() ? cobrador.trim() : sesion.usuario;

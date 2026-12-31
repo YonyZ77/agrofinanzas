@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { exigirSesion } from "@/lib/session-server";
 import { AUDITORIA_COOKIE_NAME, extraerIp } from "@/lib/auditoria";
+import { AUDITORIA_MAX_AGE, crearTokenAuditoria } from "@/lib/auth";
 
 const intentosAuditoria = new Map<string, { count: number; resetAt: number }>();
 const MAX_INTENTOS = 5;
@@ -14,8 +15,9 @@ function compararSeguro(a: string, b: string): boolean {
 }
 
 export async function POST(req: NextRequest) {
+  let sesion: { usuario: string };
   try {
-    await exigirSesion();
+    sesion = await exigirSesion();
   } catch {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
@@ -68,13 +70,14 @@ export async function POST(req: NextRequest) {
 
     intentosAuditoria.delete(ip);
 
+    const tokenAuditoria = await crearTokenAuditoria(sesion.usuario);
     const res = NextResponse.json({ ok: true });
-    res.cookies.set(AUDITORIA_COOKIE_NAME, "1", {
+    res.cookies.set(AUDITORIA_COOKIE_NAME, tokenAuditoria, {
       httpOnly: true,
       sameSite: "strict",
       secure: process.env.NODE_ENV === "production",
       path: "/",
-      maxAge: 60 * 30,
+      maxAge: AUDITORIA_MAX_AGE,
     });
 
     return res;

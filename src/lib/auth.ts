@@ -77,8 +77,54 @@ export async function verificarTokenSesion(
 
   try {
     const jsonStr = new TextDecoder().decode(fromBase64Url(payloadB64));
-    const data = JSON.parse(jsonStr) as { u?: string; exp?: number };
+    const data = JSON.parse(jsonStr) as { u?: string; exp?: number; scope?: string };
     if (!data.u || !data.exp || Date.now() > data.exp) return null;
+    if (data.scope && data.scope !== "session") return null;
+    return { usuario: data.u };
+  } catch {
+    return null;
+  }
+}
+
+export const AUDITORIA_MAX_AGE = 60 * 30; // 30 minutos
+
+export async function crearTokenAuditoria(usuario: string): Promise<string> {
+  const payload = JSON.stringify({
+    u: usuario,
+    scope: "auditoria",
+    exp: Date.now() + AUDITORIA_MAX_AGE * 1000,
+  });
+  const payloadB64 = toBase64Url(encoder.encode(payload));
+  const sig = await signPayload(payloadB64);
+  return `${payloadB64}.${sig}`;
+}
+
+export async function verificarTokenAuditoria(
+  token?: string | null
+): Promise<{ usuario: string } | null> {
+  if (!token) return null;
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+
+  const [payloadB64, sig] = parts;
+  const expectedSig = await signPayload(payloadB64);
+  if (!constantTimeEqual(sig, expectedSig)) return null;
+
+  try {
+    const jsonStr = new TextDecoder().decode(fromBase64Url(payloadB64));
+    const data = JSON.parse(jsonStr) as {
+      u?: string;
+      exp?: number;
+      scope?: string;
+    };
+    if (
+      !data.u ||
+      !data.exp ||
+      data.scope !== "auditoria" ||
+      Date.now() > data.exp
+    ) {
+      return null;
+    }
     return { usuario: data.u };
   } catch {
     return null;

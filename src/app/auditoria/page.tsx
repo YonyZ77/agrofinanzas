@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { AUDITORIA_COOKIE_NAME } from "@/lib/auditoria";
+import { verificarTokenAuditoria } from "@/lib/auth";
 import { AuditoriaGate } from "@/components/auditoria/AuditoriaGate";
 import { RevertirMovimientoModal } from "@/components/auditoria/RevertirMovimientoModal";
 import { RevertirAmpliacionButton } from "@/components/auditoria/RevertirAmpliacionButton";
@@ -141,7 +142,8 @@ export default async function AuditoriaPage({
   searchParams: Promise<{ q?: string; accion?: string }>;
 }) {
   const cookieStore = await cookies();
-  const desbloqueado = cookieStore.get(AUDITORIA_COOKIE_NAME)?.value === "1";
+  const tokenAuditoria = cookieStore.get(AUDITORIA_COOKIE_NAME)?.value;
+  const desbloqueado = await verificarTokenAuditoria(tokenAuditoria);
 
   if (!desbloqueado) {
     return <AuditoriaGate />;

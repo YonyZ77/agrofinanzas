@@ -1,45 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirSesion } from "@/lib/session-server";
+import { esUrlImagenPermitida } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
-
-function esUrlImagenPermitida(urlFinal: string, origenApp: string): boolean {
-  try {
-    const parsed = new URL(urlFinal);
-
-    // Permitir rutas propias del mismo servidor (solo en http/https)
-    if (
-      parsed.origin === origenApp &&
-      (parsed.protocol === "http:" || parsed.protocol === "https:")
-    ) {
-      return true;
-    }
-
-    // Permitir únicamente HTTPS del bucket configurado en Supabase Storage
-    const supabaseBase = (
-      process.env.NEXT_PUBLIC_SUPABASE_URL ||
-      process.env.SUPABASE_URL ||
-      ""
-    ).trim();
-    if (!supabaseBase) return false;
-
-    const base = new URL(supabaseBase);
-    const bucket = (process.env.SUPABASE_BUCKET || "clientes-docs").trim();
-
-    if (parsed.protocol !== "https:" || parsed.origin !== base.origin) {
-      return false;
-    }
-
-    const path = parsed.pathname;
-    return (
-      path.startsWith(`/storage/v1/object/public/${bucket}/`) ||
-      path.startsWith(`/storage/v1/object/sign/${bucket}/`) ||
-      path.startsWith(`/storage/v1/object/${bucket}/`)
-    );
-  } catch {
-    return false;
-  }
-}
 
 async function urlABase64(
   url: string
@@ -57,8 +20,7 @@ async function urlABase64(
 
 export async function POST(req: NextRequest) {
   try {
-    const sesion = await exigirSesion();
-    if (sesion instanceof NextResponse) return sesion;
+    await exigirSesion();
   } catch {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }

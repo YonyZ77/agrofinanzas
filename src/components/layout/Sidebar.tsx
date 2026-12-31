@@ -10,9 +10,12 @@ import {
   CalendarClock,
   BarChart3,
   ShieldCheck,
+  Sun,
+  Moon,
 } from "lucide-react";
 import { LogoutButton } from "./LogoutButton";
 import { FinanpyBrand } from "@/components/ui/FinanpyBrand";
+import { useTheme } from "@/components/ui/ThemeProvider";
 
 const navItems = [
   {
@@ -47,7 +50,7 @@ const navItems = [
   },
   {
     href: "/auditoria",
-    label: "Auditoria",
+    label: "Auditoría",
     icon: ShieldCheck,
   },
 ];
@@ -63,6 +66,7 @@ const mobileBottomItems = [
 
 export function Sidebar() {
   const pathname = usePathname();
+  const { tema, toggleTema } = useTheme();
 
   if (pathname.startsWith("/login")) {
     return null;
@@ -135,21 +139,36 @@ export function Sidebar() {
           })}
         </nav>
 
-        <div className="p-4 border-t border-white/10 space-y-3">
-          <div className="px-2">
-            <p className="text-xs font-medium text-blue-100">Encarnacion, PY</p>
-            <p className="text-[11px] text-[#47B527] flex items-center gap-1.5 mt-0.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#47B527] inline-block" />
-              Sincronizado con Supabase
-            </p>
+        <div className="p-4 border-t border-white/10 space-y-2.5">
+          <div className="px-2 flex items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-medium text-blue-100">Encarnación, PY</p>
+              <p className="text-[11px] text-[#47B527] flex items-center gap-1.5 mt-0.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#47B527] inline-block" />
+                Sincronizado con Supabase
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={toggleTema}
+              aria-label={tema === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
+              title={tema === "dark" ? "Modo claro" : "Modo oscuro"}
+              className="p-2 rounded-lg border border-white/15 bg-white/10 text-blue-100 hover:bg-white/20 hover:text-white transition-colors shrink-0"
+            >
+              {tema === "dark" ? (
+                <Sun className="w-4 h-4 text-amber-300" />
+              ) : (
+                <Moon className="w-4 h-4" />
+              )}
+            </button>
           </div>
 
           <LogoutButton />
         </div>
       </aside>
 
-      {/* Barra superior limpia en Movil */}
-      <header className="md:hidden sticky top-0 z-30 bg-[#003B73] text-white px-4 h-14 flex items-center justify-between gap-3 border-b border-white/10 shadow-sm">
+      {/* Barra superior limpia en Móvil */}
+      <header className="md:hidden sticky top-0 z-30 bg-[#003B73] text-white px-3.5 h-14 flex items-center justify-between gap-2 border-b border-white/10 shadow-sm">
         <Link
           href="/"
           onClick={() => manejarSalidaAuditoria("/")}
@@ -158,13 +177,27 @@ export function Sidebar() {
           <FinanpyBrand size="sm" showSubtitle={false} darkBg />
         </Link>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={toggleTema}
+            aria-label={tema === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
+            title={tema === "dark" ? "Modo claro" : "Modo oscuro"}
+            className="p-2 rounded-xl border bg-white/10 text-blue-100 border-white/15 hover:bg-white/20 transition-colors shrink-0"
+          >
+            {tema === "dark" ? (
+              <Sun className="w-4 h-4 text-amber-300" />
+            ) : (
+              <Moon className="w-4 h-4" />
+            )}
+          </button>
+
           <Link
             href="/productos"
             onClick={() => manejarSalidaAuditoria("/productos")}
             aria-label="Catálogo de Productos"
             title="Productos"
-            className={`p-2 rounded-xl border transition-colors ${
+            className={`p-2 rounded-xl border transition-colors shrink-0 ${
               productosActivo
                 ? "bg-[#47B527] text-[#003B73] border-[#47B527]"
                 : "bg-white/10 text-[#47B527] border-white/15 hover:bg-white/20"
@@ -175,9 +208,9 @@ export function Sidebar() {
 
           <Link
             href="/auditoria"
-            aria-label="Registro de Auditoria"
-            title="Auditoria"
-            className={`p-2 rounded-xl border transition-colors ${
+            aria-label="Registro de Auditoría"
+            title="Auditoría"
+            className={`p-2 rounded-xl border transition-colors shrink-0 ${
               auditoriaActiva
                 ? "bg-[#47B527] text-[#003B73] border-[#47B527]"
                 : "bg-white/10 text-[#47B527] border-white/15 hover:bg-white/20"
@@ -186,13 +219,11 @@ export function Sidebar() {
             <ShieldCheck className="w-4 h-4" />
           </Link>
 
-          <div className="shrink-0">
-            <LogoutButton />
-          </div>
+          <LogoutButton iconOnly />
         </div>
       </header>
 
-      {/* Navegacion inferior fija en Movil (5 pestanas) */}
+      {/* Navegación inferior fija en Móvil (5 pestañas) */}
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 grid grid-cols-5 h-16 shadow-lg">
         {mobileBottomItems.map((item) => {
           const Icon = item.icon;

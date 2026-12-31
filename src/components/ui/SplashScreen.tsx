@@ -4,23 +4,32 @@ import { useEffect, useState } from "react";
 
 const SPLASH_KEY = "agrofinanzas_splash_visto";
 
+function esModoStandalone(): boolean {
+  if (typeof window === "undefined") return false;
+  const nav = window.navigator as Navigator & { standalone?: boolean };
+  return (
+    window.matchMedia?.("(display-mode: standalone)").matches ||
+    nav.standalone === true
+  );
+}
+
 export function SplashScreen() {
   const [visible, setVisible] = useState(false);
   const [saliendo, setSaliendo] = useState(false);
 
   useEffect(() => {
-    if (typeof window !== "undefined" && sessionStorage.getItem(SPLASH_KEY)) {
-      return;
-    }
+    if (typeof window === "undefined") return;
+    if (!esModoStandalone()) return;
+    if (sessionStorage.getItem(SPLASH_KEY)) return;
 
     sessionStorage.setItem(SPLASH_KEY, "1");
-    setVisible(true);
 
-    // Inicia el desvanecimiento a los 1150ms y desmonta a los 1650ms
-    const timerSalida = setTimeout(() => setSaliendo(true), 1150);
-    const timerOcultar = setTimeout(() => setVisible(false), 1650);
+    const timerMostrar = setTimeout(() => setVisible(true), 0);
+    const timerSalida = setTimeout(() => setSaliendo(true), 650);
+    const timerOcultar = setTimeout(() => setVisible(false), 1000);
 
     return () => {
+      clearTimeout(timerMostrar);
       clearTimeout(timerSalida);
       clearTimeout(timerOcultar);
     };
@@ -30,7 +39,7 @@ export function SplashScreen() {
 
   return (
     <div
-      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center transition-all duration-500 ease-out pointer-events-none ${
+      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center transition-all duration-350 ease-out pointer-events-none ${
         saliendo ? "opacity-0 scale-105" : "opacity-100 scale-100"
       }`}
       style={{
@@ -42,7 +51,7 @@ export function SplashScreen() {
       <div className="absolute w-72 h-72 rounded-full bg-[#47B527]/15 blur-3xl animate-pulse" />
 
       {/* Contenedor principal del logo */}
-      <div className="relative flex items-center justify-center animate-[logoPop_0.7s_cubic-bezier(0.22,1,0.36,1)_forwards]">
+      <div className="relative flex items-center justify-center animate-[logoPop_0.45s_cubic-bezier(0.22,1,0.36,1)_forwards]">
         {/* Anillo giratorio con gradiente */}
         <div
           className="absolute -inset-2.5 rounded-[28px] opacity-80 animate-[spinSlow_3.5s_linear_infinite]"
@@ -61,12 +70,12 @@ export function SplashScreen() {
           />
 
           {/* Destello de luz diagonal sobre el logo */}
-          <div className="absolute inset-0 z-20 -translate-x-full bg-gradient-to-r from-transparent via-white/70 to-transparent skew-x-[-20deg] animate-[shineSweep_1s_0.35s_ease-in-out_forwards]" />
+          <div className="absolute inset-0 z-20 -translate-x-full bg-gradient-to-r from-transparent via-white/70 to-transparent skew-x-[-20deg] animate-[shineSweep_0.65s_0.15s_ease-in-out_forwards]" />
         </div>
       </div>
 
       {/* Nombre de marca con entrada escalonada */}
-      <div className="mt-6 text-center opacity-0 animate-[fadeUp_0.55s_0.2s_cubic-bezier(0.22,1,0.36,1)_forwards]">
+      <div className="mt-6 text-center opacity-0 animate-[fadeUp_0.35s_0.1s_cubic-bezier(0.22,1,0.36,1)_forwards]">
         <p className="text-2xl font-extrabold tracking-[0.18em] text-white">
           <span className="text-[#5FD136]">AGRO</span>FINANZAS
         </p>
@@ -78,7 +87,7 @@ export function SplashScreen() {
       {/* Barra de progreso inferior */}
       <div className="mt-7 w-40 h-1 bg-white/15 rounded-full overflow-hidden">
         <div
-          className="h-full rounded-full animate-[loadingBar_1.15s_cubic-bezier(0.4,0,0.2,1)_forwards]"
+          className="h-full rounded-full animate-[loadingBar_0.65s_cubic-bezier(0.4,0,0.2,1)_forwards]"
           style={{
             background: "linear-gradient(90deg, #00A37E 0%, #5FD136 100%)",
           }}

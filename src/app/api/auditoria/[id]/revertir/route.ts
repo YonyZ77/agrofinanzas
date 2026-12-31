@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
-import { exigirSesion } from "@/lib/session-server";
+import { exigirAdmin } from "@/lib/session-server";
 import { registrarAuditoria, AUDITORIA_COOKIE_NAME } from "@/lib/auditoria";
+import { verificarTokenAuditoria } from "@/lib/auth";
 
 export async function POST(
   req: NextRequest,
@@ -10,16 +11,20 @@ export async function POST(
 ) {
   let sesion: { usuario: string };
   try {
-    sesion = await exigirSesion();
+    sesion = await exigirAdmin();
   } catch {
-    return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+    return NextResponse.json(
+      { error: "Acceso denegado. Se requiere rol ADMIN." },
+      { status: 403 }
+    );
   }
 
   const cookieStore = await cookies();
-  const desbloqueado = cookieStore.get(AUDITORIA_COOKIE_NAME)?.value === "1";
+  const tokenAuditoria = cookieStore.get(AUDITORIA_COOKIE_NAME)?.value;
+  const desbloqueado = await verificarTokenAuditoria(tokenAuditoria);
   if (!desbloqueado) {
     return NextResponse.json(
-      { error: "Sesion de auditoria bloqueada. Vuelve a ingresar la contraseña." },
+      { error: "Sesión de auditoría bloqueada. Vuelve a ingresar la contraseña." },
       { status: 403 }
     );
   }

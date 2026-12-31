@@ -3,8 +3,7 @@
 import {
   createContext,
   useContext,
-  useEffect,
-  useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 
@@ -17,32 +16,59 @@ interface ThemeContextValue {
 }
 
 const STORAGE_KEY = "agrofinanzas_tema";
+const listeners = new Set<() => void>();
+
+function emitirCambioTema() {
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
+function subscribeTema(callback: () => void) {
+  listeners.add(callback);
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === STORAGE_KEY) {
+      callback();
+    }
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    listeners.delete(callback);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+function getTemaSnapshot(): TemaApp {
+  try {
+    const guardado = localStorage.getItem(STORAGE_KEY);
+    if (guardado === "dark" || guardado === "light") return guardado;
+  } catch {
+    // Ignorar si localStorage no está disponible
+  }
+  return "light";
+}
+
+function getTemaServerSnapshot(): TemaApp {
+  return "light";
+}
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [tema, setTemaState] = useState<TemaApp>("light");
-
-  useEffect(() => {
-    try {
-      const guardado = localStorage.getItem(STORAGE_KEY);
-      if (guardado === "dark" || guardado === "light") {
-        setTemaState(guardado);
-        document.documentElement.setAttribute("data-theme", guardado);
-      }
-    } catch {
-      // Ignorar si localStorage no está disponible
-    }
-  }, []);
+  const tema = useSyncExternalStore(
+    subscribeTema,
+    getTemaSnapshot,
+    getTemaServerSnapshot
+  );
 
   const setTema = (nuevo: TemaApp) => {
-    setTemaState(nuevo);
     document.documentElement.setAttribute("data-theme", nuevo);
     try {
       localStorage.setItem(STORAGE_KEY, nuevo);
     } catch {
       // Ignorar
     }
+    emitirCambioTema();
   };
 
   const toggleTema = () => setTema(tema === "dark" ? "light" : "dark");

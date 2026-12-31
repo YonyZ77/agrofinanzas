@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import JSZip from "jszip";
 import { prisma } from "@/lib/prisma";
 import { exigirAdmin } from "@/lib/session-server";
+import { esUrlImagenPermitida } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
 
@@ -27,48 +28,9 @@ function extraerNombreArchivoDeUrl(url: string, fallback: string): string {
   }
 }
 
-function esUrlImagenPermitida(urlFinal: string, origenApp: string): boolean {
-  try {
-    const parsed = new URL(urlFinal);
-
-    // Permitir rutas propias del mismo servidor
-    if (
-      parsed.origin === origenApp &&
-      (parsed.protocol === "http:" || parsed.protocol === "https:")
-    ) {
-      return true;
-    }
-
-    // Permitir únicamente HTTPS del bucket configurado en Supabase Storage
-    const supabaseBase = (
-      process.env.NEXT_PUBLIC_SUPABASE_URL ||
-      process.env.SUPABASE_URL ||
-      ""
-    ).trim();
-    if (!supabaseBase) return false;
-
-    const base = new URL(supabaseBase);
-    const bucket = (process.env.SUPABASE_BUCKET || "clientes-docs").trim();
-
-    if (parsed.protocol !== "https:" || parsed.origin !== base.origin) {
-      return false;
-    }
-
-    const path = parsed.pathname;
-    return (
-      path.startsWith(`/storage/v1/object/public/${bucket}/`) ||
-      path.startsWith(`/storage/v1/object/sign/${bucket}/`) ||
-      path.startsWith(`/storage/v1/object/${bucket}/`)
-    );
-  } catch {
-    return false;
-  }
-}
-
 export async function GET(req: NextRequest) {
   try {
-    const res = await exigirAdmin();
-    if (res instanceof NextResponse) return res;
+    await exigirAdmin();
   } catch {
     return NextResponse.json(
       { error: "Acceso denegado. Se requiere rol ADMIN." },

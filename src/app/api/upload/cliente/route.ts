@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { exigirSesion } from "@/lib/session-server";
+import { detectarMimeImagen } from "@/lib/security";
 
 const TIPOS_PERMITIDOS = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
 const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -48,10 +49,18 @@ export async function POST(req: NextRequest) {
     }
 
     const bytes = await archivo.arrayBuffer();
+    const mimeReal = detectarMimeImagen(bytes);
+    if (!mimeReal) {
+      return NextResponse.json(
+        { error: "El archivo no es una imagen JPG, PNG o WebP válida." },
+        { status: 400 }
+      );
+    }
+
     const ext =
-      archivo.type === "image/png"
+      mimeReal === "image/png"
         ? "png"
-        : archivo.type === "image/webp"
+        : mimeReal === "image/webp"
         ? "webp"
         : "jpg";
 
@@ -66,7 +75,7 @@ export async function POST(req: NextRequest) {
       headers: {
         Authorization: `Bearer ${serviceRoleKey}`,
         apikey: serviceRoleKey,
-        "Content-Type": archivo.type,
+        "Content-Type": mimeReal,
         "x-upsert": "true",
       },
       body: bytes,

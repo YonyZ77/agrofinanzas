@@ -26,9 +26,7 @@ export async function PATCH(
 ) {
   let sesion: { usuario?: string; nombre?: string; email?: string };
   try {
-    const res = await exigirSesion();
-    if (res instanceof NextResponse) return res;
-    sesion = res as { usuario?: string; nombre?: string; email?: string };
+    sesion = await exigirSesion();
   } catch {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }

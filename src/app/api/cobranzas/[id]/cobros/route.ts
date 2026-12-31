@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { exigirSesion } from "@/lib/session-server";
 import { registrarAuditoria } from "@/lib/auditoria";
+import { parseFechaMediodiaUtc } from "@/lib/formatters";
 import { registrarCobroSchema } from "@/lib/validations/cobranza.schema";
 
 export async function POST(
@@ -44,10 +45,10 @@ export async function POST(
     const cobrador = cobradorInput ?? sesion.usuario;
 
     const fechaCobro = fechaCobroRaw
-      ? new Date(`${fechaCobroRaw}T12:00:00.000Z`)
+      ? parseFechaMediodiaUtc(fechaCobroRaw)
       : new Date();
 
-    if (Number.isNaN(fechaCobro.getTime())) {
+    if (!fechaCobro) {
       return NextResponse.json(
         { error: "La fecha de cobro no es valida" },
         { status: 400 }

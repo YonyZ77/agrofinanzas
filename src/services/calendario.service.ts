@@ -1,8 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import {
+  calcularProximaCuotaParaguay,
   formatearIsoDesdePartes,
   obtenerFechaParaguayPartes,
-  sumarCicloParaguay,
 } from "@/lib/fechas-cuotas";
 
 export interface CuotaProgramada {
@@ -67,40 +67,35 @@ export async function obtenerCalendarioCobranzas(): Promise<ResumenCalendario> {
   });
 
   const todasProgramadas: CuotaProgramada[] = [];
-  const msPorDia = 1000 * 60 * 60 * 24;
 
   for (const cob of cobranzasActivas) {
     const totalPagado = cob.cobros.reduce((acc, p) => acc + p.monto, 0);
-    const saldoPendiente = Math.max(0, cob.precio - totalPagado);
-    if (saldoPendiente <= 0) continue;
+    const calculo = calcularProximaCuotaParaguay({
+      precio: cob.precio,
+      totalPagado,
+      cantidadPagos: cob.cantidadPagos,
+      fechaInicio: cob.fechaInicio,
+      fechaCompra: cob.fechaCompra,
+      diasCiclo: cob.modalidadPago.diasCiclo,
+      nombreModalidad: cob.modalidadPago.nombre,
+      hoyUtcMediodia,
+    });
+    if (!calculo) continue;
 
-    const totalCuotas = Math.max(1, cob.cantidadPagos);
-    const valorCuotaBase = Math.ceil(cob.precio / totalCuotas);
-    const cuotasCubiertas =
-      valorCuotaBase > 0 ? Math.floor(totalPagado / valorCuotaBase) : 0;
-
-    // Índice 0-based igual que en resumen.service.ts (cuota 1 = fechaInicio)
-    const indiceProximaCuota = Math.min(totalCuotas - 1, cuotasCubiertas);
-    const cuotaNumero = indiceProximaCuota + 1;
-    const montoCuota = Math.min(saldoPendiente, valorCuotaBase);
-
-    const fechaBase = cob.fechaInicio || cob.fechaCompra;
-    const fechaVenc = sumarCicloParaguay(
-      fechaBase,
-      indiceProximaCuota,
-      cob.modalidadPago.diasCiclo || 30,
-      cob.modalidadPago.nombre
-    );
+    const {
+      cuotaNumero,
+      totalCuotas,
+      montoCuota,
+      saldoPendiente,
+      fechaVencimiento: fechaVenc,
+      diasDiferencia,
+    } = calculo;
 
     const partesVenc = obtenerFechaParaguayPartes(fechaVenc);
     const fechaVencimientoIso = formatearIsoDesdePartes(
       partesVenc.year,
       partesVenc.month,
       partesVenc.day
-    );
-
-    const diasDiferencia = Math.round(
-      (fechaVenc.getTime() - hoyUtcMediodia) / msPorDia
     );
 
     let estadoVencimiento: "ATRASADO" | "HOY" | "PROXIMO" = "PROXIMO";

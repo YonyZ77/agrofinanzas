@@ -9,9 +9,7 @@ export async function POST(
 ) {
   let sesion: { usuario: string };
   try {
-    const res = await exigirAdmin();
-    if (res instanceof NextResponse) return res;
-    sesion = res as { usuario: string };
+    sesion = await exigirAdmin();
   } catch {
     return NextResponse.json(
       { error: "Acceso denegado. Se requiere rol ADMIN." },
