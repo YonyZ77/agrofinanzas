@@ -31,7 +31,15 @@ export const clienteSchema = z.object({
     .trim()
     .min(2, "El nombre debe tener al menos 2 caracteres")
     .max(120, "El nombre es demasiado largo"),
+  tipoDocumento: z.enum(["CI", "RUC", "DNI"]).optional().default("CI"),
   ci: optionalCiOrNull,
+  ruc: z
+    .union([z.string(), z.null(), z.undefined()])
+    .transform((val) => {
+      if (!val) return null;
+      const limpio = val.replace(/[^\d-]/g, "").trim();
+      return limpio.length > 0 ? limpio : null;
+    }),
   fechaNacimiento: optionalStrOrNull,
   codigoFacturacion: optionalStrOrNull,
   telefono: optionalStrOrNull,

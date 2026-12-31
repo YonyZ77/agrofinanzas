@@ -16,12 +16,46 @@ import {
   IdCard,
   CheckCircle2,
   Archive,
+  AlertTriangle,
 } from "lucide-react";
 import { useUI } from "@/components/ui/UIProvider";
 import {
   DocumentosClienteUploader,
   DocumentosGaranteUploader,
 } from "./DocumentosClienteUploader";
+
+type TipoDocumento = "CI" | "RUC" | "DNI";
+
+function formatearDocumento(valor: string, tipo: TipoDocumento): string {
+  const digitos = valor.replace(/[^\d]/g, "");
+  if (!digitos) return "";
+
+  if (tipo === "RUC") {
+    const limitado = digitos.slice(0, 9);
+    if (limitado.length <= 1) return limitado;
+    return `${limitado.slice(0, -1)}-${limitado.slice(-1)}`;
+  }
+
+  if (tipo === "DNI") {
+    const limitado = digitos.slice(0, 8);
+    return limitado.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  }
+
+  const limitado = digitos.slice(0, 7);
+  return limitado.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+}
+
+function getLabelDocumento(tipo: TipoDocumento): string {
+  if (tipo === "RUC") return "Número de RUC";
+  if (tipo === "DNI") return "Número de DNI";
+  return "Cédula (CI)";
+}
+
+function getPlaceholderDocumento(tipo: TipoDocumento): string {
+  if (tipo === "RUC") return "Ej: 5061299-4";
+  if (tipo === "DNI") return "Ej: 35.123.456";
+  return "Ej: 5.061.299";
+}
 
 interface GaranteItem {
   nombre: string;
@@ -61,7 +95,9 @@ export function NuevoClienteModal() {
 
   const [abierto, setAbierto] = useState(false);
   const [nombre, setNombre] = useState("");
+  const [tipoDocumento, setTipoDocumento] = useState<TipoDocumento>("CI");
   const [ci, setCi] = useState("");
+  const [ruc, setRuc] = useState("");
   const [fechaNacimiento, setFechaNacimiento] = useState("");
   const [codigoFacturacion, setCodigoFacturacion] = useState("");
   const [telefono, setTelefono] = useState("");
@@ -79,6 +115,7 @@ export function NuevoClienteModal() {
   const [garantes, setGarantes] = useState<GaranteItem[]>([
     crearGaranteVacio(),
   ]);
+  const [enInforconf, setEnInforconf] = useState(false);
   const [ciFrenteUrl, setCiFrenteUrl] = useState<string | null>(null);
   const [ciDorsoUrl, setCiDorsoUrl] = useState<string | null>(null);
   const [casaFotoUrl, setCasaFotoUrl] = useState<string | null>(null);
@@ -127,7 +164,9 @@ export function NuevoClienteModal() {
 
   const resetForm = () => {
     setNombre("");
+    setTipoDocumento("CI");
     setCi("");
+    setRuc("");
     setFechaNacimiento("");
     setCodigoFacturacion("");
     setTelefono("");
@@ -141,10 +180,16 @@ export function NuevoClienteModal() {
     setTrabajos([crearTrabajoVacio()]);
     setReferencias([""]);
     setGarantes([crearGaranteVacio()]);
+    setEnInforconf(false);
     setCiFrenteUrl(null);
     setCiDorsoUrl(null);
     setCasaFotoUrl(null);
     setEstadoActivo("true");
+  };
+
+  const handleTipoDocumentoChange = (nuevoTipo: TipoDocumento) => {
+    setTipoDocumento(nuevoTipo);
+    setCi((prev) => formatearDocumento(prev, nuevoTipo));
   };
 
   const agregarTelefonoExtra = () => {
@@ -229,7 +274,7 @@ export function NuevoClienteModal() {
         camposCompletados++;
       }
       if (data.ci) {
-        setCi(data.ci);
+        setCi(formatearDocumento(data.ci, tipoDocumento));
         if (!codigoFacturacion.trim()) setCodigoFacturacion(data.ci);
         camposCompletados++;
       }
@@ -357,7 +402,13 @@ export function NuevoClienteModal() {
       return;
     }
 
-    const ciLimpio = ci.replace(/[^\d]/g, "").trim() || null;
+    const ciLimpio =
+      tipoDocumento === "RUC"
+        ? ci.replace(/[^\d-]/g, "").trim() || null
+        : ci.replace(/[^\d]/g, "").trim() || null;
+    const rucLimpio =
+      ruc.replace(/[^\d-]/g, "").trim() ||
+      (tipoDocumento === "RUC" ? ciLimpio : null);
     const telefonosExtraLimpios = telefonosExtra
       .map((t) => t.trim())
       .filter((t) => t.length > 0);
@@ -405,9 +456,11 @@ export function NuevoClienteModal() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           nombre: nombre.trim(),
+          tipoDocumento,
           ci: ciLimpio,
+          ruc: rucLimpio,
           fechaNacimiento: fechaNacimiento || null,
-          codigoFacturacion: codigoFacturacion.trim() || ciLimpio,
+          codigoFacturacion: codigoFacturacion.trim() || rucLimpio || ciLimpio,
           telefono: telefono.trim() || null,
           telefonosExtra: telefonosExtraLimpios,
           email: email.trim() || null,
@@ -423,6 +476,7 @@ export function NuevoClienteModal() {
           garanteNombre: garantesLimpios[0]?.nombre ?? null,
           garanteCi: garantesLimpios[0]?.ci ?? null,
           garanteTelefono: garantesLimpios[0]?.telefono ?? null,
+          enInforconf,
           ciFrenteUrl,
           ciDorsoUrl,
           casaFotoUrl,
@@ -577,17 +631,56 @@ export function NuevoClienteModal() {
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
-                        <label className={labelClass}>Cédula (CI)</label>
+                        <label className={labelClass}>Tipo Documento</label>
+                        <select
+                          value={tipoDocumento}
+                          onChange={(e) =>
+                            handleTipoDocumentoChange(
+                              e.target.value as TipoDocumento
+                            )
+                          }
+                          className={inputClass}
+                        >
+                          <option value="CI">CI (Paraguay)</option>
+                          <option value="RUC">RUC</option>
+                          <option value="DNI">DNI (Extranjero)</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className={labelClass}>
+                          {getLabelDocumento(tipoDocumento)}
+                        </label>
                         <input
                           type="text"
                           inputMode="numeric"
                           value={ci}
-                          onChange={(e) => setCi(e.target.value)}
-                          placeholder="Ej: 5061299"
+                          onChange={(e) =>
+                            setCi(
+                              formatearDocumento(e.target.value, tipoDocumento)
+                            )
+                          }
+                          placeholder={getPlaceholderDocumento(tipoDocumento)}
                           className={inputClass}
                         />
                       </div>
 
+                      <div>
+                        <label className={labelClass}>RUC (Opcional)</label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={ruc}
+                          onChange={(e) =>
+                            setRuc(formatearDocumento(e.target.value, "RUC"))
+                          }
+                          placeholder="Ej: 5061299-4"
+                          className={inputClass}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className={labelClass}>
                           Fecha de Nacimiento
@@ -608,7 +701,7 @@ export function NuevoClienteModal() {
                           type="text"
                           value={codigoFacturacion}
                           onChange={(e) => setCodigoFacturacion(e.target.value)}
-                          placeholder="Se autocompleta con CI"
+                          placeholder="Se autocompleta con RUC o CI"
                           className={inputClass}
                         />
                       </div>
@@ -1057,61 +1150,87 @@ export function NuevoClienteModal() {
                   </div>
                 </div>
 
-                {/* 6. Estado en Cartera (sin dropdown flotante para evitar saltos en PC) */}
+                {/* 6. Estado en Cartera e Inforconf */}
                 <div className={cardClass}>
-                  <label className={labelClass}>6. Estado en Cartera</label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => setEstadoActivo("true")}
-                      className={`p-3 rounded-xl border text-left transition-all flex items-start gap-2.5 ${
-                        estadoActivo === "true"
-                          ? "bg-[#47B527]/10 border-[#47B527] ring-2 ring-[#47B527]/20"
-                          : "bg-white border-slate-200 hover:border-slate-300"
-                      }`}
-                    >
-                      <CheckCircle2
-                        className={`w-4 h-4 mt-0.5 shrink-0 ${
-                          estadoActivo === "true"
-                            ? "text-[#128A2A]"
-                            : "text-slate-400"
-                        }`}
-                      />
-                      <div>
-                        <span className="block text-xs font-bold text-slate-900">
-                          Activo
-                        </span>
-                        <span className="block text-[11px] text-slate-500">
-                          Visible en listados y nuevas ventas
-                        </span>
-                      </div>
-                    </button>
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#003B73]">
+                    6. Estado y Seguimiento
+                  </span>
 
-                    <button
-                      type="button"
-                      onClick={() => setEstadoActivo("false")}
-                      className={`p-3 rounded-xl border text-left transition-all flex items-start gap-2.5 ${
-                        estadoActivo === "false"
-                          ? "bg-slate-200/70 border-slate-500 ring-2 ring-slate-400/25"
-                          : "bg-white border-slate-200 hover:border-slate-300"
-                      }`}
-                    >
-                      <Archive
-                        className={`w-4 h-4 mt-0.5 shrink-0 ${
-                          estadoActivo === "false"
-                            ? "text-slate-700"
-                            : "text-slate-400"
-                        }`}
-                      />
-                      <div>
-                        <span className="block text-xs font-bold text-slate-900">
-                          Inactivo / Archivado
-                        </span>
-                        <span className="block text-[11px] text-slate-500">
-                          Oculto en selecciones rápidas
-                        </span>
+                  <div className="space-y-3">
+                    <div>
+                      <label className={labelClass}>Estado en Cartera</label>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => setEstadoActivo("true")}
+                          className={`p-3 rounded-xl border text-left transition-all flex items-start gap-2.5 ${
+                            estadoActivo === "true"
+                              ? "bg-[#47B527]/10 border-[#47B527] ring-2 ring-[#47B527]/20"
+                              : "bg-white border-slate-200 hover:border-slate-300"
+                          }`}
+                        >
+                          <CheckCircle2
+                            className={`w-4 h-4 mt-0.5 shrink-0 ${
+                              estadoActivo === "true"
+                                ? "text-[#128A2A]"
+                                : "text-slate-400"
+                            }`}
+                          />
+                          <div>
+                            <span className="block text-xs font-bold text-slate-900">
+                              Activo
+                            </span>
+                            <span className="block text-[11px] text-slate-500">
+                              Visible en listados y nuevas ventas
+                            </span>
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setEstadoActivo("false")}
+                          className={`p-3 rounded-xl border text-left transition-all flex items-start gap-2.5 ${
+                            estadoActivo === "false"
+                              ? "bg-slate-200/70 border-slate-500 ring-2 ring-slate-400/25"
+                              : "bg-white border-slate-200 hover:border-slate-300"
+                          }`}
+                        >
+                          <Archive
+                            className={`w-4 h-4 mt-0.5 shrink-0 ${
+                              estadoActivo === "false"
+                                ? "text-slate-700"
+                                : "text-slate-400"
+                            }`}
+                          />
+                          <div>
+                            <span className="block text-xs font-bold text-slate-900">
+                              Inactivo / Archivado
+                            </span>
+                            <span className="block text-[11px] text-slate-500">
+                              Oculto en selecciones rápidas
+                            </span>
+                          </div>
+                        </button>
                       </div>
-                    </button>
+                    </div>
+
+                    <label className="flex items-start gap-2.5 p-3 rounded-xl border border-amber-200 bg-amber-50/70 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={enInforconf}
+                        onChange={(e) => setEnInforconf(e.target.checked)}
+                        className="mt-0.5 w-4 h-4 accent-amber-600 rounded"
+                      />
+                      <div className="text-xs leading-tight">
+                        <span className="font-semibold text-amber-900 inline-flex items-center gap-1">
+                          <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
+                          Marcado en Inforconf
+                        </span>
+                        <p className="text-[11px] text-amber-800/80 mt-0.5">
+                          Seguimiento manual para clientes en mora (+90 días).
+                        </p>
+                      </div>
+                    </label>
                   </div>
                 </div>
               </div>

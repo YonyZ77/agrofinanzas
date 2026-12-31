@@ -241,12 +241,15 @@ export default async function ClienteDetallePage({
             cliente={{
               id: cliente.id,
               nombre: cliente.nombre,
+              tipoDocumento: cliente.tipoDocumento,
               ci: cliente.ci,
+              ruc: cliente.ruc,
               fechaNacimiento: cliente.fechaNacimiento
                 ? cliente.fechaNacimiento.toISOString().slice(0, 10)
                 : null,
               codigoFacturacion: cliente.codigoFacturacion,
               telefono: cliente.telefono,
+              telefonosExtra: cliente.telefonosExtra,
               email: cliente.email,
               departamento: cliente.departamento,
               ciudad: cliente.ciudad,
@@ -254,6 +257,7 @@ export default async function ClienteDetallePage({
               direccion: cliente.direccion,
               mapsUrl: cliente.mapsUrl,
               lugarTrabajo: cliente.lugarTrabajo,
+              lugarTrabajoMapsUrl: cliente.lugarTrabajoMapsUrl,
               referencias: cliente.referencias,
               garanteNombre: cliente.garanteNombre,
               garanteCi: cliente.garanteCi,
@@ -332,11 +336,18 @@ export default async function ClienteDetallePage({
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600">
                 <span className="inline-flex items-center gap-1.5">
                   <CreditCard className="w-3.5 h-3.5 text-[#09359A]" />
-                  CI:{" "}
+                  {cliente.tipoDocumento || "CI"}:{" "}
                   <strong className="text-slate-800">
                     {cliente.ci || "No registrada"}
                   </strong>
                 </span>
+
+                {cliente.ruc && cliente.ruc !== cliente.ci && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <CreditCard className="w-3.5 h-3.5 text-[#09359A]" />
+                    RUC: <strong className="text-slate-800">{cliente.ruc}</strong>
+                  </span>
+                )}
 
                 {cliente.fechaNacimiento && (
                   <span className="inline-flex items-center gap-1.5">
@@ -380,6 +391,16 @@ export default async function ClienteDetallePage({
                     </a>
                   )}
                 </span>
+
+                {cliente.telefonosExtra && cliente.telefonosExtra.length > 0 && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Phone className="w-3.5 h-3.5 text-slate-400" />
+                    Extra:{" "}
+                    <strong className="text-slate-700">
+                      {cliente.telefonosExtra.join(" · ")}
+                    </strong>
+                  </span>
+                )}
 
                 {cliente.email && (
                   <a
@@ -457,14 +478,36 @@ export default async function ClienteDetallePage({
           {tieneDatosExtra && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-4 border-t border-slate-100">
               {cliente.lugarTrabajo && (
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 uppercase mb-1">
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 uppercase">
                     <Briefcase className="w-3.5 h-3.5 text-[#09359A]" />
                     Lugar de Trabajo
                   </span>
-                  <p className="text-xs font-medium text-slate-800">
+                  <p className="text-xs font-medium text-slate-800 whitespace-pre-line">
                     {cliente.lugarTrabajo}
                   </p>
+                  {cliente.lugarTrabajoMapsUrl &&
+                    cliente.lugarTrabajoMapsUrl
+                      .split("\n")
+                      .map((u) => u.trim())
+                      .filter(Boolean)
+                      .map((url, idx) => {
+                        const href = /^https?:\/\//i.test(url)
+                          ? url
+                          : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(url)}`;
+                        return (
+                          <a
+                            key={idx}
+                            href={href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 mr-2 text-[11px] font-semibold text-[#09359A] hover:underline"
+                          >
+                            <ExternalLink className="w-3 h-3" />
+                            Mapa trabajo{idx > 0 ? ` ${idx + 1}` : ""}
+                          </a>
+                        );
+                      })}
                 </div>
               )}
 
@@ -474,7 +517,7 @@ export default async function ClienteDetallePage({
                     <Users className="w-3.5 h-3.5 text-[#09359A]" />
                     Referencias
                   </span>
-                  <p className="text-xs font-medium text-slate-800">
+                  <p className="text-xs font-medium text-slate-800 whitespace-pre-line">
                     {cliente.referencias}
                   </p>
                 </div>
@@ -496,6 +539,16 @@ export default async function ClienteDetallePage({
                     {g.ci ? `CI: ${g.ci}` : ""}
                     {g.ci && g.telefono ? " · " : ""}
                     {g.telefono ? `Tel: ${g.telefono}` : ""}
+                    {g.fechaNacimiento
+                      ? `${g.ci || g.telefono ? " · " : ""}Nac.: ${new Date(
+                          g.fechaNacimiento
+                        )
+                          .toISOString()
+                          .slice(0, 10)
+                          .split("-")
+                          .reverse()
+                          .join("/")}`
+                      : ""}
                   </p>
                 </div>
               ))}
