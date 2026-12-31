@@ -121,7 +121,7 @@ export async function obtenerResumenFinanciero(): Promise<ResumenDashboard> {
         (SELECT COUNT(*) FROM "Cobranza" WHERE estado = 'ACTIVO') AS "cobranzasActivas",
         (SELECT COUNT(*) FROM "Cobranza" WHERE estado = 'PAGADO') AS "cobranzasPagadas",
         (SELECT COALESCE(SUM(precio), 0) FROM "Cobranza") AS "totalVendido",
-        (SELECT COALESCE(SUM(precio - (costo + COALESCE("costoInstalacion", 0) + COALESCE("costoFlete", 0))), 0) FROM "Cobranza" WHERE costo IS NOT NULL) AS "gananciaEstimada",
+        (SELECT COALESCE(SUM(precio - costo), 0) FROM "Cobranza" WHERE costo IS NOT NULL) AS "gananciaEstimada",
         (SELECT COUNT(*) FROM "Cobranza" WHERE costo IS NOT NULL) AS "operacionesConCosto",
         (SELECT COALESCE(SUM(monto), 0) FROM "Cobro") AS "totalCobrado",
         (SELECT COALESCE(SUM(monto), 0) FROM "Cobro" WHERE "fechaCobro" >= ${inicioMes}) AS "cobradoMes",

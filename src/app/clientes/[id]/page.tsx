@@ -149,10 +149,8 @@ export default async function ClienteDetallePage({
         ? Math.ceil(baseCuota / cob.cantidadPagos)
         : pendiente;
 
-    const costoTotal =
-      cob.costo !== null || cob.costoInstalacion > 0 || cob.costoFlete > 0
-        ? (cob.costo ?? 0) + cob.costoInstalacion + cob.costoFlete
-        : null;
+    // Instalación y flete los realiza el propio vendedor, por lo que forman parte de su ganancia
+    const costoTotal = cob.costo !== null ? cob.costo : null;
 
     const gananciaCalc =
       cob.ganancia !== null
