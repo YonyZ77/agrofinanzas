@@ -38,6 +38,7 @@ const editarCobranzaSchema = z.object({
   categoria: optionalStrOrNull,
   proveedor: optionalStrOrNull,
   facturaNumero: optionalStrOrNull,
+  cobrador: optionalStrOrNull,
   precio: z.coerce
     .number()
     .int()
@@ -101,6 +102,7 @@ export async function PATCH(
       categoria: categoriaInput,
       proveedor: proveedorInput,
       facturaNumero: facturaNumeroInput,
+      cobrador: cobradorInput,
       precio,
       costo: costoInput,
       costoInstalacion: costoInstalacionInput,
@@ -133,6 +135,8 @@ export async function PATCH(
         facturaNumeroInput === undefined
           ? actual.facturaNumero
           : facturaNumeroInput;
+      const cobrador =
+        cobradorInput === undefined ? actual.cobrador : cobradorInput;
       const totalPagado = actual.cobros.reduce((acc, c) => acc + c.monto, 0);
 
       if (precio < totalPagado) {
@@ -181,6 +185,11 @@ export async function PATCH(
       if ((actual.facturaNumero ?? null) !== facturaNumero) {
         cambios.push(
           `Factura: ${actual.facturaNumero || "(vacía)"} -> ${facturaNumero || "(vacía)"}`
+        );
+      }
+      if ((actual.cobrador ?? null) !== cobrador) {
+        cambios.push(
+          `Vendedor/Cobrador: ${actual.cobrador || "(vacío)"} -> ${cobrador || "(vacío)"}`
         );
       }
       if (actual.precio !== precio) {
@@ -239,6 +248,7 @@ export async function PATCH(
           categoria,
           proveedor,
           facturaNumero,
+          cobrador,
           precio,
           costo,
           costoInstalacion,
@@ -266,6 +276,7 @@ export async function PATCH(
             categoria: actual.categoria,
             proveedor: actual.proveedor,
             facturaNumero: actual.facturaNumero,
+            cobrador: actual.cobrador,
             precio: actual.precio,
             costo: actual.costo,
             costoInstalacion: actual.costoInstalacion,
@@ -282,6 +293,7 @@ export async function PATCH(
             categoria,
             proveedor,
             facturaNumero,
+            cobrador,
             precio,
             costo,
             costoInstalacion,

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Pencil, X, Save, Loader2 } from "lucide-react";
+import { Pencil, X, Save, Loader2, UserCheck } from "lucide-react";
 import { useUI } from "@/components/ui/UIProvider";
 import { InputGuaranies } from "@/components/ui/InputGuaranies";
 import {
@@ -17,6 +17,7 @@ export interface CobranzaEditable {
   categoria?: string | null;
   proveedor?: string | null;
   facturaNumero?: string | null;
+  cobrador?: string | null;
   precio: number;
   costo: number | null;
   costoInstalacion?: number;
@@ -54,6 +55,7 @@ export function EditarCobranzaModal({
   const [facturaNumero, setFacturaNumero] = useState(
     cobranza.facturaNumero || ""
   );
+  const [cobrador, setCobrador] = useState(cobranza.cobrador || "");
   const [precio, setPrecio] = useState(String(cobranza.precio));
   const [costo, setCosto] = useState(
     cobranza.costo !== null ? String(cobranza.costo) : ""
@@ -84,6 +86,7 @@ export function EditarCobranzaModal({
     setCategoria(cobranza.categoria || "");
     setProveedor(cobranza.proveedor || "");
     setFacturaNumero(cobranza.facturaNumero || "");
+    setCobrador(cobranza.cobrador || "");
     setPrecio(String(cobranza.precio));
     setCosto(cobranza.costo !== null ? String(cobranza.costo) : "");
     setCostoInstalacion(
@@ -155,6 +158,7 @@ export function EditarCobranzaModal({
           categoria: categoria.trim() || null,
           proveedor: proveedor.trim() || null,
           facturaNumero: facturaNumero.trim() || null,
+          cobrador: cobrador.trim() || null,
           precio: precioNum,
           costo: costoNum,
           costoInstalacion: instNum,
@@ -228,6 +232,22 @@ export function EditarCobranzaModal({
               onSubmit={handleGuardar}
               className="flex-1 overflow-y-auto overscroll-contain touch-pan-y p-5 space-y-4"
             >
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Vendido por / Cobrador
+                </label>
+                <div className="relative">
+                  <UserCheck className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={cobrador}
+                    onChange={(e) => setCobrador(e.target.value)}
+                    placeholder="Ej: David Ibarra"
+                    className="w-full pl-9 pr-3 py-2 text-sm bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                  />
+                </div>
+              </div>
+
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Producto / Concepto *

@@ -117,6 +117,8 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      const cobradorFinal = cobrador && cobrador.trim() ? cobrador.trim() : sesion.usuario;
+
       const cobranza = await tx.cobranza.create({
         data: {
           clienteId,
@@ -126,7 +128,7 @@ export async function POST(req: NextRequest) {
           concepto,
           proveedor,
           facturaNumero,
-          cobrador,
+          cobrador: cobradorFinal,
           precio,
           costo,
           costoInstalacion,
@@ -149,6 +151,7 @@ export async function POST(req: NextRequest) {
             cargoExtra: 0,
             fechaCobro: fechaCompra,
             observacion: "Entrega inicial",
+            cobrador: cobradorFinal,
           },
         });
       }
@@ -168,7 +171,7 @@ export async function POST(req: NextRequest) {
           concepto,
           proveedor,
           facturaNumero,
-          cobrador,
+          cobrador: cobradorFinal,
           precio,
           costo,
           costoInstalacion,

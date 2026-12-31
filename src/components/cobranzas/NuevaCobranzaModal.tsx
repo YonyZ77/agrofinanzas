@@ -16,6 +16,8 @@ import {
   CheckCircle2,
   Package,
   Loader2,
+  UserCheck,
+  Search,
 } from "lucide-react";
 import { useUI } from "@/components/ui/UIProvider";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -170,6 +172,11 @@ export function NuevaCobranzaModal({
   );
   const [cargandoProductos, setCargandoProductos] = useState(false);
   const [productoId, setProductoId] = useState<string>("");
+  const [mostrarSugerenciasProducto, setMostrarSugerenciasProducto] = useState(false);
+  const [creandoProductoRapido, setCreandoProductoRapido] = useState(false);
+  const [nuevoProdCodigo, setNuevoProdCodigo] = useState("");
+  const [guardandoProductoRapido, setGuardandoProductoRapido] = useState(false);
+  const [cobrador, setCobrador] = useState("");
 
   useEffect(() => {
     setMontado(true);
@@ -315,23 +322,28 @@ export function NuevaCobranzaModal({
     [categorias]
   );
 
-  const opcionesProductos = useMemo(
-    () =>
-      productosCatalogo.map((p) => {
-        const partes: string[] = [gs(p.precio)];
-        if (p.codigo) partes.push(`Cód: ${p.codigo}`);
-        if (p.categoria) partes.push(p.categoria);
-        return {
-          value: String(p.id),
-          label: p.nombre,
-          sublabel: partes.join(" · "),
-        };
-      }),
-    [productosCatalogo]
-  );
+  const [concepto, setConcepto] = useState("");
+
+  const productosFiltrados = useMemo(() => {
+    const q = concepto.trim().toLowerCase();
+    const lista = q
+      ? productosCatalogo.filter(
+          (p) =>
+            p.nombre.toLowerCase().includes(q) ||
+            (p.codigo && p.codigo.toLowerCase().includes(q)) ||
+            (p.categoria && p.categoria.toLowerCase().includes(q))
+        )
+      : productosCatalogo;
+    return lista.slice(0, 8);
+  }, [productosCatalogo, concepto]);
+
+  const existeProductoExacto = useMemo(() => {
+    const q = concepto.trim().toLowerCase();
+    if (!q) return true;
+    return productosCatalogo.some((p) => p.nombre.toLowerCase() === q);
+  }, [productosCatalogo, concepto]);
 
   // Estados de la venta / producto y fechas
-  const [concepto, setConcepto] = useState("");
   const [precio, setPrecio] = useState("");
   const [costo, setCosto] = useState("");
   const [costoInstalacion, setCostoInstalacion] = useState("");
@@ -381,6 +393,83 @@ export function NuevaCobranzaModal({
       setVerDatosComerciales(true);
     } else {
       setProveedor("");
+    }
+    setMostrarSugerenciasProducto(false);
+    setCreandoProductoRapido(false);
+  };
+
+  const handleGuardarProductoRapido = async () => {
+    const nombreLimpio = concepto.trim();
+    if (!nombreLimpio) {
+      toast.warning(
+        "Falta el nombre",
+        "Escribí el nombre del producto antes de guardarlo en el catálogo."
+      );
+      return;
+    }
+    if (precioNum <= 0) {
+      toast.warning(
+        "Falta el precio",
+        "Completá el Precio Venta / Total (mayor a Gs. 0) para guardar en el catálogo."
+      );
+      return;
+    }
+
+    setGuardandoProductoRapido(true);
+    try {
+      const res = await fetch("/api/productos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          codigo: nuevoProdCodigo.trim() || null,
+          nombre: nombreLimpio,
+          categoria: categoria.trim() || null,
+          proveedor: proveedor.trim() || null,
+          costo: costo.trim() !== "" ? costoNum : null,
+          costoInstalacion: instalacionNum,
+          costoFlete: fleteNum,
+          precio: precioNum,
+          stock: 0,
+          activo: true,
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(
+          "No se pudo guardar en catálogo",
+          data.error || "Verificá los datos del producto."
+        );
+        return;
+      }
+
+      const creado: ProductoOption = {
+        id: data.id,
+        codigo: data.codigo ?? null,
+        nombre: data.nombre,
+        categoria: data.categoria ?? null,
+        proveedor: data.proveedor ?? null,
+        costo: data.costo ?? null,
+        costoInstalacion: data.costoInstalacion ?? 0,
+        costoFlete: data.costoFlete ?? 0,
+        precio: data.precio,
+        stock: data.stock ?? 0,
+        activo: true,
+      };
+
+      setProductosCatalogo((prev) => [creado, ...prev]);
+      setProductoId(String(creado.id));
+      setNuevoProdCodigo("");
+      setCreandoProductoRapido(false);
+      setMostrarSugerenciasProducto(false);
+      toast.success(
+        "Producto guardado en catálogo",
+        `"${creado.nombre}" quedó vinculado a esta venta.`
+      );
+    } catch {
+      toast.error("Error de red", "No se pudo guardar el producto en el catálogo.");
+    } finally {
+      setGuardandoProductoRapido(false);
     }
   };
 
@@ -550,6 +639,10 @@ export function NuevaCobranzaModal({
     setCantidadPagos("1");
     setEntregaInicial("");
     setProductoId("");
+    setMostrarSugerenciasProducto(false);
+    setCreandoProductoRapido(false);
+    setNuevoProdCodigo("");
+    setCobrador("");
     setCategoria("");
     setCreandoCategoria(false);
     setNuevaCategoria("");
@@ -698,6 +791,7 @@ export function NuevaCobranzaModal({
           concepto: concepto.trim(),
           proveedor: proveedor.trim() || null,
           facturaNumero: facturaNumero.trim() || null,
+          cobrador: cobrador.trim() || null,
           precio: precioNum,
           costo: costo.trim() !== "" ? costoNum : null,
           costoInstalacion: instalacionNum,
@@ -842,6 +936,22 @@ export function NuevaCobranzaModal({
               >
                 {/* Cuerpo scrollable aislado y acelerado para móvil */}
                 <div className="flex-1 p-4 sm:p-5 space-y-4 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch]">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                      Vendido por / Cobrador
+                    </label>
+                    <div className="relative">
+                      <UserCheck className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={cobrador}
+                        onChange={(e) => setCobrador(e.target.value)}
+                        placeholder="Usuario actual si queda vacío"
+                        className="w-full pl-9 pr-3 py-2.5 text-sm sm:text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                      />
+                    </div>
+                  </div>
+
                   <div>
                     <div className="flex items-center justify-between mb-1">
                       <label className="block text-xs font-semibold text-slate-700 uppercase">
@@ -1179,58 +1289,187 @@ export function NuevaCobranzaModal({
                     )}
                   </div>
 
-                  {/* Selector de Producto del Catálogo + Concepto y Categoría */}
+                  {/* Buscador unificado de Producto / Catálogo + Categoría */}
                   <div className="space-y-3">
-                    <div className="p-3 rounded-xl bg-blue-50/40 border border-[#09359A]/20 space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#061B49] uppercase">
+                    <div className="relative">
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 uppercase">
                           <Package className="w-3.5 h-3.5 text-[#09359A]" />
-                          Elegir del catálogo (Opcional)
+                          Producto / Concepto *
                         </label>
-                        {productoId && (
-                          <button
-                            type="button"
-                            onClick={() => setProductoId("")}
-                            className="text-[11px] font-semibold text-slate-500 hover:text-slate-800"
-                          >
-                            Desvincular
-                          </button>
+                        <div className="flex items-center gap-2">
+                          {productoId && (
+                            <>
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold bg-[#5FD136]/15 text-[#1E6B14] rounded-full">
+                                <Check className="w-3 h-3" />
+                                Del catálogo
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setProductoId("")}
+                                className="text-[11px] font-semibold text-slate-500 hover:text-slate-800"
+                              >
+                                Desvincular
+                              </button>
+                            </>
+                          )}
+                          {!productoId &&
+                            concepto.trim() &&
+                            !existeProductoExacto &&
+                            !creandoProductoRapido && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCreandoProductoRapido(true);
+                                  setMostrarSugerenciasProducto(false);
+                                }}
+                                className="inline-flex items-center gap-1 text-xs font-semibold text-[#09359A] hover:text-[#27851B]"
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                                <span>Guardar en catálogo</span>
+                              </button>
+                            )}
+                        </div>
+                      </div>
+
+                      <div className="relative">
+                        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type="text"
+                          required
+                          value={concepto}
+                          onFocus={() => setMostrarSugerenciasProducto(true)}
+                          onBlur={() => {
+                            setTimeout(
+                              () => setMostrarSugerenciasProducto(false),
+                              180
+                            );
+                          }}
+                          onChange={(e) => {
+                            setConcepto(e.target.value);
+                            if (productoId) setProductoId("");
+                            setMostrarSugerenciasProducto(true);
+                          }}
+                          placeholder="Buscar en catálogo o escribir producto..."
+                          className="w-full pl-9 pr-9 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                        />
+                        {cargandoProductos && (
+                          <Loader2 className="w-4 h-4 animate-spin text-[#09359A] absolute right-3 top-1/2 -translate-y-1/2" />
                         )}
                       </div>
 
-                      {cargandoProductos ? (
-                        <div className="flex items-center gap-2 text-xs text-slate-500 py-1.5">
-                          <Loader2 className="w-3.5 h-3.5 animate-spin text-[#09359A]" />
-                          <span>Cargando productos...</span>
-                        </div>
-                      ) : opcionesProductos.length > 0 ? (
-                        <CustomSelect
-                          searchable
-                          placeholder="Buscar producto para autocompletar..."
-                          options={opcionesProductos}
-                          value={productoId}
-                          onChange={handleSeleccionarProducto}
-                        />
-                      ) : (
-                        <p className="text-[11px] text-slate-500">
-                          Aún no hay productos cargados en el catálogo. Puedes
-                          escribir el concepto abajo manualmente.
-                        </p>
-                      )}
-                    </div>
+                      {mostrarSugerenciasProducto && (
+                        <div className="mt-1 w-full bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden z-20 max-h-60 overflow-y-auto">
+                          {productosFiltrados.length > 0 ? (
+                            <div className="divide-y divide-slate-100">
+                              {productosFiltrados.map((p) => {
+                                const seleccionado = String(p.id) === productoId;
+                                const meta: string[] = [gs(p.precio)];
+                                if (p.codigo) meta.push(`Cód: ${p.codigo}`);
+                                if (p.categoria) meta.push(p.categoria);
+                                return (
+                                  <button
+                                    key={p.id}
+                                    type="button"
+                                    onMouseDown={(e) => {
+                                      e.preventDefault();
+                                      handleSeleccionarProducto(String(p.id));
+                                    }}
+                                    className={`w-full px-3 py-2 text-left flex items-center justify-between gap-2 transition-colors ${
+                                      seleccionado
+                                        ? "bg-blue-50 text-[#061B49]"
+                                        : "hover:bg-slate-50 text-slate-800"
+                                    }`}
+                                  >
+                                    <div className="min-w-0">
+                                      <span className="block text-xs font-semibold truncate">
+                                        {p.nombre}
+                                      </span>
+                                      <span className="block text-[11px] text-slate-500 truncate">
+                                        {meta.join(" · ")}
+                                      </span>
+                                    </div>
+                                    {seleccionado && (
+                                      <Check className="w-4 h-4 text-[#09359A] shrink-0" />
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <div className="px-3 py-2.5 text-xs text-slate-500">
+                              {concepto.trim()
+                                ? `No se encontró "${concepto.trim()}" en el catálogo.`
+                                : "Aún no hay productos en el catálogo."}
+                            </div>
+                          )}
 
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                        Producto / Concepto *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={concepto}
-                        onChange={(e) => setConcepto(e.target.value)}
-                        placeholder="Ej: Lavarropas Midas Belén 13 Kg"
-                        className="w-full px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
-                      />
+                          {concepto.trim() && !existeProductoExacto && (
+                            <button
+                              type="button"
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                setCreandoProductoRapido(true);
+                                setMostrarSugerenciasProducto(false);
+                              }}
+                              className="w-full px-3 py-2.5 bg-blue-50/70 hover:bg-blue-100/70 border-t border-[#09359A]/15 text-left text-xs font-semibold text-[#09359A] flex items-center gap-1.5"
+                            >
+                              <Plus className="w-3.5 h-3.5 shrink-0" />
+                              <span className="truncate">
+                                Guardar &ldquo;{concepto.trim()}&rdquo; en el catálogo
+                              </span>
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      {creandoProductoRapido && (
+                        <div className="mt-2 p-3 rounded-xl bg-blue-50/40 border border-[#09359A]/25 space-y-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-bold uppercase tracking-wide text-[#09359A]">
+                              Guardado rápido en catálogo
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setCreandoProductoRapido(false)}
+                              className="text-[11px] font-semibold text-slate-500 hover:text-slate-800"
+                            >
+                              Cancelar
+                            </button>
+                          </div>
+                          <p className="text-[11px] text-slate-600">
+                            Se guardará <strong>{concepto.trim()}</strong> usando
+                            el precio, costos, categoría y proveedor cargados
+                            abajo.
+                          </p>
+                          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                            <input
+                              type="text"
+                              value={nuevoProdCodigo}
+                              onChange={(e) =>
+                                setNuevoProdCodigo(e.target.value)
+                              }
+                              placeholder="Código (opcional)"
+                              className="flex-1 min-w-0 px-2.5 py-2 text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#09359A]"
+                            />
+                            <button
+                              type="button"
+                              onClick={handleGuardarProductoRapido}
+                              disabled={guardandoProductoRapido}
+                              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#061B49] text-white rounded-lg hover:bg-[#09359A] disabled:opacity-50 shrink-0"
+                            >
+                              {guardandoProductoRapido ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <Check className="w-3.5 h-3.5" />
+                              )}
+                              {guardandoProductoRapido
+                                ? "Guardando..."
+                                : "Guardar y vincular"}
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                     <div>

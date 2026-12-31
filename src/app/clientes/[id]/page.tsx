@@ -753,6 +753,7 @@ export default async function ClienteDetallePage({
                             categoria: cob.categoria,
                             proveedor: cob.proveedor,
                             facturaNumero: cob.facturaNumero,
+                            cobrador: cob.cobrador,
                             precio: cob.precio,
                             costo: cob.costo,
                             costoInstalacion: cob.costoInstalacion,

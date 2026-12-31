@@ -22,6 +22,8 @@ export interface VentaDetalleReporte {
   clienteCi: string | null;
   concepto: string;
   modalidadNombre: string;
+  cantidadPagos: number;
+  cobrador: string | null;
   fechaCompra: Date;
   costo: number | null;
   precio: number;
@@ -215,6 +217,8 @@ export async function obtenerReporteFinanciero({
         clienteCi: string | null;
         concepto: string;
         modalidadNombre: string;
+        cantidadPagos: number;
+        cobrador: string | null;
         fechaCompra: Date;
         costo: number | null;
         precio: number;
@@ -230,6 +234,8 @@ export async function obtenerReporteFinanciero({
         cl.ci AS "clienteCi",
         c.concepto,
         mp.nombre AS "modalidadNombre",
+        c."cantidadPagos",
+        c.cobrador,
         c."fechaCompra",
         c.costo,
         c.precio,
@@ -417,6 +423,8 @@ export async function obtenerReporteFinanciero({
       clienteCi: v.clienteCi,
       concepto: v.concepto,
       modalidadNombre: v.modalidadNombre,
+      cantidadPagos: Number(v.cantidadPagos ?? 1),
+      cobrador: v.cobrador ?? null,
       fechaCompra: v.fechaCompra,
       costo,
       precio,

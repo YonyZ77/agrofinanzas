@@ -807,14 +807,14 @@ export function ReportesDashboardClient({
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                      <th className="py-3 px-4">Fecha</th>
+                      <th className="py-3 px-4">Fecha / Vendedor</th>
                       <th className="py-3 px-4">Cliente</th>
-                      <th className="py-3 px-4">Producto</th>
+                      <th className="py-3 px-4">Producto y Plan</th>
                       <th className="py-3 px-4">Estado</th>
                       <th className="py-3 px-4 text-right">Costo</th>
-                      <th className="py-3 px-4 text-right">Posible Ganancia</th>
-                      <th className="py-3 px-4 text-right">Cobrado (Periodo)</th>
                       <th className="py-3 px-4 text-right">Total Venta</th>
+                      <th className="py-3 px-4 text-right">Ganancia est.</th>
+                      <th className="py-3 px-4 text-right">Cobrado / Saldo</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-sm">
@@ -830,11 +830,37 @@ export function ReportesDashboardClient({
                           venta.saldoPendiente === 0 || venta.estado === "PAGADO";
                         const tienePagoParcial =
                           !esPagado && venta.totalPagado > 0;
+                        const matchPrefijo = venta.concepto.match(
+                          /^(?:Cr[eé]dito|Venta)\s+\d+\s*-\s*\((.+)\)$/i
+                        );
+                        const nombreLimpio = matchPrefijo
+                          ? matchPrefijo[1].trim()
+                          : venta.concepto;
+                        const esContado =
+                          venta.modalidadNombre.toLowerCase().includes("contado");
+                        const margenPct =
+                          venta.posibleGanancia !== null && venta.precio > 0
+                            ? ((venta.posibleGanancia / venta.precio) * 100).toFixed(1)
+                            : null;
+                        const progresoPct =
+                          venta.precio > 0
+                            ? Math.min(
+                                100,
+                                Math.round((venta.totalPagado / venta.precio) * 100)
+                              )
+                            : 0;
 
                         return (
                           <tr key={venta.id} className="hover:bg-[#D9E4EC]/25">
                             <td className="py-3 px-4 text-xs text-slate-600 whitespace-nowrap">
-                              {formatearFechaParaguay(venta.fechaCompra)}
+                              <span className="block font-medium text-slate-700">
+                                {formatearFechaParaguay(venta.fechaCompra)}
+                              </span>
+                              {venta.cobrador && (
+                                <span className="block text-[11px] text-slate-400">
+                                  por {venta.cobrador}
+                                </span>
+                              )}
                             </td>
                             <td className="py-3 px-4">
                               <Link
@@ -845,52 +871,99 @@ export function ReportesDashboardClient({
                               </Link>
                             </td>
                             <td className="py-3 px-4 text-xs text-slate-600">
-                              <span className="block font-medium text-slate-800">
-                                {venta.concepto}
+                              <span
+                                className="block font-semibold text-slate-800"
+                                title={venta.concepto}
+                              >
+                                {nombreLimpio}
                               </span>
                               <span className="text-[11px] text-slate-400">
-                                {venta.modalidadNombre}
+                                {esContado
+                                  ? "Contado"
+                                  : `Crédito · ${venta.modalidadNombre}${
+                                      venta.cantidadPagos > 1
+                                        ? ` · ${venta.cantidadPagos} cuotas`
+                                        : ""
+                                    }`}
                               </span>
                             </td>
                             <td className="py-3 px-4 whitespace-nowrap">
                               {esPagado ? (
                                 <span className="px-2.5 py-0.5 text-[11px] font-semibold bg-[#47B527]/15 text-[#006B3C] rounded-full">
-                                  Pagado / Contado
+                                  Pagado
                                 </span>
                               ) : tienePagoParcial ? (
                                 <span className="px-2.5 py-0.5 text-[11px] font-semibold bg-blue-50 text-[#0058A8] rounded-full">
-                                  Cobro parcial
+                                  Parcial
                                 </span>
                               ) : (
                                 <span className="px-2.5 py-0.5 text-[11px] font-semibold bg-amber-50 text-amber-700 rounded-full">
-                                  A credito (Sin pago)
+                                  Sin pagos
                                 </span>
                               )}
                             </td>
-                            <td className="py-3 px-4 text-right text-xs text-slate-600 whitespace-nowrap">
-                              {venta.costo !== null ? gs(venta.costo) : "-"}
-                            </td>
-                            <td className="py-3 px-4 text-right text-xs font-semibold text-emerald-700 whitespace-nowrap">
-                              {venta.posibleGanancia !== null
-                                ? gs(venta.posibleGanancia)
-                                : "-"}
-                            </td>
-                            <td className="py-3 px-4 text-right text-xs font-semibold whitespace-nowrap">
-                              {venta.pagadoEnRango > 0 ? (
-                                <span className="text-[#006B3C]">
-                                  {gs(venta.pagadoEnRango)}
-                                </span>
-                              ) : (
-                                <span className="text-slate-400">Gs. 0</span>
-                              )}
-                              {!esPagado && (
-                                <span className="block text-[11px] font-normal text-amber-700">
-                                  Saldo: {gs(venta.saldoPendiente)}
-                                </span>
-                              )}
+                            <td className="py-3 px-4 text-right text-xs text-slate-500 whitespace-nowrap">
+                              {venta.costo !== null ? gs(venta.costo) : "—"}
                             </td>
                             <td className="py-3 px-4 text-right font-bold text-[#003B73] whitespace-nowrap">
                               {gs(venta.precio)}
+                            </td>
+                            <td className="py-3 px-4 text-right text-xs whitespace-nowrap">
+                              {venta.posibleGanancia !== null ? (
+                                <>
+                                  <span
+                                    className={`block font-semibold ${
+                                      venta.posibleGanancia >= 0
+                                        ? "text-emerald-700"
+                                        : "text-rose-600"
+                                    }`}
+                                  >
+                                    {gs(venta.posibleGanancia)}
+                                  </span>
+                                  {margenPct !== null && (
+                                    <span className="block text-[11px] text-slate-400">
+                                      {margenPct}% margen
+                                    </span>
+                                  )}
+                                </>
+                              ) : (
+                                <span className="text-slate-400">—</span>
+                              )}
+                            </td>
+                            <td className="py-3 px-4 text-right text-xs whitespace-nowrap min-w-[155px]">
+                              <div className="flex flex-col items-end gap-0.5">
+                                <span
+                                  className={`font-semibold ${
+                                    venta.totalPagado > 0
+                                      ? "text-[#006B3C]"
+                                      : "text-slate-400"
+                                  }`}
+                                  title={
+                                    venta.pagadoEnRango !== venta.totalPagado
+                                      ? `Cobrado en este periodo: ${gs(venta.pagadoEnRango)}`
+                                      : "Cobrado en este periodo"
+                                  }
+                                >
+                                  Cobrado: {gs(venta.totalPagado)}
+                                </span>
+                                {!esPagado && (
+                                  <span className="text-[11px] text-amber-700">
+                                    Saldo: {gs(venta.saldoPendiente)}
+                                  </span>
+                                )}
+                                <div className="w-24 h-1.5 bg-slate-100 rounded-full overflow-hidden mt-0.5">
+                                  <div
+                                    className={`h-full rounded-full ${
+                                      esPagado
+                                        ? "bg-[#47B527]"
+                                        : tienePagoParcial
+                                        ? "bg-[#0058A8]"
+                                        : "bg-slate-200"
+                                    }`}
+                                    style={{ width: `${progresoPct}%` }}
+                                  />
+                                </div>
+                              </div>
                             </td>
                           </tr>
                         );
