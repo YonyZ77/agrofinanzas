@@ -595,15 +595,27 @@ export function ReportesDashboardClient({
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div>
                 <h2 className="font-semibold text-slate-900 inline-flex items-center gap-1.5">
-                  Evolucion Mensual: Vendido vs. Cobrado
+                  {reporte.granularidadFlujo === "dia"
+                    ? "Evolucion Diaria: Vendido vs. Cobrado"
+                    : "Evolucion Mensual: Vendido vs. Cobrado"}
                   <InfoTooltip
-                    titulo="Evolución Mensual"
-                    texto="Barra azul: monto total vendido en el mes (incluye ventas a crédito). Barra verde: dinero real que entró en cobros ese mes."
+                    titulo={
+                      reporte.granularidadFlujo === "dia"
+                        ? "Evolución Diaria"
+                        : "Evolución Mensual"
+                    }
+                    texto={
+                      reporte.granularidadFlujo === "dia"
+                        ? "Barra azul: monto vendido ese día (incluye crédito). Barra verde: dinero real cobrado ese día. Se ajusta automáticamente al rango de fechas elegido."
+                        : "Barra azul: monto total vendido en el mes (incluye crédito). Barra verde: dinero real cobrado ese mes. Se ajusta automáticamente al rango de fechas elegido."
+                    }
                     align="left"
                   />
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Pasa el cursor o toca una barra para ver el detalle exacto en Guaranies
+                  {formatearFechaParaguay(reporte.rango.desde)} al{" "}
+                  {formatearFechaParaguay(reporte.rango.hasta)} • Pasa el cursor o
+                  toca una barra para ver el detalle
                 </p>
               </div>
               <div className="flex items-center gap-4 text-xs">

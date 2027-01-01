@@ -117,6 +117,7 @@ export interface ReporteFinanciero {
     ticketPromedioCobro: number;
   };
   flujoMensual: FlujoMensualItem[];
+  granularidadFlujo: "dia" | "mes";
   topProductos: ProductoRankingItem[];
   porModalidad: ModalidadAnalyticsItem[];
   porDiaSemana: DiaSemanaAnalyticsItem[];
@@ -523,27 +524,121 @@ export async function obtenerReporteFinanciero({
     0
   );
 
-  const mesesSet = new Set<string>([
-    ...cobrosMensualRaw.map((c) => c.mes),
-    ...ventasMensualRaw.map((v) => v.mes),
-  ]);
-  const cobrosMap = new Map(cobrosMensualRaw.map((c) => [c.mes, c]));
-  const ventasMap = new Map(ventasMensualRaw.map((v) => [v.mes, v]));
+  const fmtPy = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Asuncion",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  const toIsoPy = (d: Date | string) => fmtPy.format(new Date(d));
+  const mesesCortos = [
+    "ene",
+    "feb",
+    "mar",
+    "abr",
+    "may",
+    "jun",
+    "jul",
+    "ago",
+    "sep",
+    "oct",
+    "nov",
+    "dic",
+  ];
 
-  const flujoMensual: FlujoMensualItem[] = Array.from(mesesSet)
-    .sort()
-    .slice(-12)
-    .map((mes) => {
-      const c = cobrosMap.get(mes);
-      const v = ventasMap.get(mes);
-      return {
-        mes,
-        cantidadCobros: Number(c?.cantidadCobros ?? 0),
-        totalCobrado: Number(c?.totalCobrado ?? 0),
-        totalVendido: Number(v?.totalVendido ?? 0),
-        gananciaNetaMes: Number(v?.gananciaNetaMes ?? 0),
-      };
-    });
+  const granularidadFlujo: "dia" | "mes" = diffDias <= 45 ? "dia" : "mes";
+  let flujoMensual: FlujoMensualItem[] = [];
+
+  if (granularidadFlujo === "dia") {
+    const cobrosPorDia = new Map<string, { cant: number; monto: number }>();
+    for (const c of cobrosDetalle) {
+      const key = toIsoPy(c.fechaCobro);
+      const prev = cobrosPorDia.get(key) ?? { cant: 0, monto: 0 };
+      cobrosPorDia.set(key, { cant: prev.cant + 1, monto: prev.monto + c.monto });
+    }
+    const ventasPorDia = new Map<string, { vendido: number; ganancia: number }>();
+    for (const v of ventasDetalle) {
+      const key = toIsoPy(v.fechaCompra);
+      const prev = ventasPorDia.get(key) ?? { vendido: 0, ganancia: 0 };
+      ventasPorDia.set(key, {
+        vendido: prev.vendido + v.precio,
+        ganancia: prev.ganancia + (v.posibleGanancia ?? 0),
+      });
+    }
+
+    const cursor = new Date(dtDesde.getTime());
+    while (cursor.getTime() <= dtHasta.getTime()) {
+      const iso = cursor.toISOString().slice(0, 10);
+      const [, mm, dd] = iso.split("-");
+      const c = cobrosPorDia.get(iso);
+      const v = ventasPorDia.get(iso);
+      flujoMensual.push({
+        mes: `${Number(dd)}/${Number(mm)}`,
+        cantidadCobros: c?.cant ?? 0,
+        totalCobrado: c?.monto ?? 0,
+        totalVendido: v?.vendido ?? 0,
+        gananciaNetaMes: v?.ganancia ?? 0,
+      });
+      cursor.setUTCDate(cursor.getUTCDate() + 1);
+    }
+  } else {
+    const cobrosPorMes = new Map<string, { cant: number; monto: number }>();
+    for (const c of cobrosDetalle) {
+      const key = toIsoPy(c.fechaCobro).slice(0, 7);
+      const prev = cobrosPorMes.get(key) ?? { cant: 0, monto: 0 };
+      cobrosPorMes.set(key, { cant: prev.cant + 1, monto: prev.monto + c.monto });
+    }
+    const ventasPorMes = new Map<string, { vendido: number; ganancia: number }>();
+    for (const v of ventasDetalle) {
+      const key = toIsoPy(v.fechaCompra).slice(0, 7);
+      const prev = ventasPorMes.get(key) ?? { vendido: 0, ganancia: 0 };
+      ventasPorMes.set(key, {
+        vendido: prev.vendido + v.precio,
+        ganancia: prev.ganancia + (v.posibleGanancia ?? 0),
+      });
+    }
+
+    const startCursor = new Date(Date.UTC(dY, dM - 1, 1));
+    const endKey = fechaHastaStr.slice(0, 7);
+    while (startCursor.toISOString().slice(0, 7) <= endKey) {
+      const key = startCursor.toISOString().slice(0, 7);
+      const [yy, mm] = key.split("-");
+      const c = cobrosPorMes.get(key);
+      const v = ventasPorMes.get(key);
+      flujoMensual.push({
+        mes: `${mesesCortos[Number(mm) - 1] ?? mm} ${yy.slice(2)}`,
+        cantidadCobros: c?.cant ?? 0,
+        totalCobrado: c?.monto ?? 0,
+        totalVendido: v?.vendido ?? 0,
+        gananciaNetaMes: v?.ganancia ?? 0,
+      });
+      startCursor.setUTCMonth(startCursor.getUTCMonth() + 1);
+    }
+  }
+
+  // Respaldo de meses globales si el rango actual no tuvo ningún bucket
+  if (flujoMensual.length === 0) {
+    const mesesSet = new Set<string>([
+      ...cobrosMensualRaw.map((c) => c.mes),
+      ...ventasMensualRaw.map((v) => v.mes),
+    ]);
+    const cobrosMap = new Map(cobrosMensualRaw.map((c) => [c.mes, c]));
+    const ventasMap = new Map(ventasMensualRaw.map((v) => [v.mes, v]));
+    flujoMensual = Array.from(mesesSet)
+      .sort()
+      .slice(-12)
+      .map((mes) => {
+        const c = cobrosMap.get(mes);
+        const v = ventasMap.get(mes);
+        return {
+          mes,
+          cantidadCobros: Number(c?.cantidadCobros ?? 0),
+          totalCobrado: Number(c?.totalCobrado ?? 0),
+          totalVendido: Number(v?.totalVendido ?? 0),
+          gananciaNetaMes: Number(v?.gananciaNetaMes ?? 0),
+        };
+      });
+  }
 
   const topProductos: ProductoRankingItem[] = topProductosRaw.map((p) => {
     const ingresos = Number(p.ingresosTotales);
@@ -659,6 +754,7 @@ export async function obtenerReporteFinanciero({
           : 0,
     },
     flujoMensual,
+    granularidadFlujo,
     topProductos,
     porModalidad,
     porDiaSemana,
