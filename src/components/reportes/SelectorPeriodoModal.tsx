@@ -11,8 +11,8 @@ function restarDiasIso(fechaIso: string, dias: number): string {
   return dt.toISOString().slice(0, 10);
 }
 
-function formatearCorto(fechaIso: string): string {
-  const [, m, d] = fechaIso.split("-");
+function formatearCorto(fechaIso: string, incluirAnio = false): string {
+  const [y, m, d] = fechaIso.split("-");
   const meses = [
     "ene",
     "feb",
@@ -28,7 +28,9 @@ function formatearCorto(fechaIso: string): string {
     "dic",
   ];
   const mesIdx = Number(m) - 1;
-  return `${Number(d)} ${meses[mesIdx] ?? m}`;
+  return incluirAnio
+    ? `${Number(d)} ${meses[mesIdx] ?? m} ${y}`
+    : `${Number(d)} ${meses[mesIdx] ?? m}`;
 }
 
 export function SelectorPeriodoModal({
@@ -48,6 +50,12 @@ export function SelectorPeriodoModal({
   const [draftDesde, setDraftDesde] = useState(desde);
   const [draftHasta, setDraftHasta] = useState(hasta);
   const [montado, setMontado] = useState(false);
+
+  const anioActual = Number(hoyIso.slice(0, 4)) || 2027;
+  const aniosDisponibles = Array.from(
+    { length: Math.max(1, anioActual - 2019) },
+    (_, i) => 2020 + i
+  );
 
   useEffect(() => {
     setMontado(true);
@@ -72,26 +80,76 @@ export function SelectorPeriodoModal({
     };
   }, [abierto]);
 
-  const ayerIso = restarDiasIso(hoyIso, 1);
   const hace7Iso = restarDiasIso(hoyIso, 6);
-  const hace30Iso = restarDiasIso(hoyIso, 29);
-  const hace180Iso = restarDiasIso(hoyIso, 179);
+  const primerDiaAnioIso = `${anioActual}-01-01`;
 
   const presets = [
-    { label: "Hoy", d: hoyIso, h: hoyIso },
-    { label: "Ayer", d: ayerIso, h: ayerIso },
+    { label: "Informe del día", d: hoyIso, h: hoyIso },
     { label: "Últimos 7 días", d: hace7Iso, h: hoyIso },
-    { label: "Últimos 30 días", d: hace30Iso, h: hoyIso },
     { label: "Este mes", d: primerDiaMesIso, h: hoyIso },
-    { label: "Últimos 6 meses", d: hace180Iso, h: hoyIso },
+    { label: "Este año", d: primerDiaAnioIso, h: hoyIso },
   ];
 
+  const esRangoAnualCompleto = (d: string, h: string) =>
+    d.endsWith("-01-01") && h.endsWith("-12-31");
+
+  const getAniosEnRango = (d: string, h: string) => {
+    const startY = Number(d.slice(0, 4));
+    const endY = Number(h.slice(0, 4));
+    if (!startY || !endY || endY < startY) return [];
+    const lista: number[] = [];
+    for (let y = startY; y <= endY; y++) lista.push(y);
+    return lista;
+  };
+
   const presetActivo = presets.find((p) => p.d === desde && p.h === hasta);
+  const mismoAnio = desde.slice(0, 4) === hasta.slice(0, 4);
   const etiquetaBoton = presetActivo
     ? presetActivo.label
+    : esRangoAnualCompleto(desde, hasta)
+    ? desde.slice(0, 4) === hasta.slice(0, 4)
+      ? `Año ${desde.slice(0, 4)}`
+      : `${desde.slice(0, 4)} — ${hasta.slice(0, 4)}`
     : desde === hasta
-    ? formatearCorto(desde)
-    : `${formatearCorto(desde)} — ${formatearCorto(hasta)}`;
+    ? formatearCorto(desde, true)
+    : `${formatearCorto(desde, !mismoAnio)} — ${formatearCorto(hasta, !mismoAnio)}`;
+
+  const draftMismoAnio = draftDesde.slice(0, 4) === draftHasta.slice(0, 4);
+  const tituloDraft = esRangoAnualCompleto(draftDesde, draftHasta)
+    ? draftDesde.slice(0, 4) === draftHasta.slice(0, 4)
+      ? `Año ${draftDesde.slice(0, 4)}`
+      : `${draftDesde.slice(0, 4)} — ${draftHasta.slice(0, 4)}`
+    : draftDesde === draftHasta
+    ? formatearCorto(draftDesde, true)
+    : `${formatearCorto(draftDesde, !draftMismoAnio)} — ${formatearCorto(
+        draftHasta,
+        !draftMismoAnio
+      )}`;
+
+  const handleToggleAnio = (anio: number) => {
+    if (!esRangoAnualCompleto(draftDesde, draftHasta)) {
+      setDraftDesde(`${anio}-01-01`);
+      setDraftHasta(`${anio}-12-31`);
+      return;
+    }
+
+    const startY = Number(draftDesde.slice(0, 4));
+    const endY = Number(draftHasta.slice(0, 4));
+
+    if (anio === startY && anio === endY) {
+      return;
+    }
+
+    if (anio < startY) {
+      setDraftDesde(`${anio}-01-01`);
+    } else if (anio > endY) {
+      setDraftHasta(`${anio}-12-31`);
+    } else {
+      // Si ya estaba dentro del rango, seleccionar solo ese año
+      setDraftDesde(`${anio}-01-01`);
+      setDraftHasta(`${anio}-12-31`);
+    }
+  };
 
   const handleConfirmar = () => {
     if (draftDesde && draftHasta) {
@@ -103,6 +161,10 @@ export function SelectorPeriodoModal({
     }
     setAbierto(false);
   };
+
+  const aniosSeleccionados = esRangoAnualCompleto(draftDesde, draftHasta)
+    ? getAniosEnRango(draftDesde, draftHasta)
+    : [];
 
   return (
     <>
@@ -136,9 +198,7 @@ export function SelectorPeriodoModal({
                     Selecciona un período de tiempo
                   </p>
                   <p className="text-lg font-bold text-slate-900 mt-0.5">
-                    {draftDesde === draftHasta
-                      ? formatearCorto(draftDesde)
-                      : `${formatearCorto(draftDesde)} — ${formatearCorto(draftHasta)}`}
+                    {tituloDraft}
                   </p>
                 </div>
                 <button
@@ -175,7 +235,38 @@ export function SelectorPeriodoModal({
                   })}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+                {/* Selección anual */}
+                <div className="pt-3 border-t border-slate-100">
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="text-[11px] font-semibold text-slate-500 uppercase">
+                      Selección anual
+                    </p>
+                    <span className="text-[10px] text-slate-400">
+                      Toca uno o amplía el rango (ej. 2023 a 2026)
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {aniosDisponibles.map((anio) => {
+                      const seleccionado = aniosSeleccionados.includes(anio);
+                      return (
+                        <button
+                          key={anio}
+                          type="button"
+                          onClick={() => handleToggleAnio(anio)}
+                          className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                            seleccionado
+                              ? "border-[#003B73] bg-[#003B73] text-white"
+                              : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
+                          }`}
+                        >
+                          {anio}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-slate-100">
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-500 uppercase mb-1">
                       Desde

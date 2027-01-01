@@ -117,7 +117,7 @@ export interface ReporteFinanciero {
     ticketPromedioCobro: number;
   };
   flujoMensual: FlujoMensualItem[];
-  granularidadFlujo: "dia" | "mes";
+  granularidadFlujo: "dia" | "mes" | "anio";
   topProductos: ProductoRankingItem[];
   porModalidad: ModalidadAnalyticsItem[];
   porDiaSemana: DiaSemanaAnalyticsItem[];
@@ -546,7 +546,8 @@ export async function obtenerReporteFinanciero({
     "dic",
   ];
 
-  const granularidadFlujo: "dia" | "mes" = diffDias <= 45 ? "dia" : "mes";
+  const granularidadFlujo: "dia" | "mes" | "anio" =
+    diffDias <= 45 ? "dia" : diffDias <= 400 ? "mes" : "anio";
   let flujoMensual: FlujoMensualItem[] = [];
 
   if (granularidadFlujo === "dia") {
@@ -581,7 +582,7 @@ export async function obtenerReporteFinanciero({
       });
       cursor.setUTCDate(cursor.getUTCDate() + 1);
     }
-  } else {
+  } else if (granularidadFlujo === "mes") {
     const cobrosPorMes = new Map<string, { cant: number; monto: number }>();
     for (const c of cobrosDetalle) {
       const key = toIsoPy(c.fechaCobro).slice(0, 7);
@@ -613,6 +614,35 @@ export async function obtenerReporteFinanciero({
         gananciaNetaMes: v?.ganancia ?? 0,
       });
       startCursor.setUTCMonth(startCursor.getUTCMonth() + 1);
+    }
+  } else {
+    const cobrosPorAnio = new Map<string, { cant: number; monto: number }>();
+    for (const c of cobrosDetalle) {
+      const key = toIsoPy(c.fechaCobro).slice(0, 4);
+      const prev = cobrosPorAnio.get(key) ?? { cant: 0, monto: 0 };
+      cobrosPorAnio.set(key, { cant: prev.cant + 1, monto: prev.monto + c.monto });
+    }
+    const ventasPorAnio = new Map<string, { vendido: number; ganancia: number }>();
+    for (const v of ventasDetalle) {
+      const key = toIsoPy(v.fechaCompra).slice(0, 4);
+      const prev = ventasPorAnio.get(key) ?? { vendido: 0, ganancia: 0 };
+      ventasPorAnio.set(key, {
+        vendido: prev.vendido + v.precio,
+        ganancia: prev.ganancia + (v.posibleGanancia ?? 0),
+      });
+    }
+
+    for (let y = dY; y <= hY; y++) {
+      const key = String(y);
+      const c = cobrosPorAnio.get(key);
+      const v = ventasPorAnio.get(key);
+      flujoMensual.push({
+        mes: key,
+        cantidadCobros: c?.cant ?? 0,
+        totalCobrado: c?.monto ?? 0,
+        totalVendido: v?.vendido ?? 0,
+        gananciaNetaMes: v?.ganancia ?? 0,
+      });
     }
   }
 

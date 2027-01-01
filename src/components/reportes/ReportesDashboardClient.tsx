@@ -597,16 +597,22 @@ export function ReportesDashboardClient({
                 <h2 className="font-semibold text-slate-900 inline-flex items-center gap-1.5">
                   {reporte.granularidadFlujo === "dia"
                     ? "Evolucion Diaria: Vendido vs. Cobrado"
+                    : reporte.granularidadFlujo === "anio"
+                    ? "Evolucion Anual: Vendido vs. Cobrado"
                     : "Evolucion Mensual: Vendido vs. Cobrado"}
                   <InfoTooltip
                     titulo={
                       reporte.granularidadFlujo === "dia"
                         ? "Evolución Diaria"
+                        : reporte.granularidadFlujo === "anio"
+                        ? "Evolución Anual"
                         : "Evolución Mensual"
                     }
                     texto={
                       reporte.granularidadFlujo === "dia"
                         ? "Barra azul: monto vendido ese día (incluye crédito). Barra verde: dinero real cobrado ese día. Se ajusta automáticamente al rango de fechas elegido."
+                        : reporte.granularidadFlujo === "anio"
+                        ? "Barra azul: monto total vendido en el año (incluye crédito). Barra verde: dinero real cobrado ese año. Se ajusta automáticamente al rango de años elegido."
                         : "Barra azul: monto total vendido en el mes (incluye crédito). Barra verde: dinero real cobrado ese mes. Se ajusta automáticamente al rango de fechas elegido."
                     }
                     align="left"
