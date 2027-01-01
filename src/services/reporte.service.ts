@@ -104,6 +104,18 @@ export interface ReporteFinanciero {
     totalPendienteDeVentasRango: number;
     ventasDetalle: VentaDetalleReporte[];
   };
+  comparacionAnterior: {
+    desde: string;
+    hasta: string;
+    dias: number;
+    totalCobrado: number;
+    cantidadPagos: number;
+    totalVendido: number;
+    cantidadVentas: number;
+    posiblesGanancias: number;
+    ticketPromedioVenta: number;
+    ticketPromedioCobro: number;
+  };
   flujoMensual: FlujoMensualItem[];
   topProductos: ProductoRankingItem[];
   porModalidad: ModalidadAnalyticsItem[];
@@ -139,6 +151,19 @@ export async function obtenerReporteFinanciero({
   const fechaHastaStr =
     hasta && /^\d{4}-\d{2}-\d{2}$/.test(hasta) ? hasta : hoyIso;
 
+  const [dY, dM, dD] = fechaDesdeStr.split("-").map(Number);
+  const [hY, hM, hD] = fechaHastaStr.split("-").map(Number);
+  const dtDesde = new Date(Date.UTC(dY, dM - 1, dD));
+  const dtHasta = new Date(Date.UTC(hY, hM - 1, hD));
+  const diffDias = Math.max(
+    1,
+    Math.round((dtHasta.getTime() - dtDesde.getTime()) / 86_400_000) + 1
+  );
+  const dtAntHasta = new Date(dtDesde.getTime() - 86_400_000);
+  const dtAntDesde = new Date(dtAntHasta.getTime() - (diffDias - 1) * 86_400_000);
+  const prevDesdeStr = dtAntDesde.toISOString().slice(0, 10);
+  const prevHastaStr = dtAntHasta.toISOString().slice(0, 10);
+
   const [
     kpisGlobalesRaw,
     cobrosRangoRaw,
@@ -149,6 +174,7 @@ export async function obtenerReporteFinanciero({
     modalidadesRaw,
     diasSemanaRaw,
     rentabilidadRaw,
+    comparacionAnteriorRaw,
   ] = await Promise.all([
     prisma.$queryRaw<
       Array<{
@@ -374,7 +400,42 @@ export async function obtenerReporteFinanciero({
       WHERE c.costo IS NOT NULL
       ORDER BY c."fechaCompra" DESC, c.id DESC
     `,
+
+    prisma.$queryRaw<
+      Array<{
+        totalCobrado: bigint;
+        cantidadPagos: bigint;
+        totalVendido: bigint;
+        cantidadVentas: bigint;
+        posiblesGanancias: bigint;
+      }>
+    >`
+      SELECT
+        (SELECT COALESCE(SUM(p.monto), 0) FROM "Cobro" p
+          WHERE TO_CHAR(p."fechaCobro" AT TIME ZONE 'UTC' AT TIME ZONE 'America/Asuncion', 'YYYY-MM-DD') >= ${prevDesdeStr}
+            AND TO_CHAR(p."fechaCobro" AT TIME ZONE 'UTC' AT TIME ZONE 'America/Asuncion', 'YYYY-MM-DD') <= ${prevHastaStr}) AS "totalCobrado",
+        (SELECT COUNT(p.id) FROM "Cobro" p
+          WHERE TO_CHAR(p."fechaCobro" AT TIME ZONE 'UTC' AT TIME ZONE 'America/Asuncion', 'YYYY-MM-DD') >= ${prevDesdeStr}
+            AND TO_CHAR(p."fechaCobro" AT TIME ZONE 'UTC' AT TIME ZONE 'America/Asuncion', 'YYYY-MM-DD') <= ${prevHastaStr}) AS "cantidadPagos",
+        (SELECT COALESCE(SUM(c.precio), 0) FROM "Cobranza" c
+          WHERE TO_CHAR(c."fechaCompra" AT TIME ZONE 'UTC' AT TIME ZONE 'America/Asuncion', 'YYYY-MM-DD') >= ${prevDesdeStr}
+            AND TO_CHAR(c."fechaCompra" AT TIME ZONE 'UTC' AT TIME ZONE 'America/Asuncion', 'YYYY-MM-DD') <= ${prevHastaStr}) AS "totalVendido",
+        (SELECT COUNT(c.id) FROM "Cobranza" c
+          WHERE TO_CHAR(c."fechaCompra" AT TIME ZONE 'UTC' AT TIME ZONE 'America/Asuncion', 'YYYY-MM-DD') >= ${prevDesdeStr}
+            AND TO_CHAR(c."fechaCompra" AT TIME ZONE 'UTC' AT TIME ZONE 'America/Asuncion', 'YYYY-MM-DD') <= ${prevHastaStr}) AS "cantidadVentas",
+        (SELECT COALESCE(SUM(c.precio - c.costo), 0) FROM "Cobranza" c
+          WHERE c.costo IS NOT NULL
+            AND TO_CHAR(c."fechaCompra" AT TIME ZONE 'UTC' AT TIME ZONE 'America/Asuncion', 'YYYY-MM-DD') >= ${prevDesdeStr}
+            AND TO_CHAR(c."fechaCompra" AT TIME ZONE 'UTC' AT TIME ZONE 'America/Asuncion', 'YYYY-MM-DD') <= ${prevHastaStr}) AS "posiblesGanancias"
+    `,
   ]);
+
+  const comp = comparacionAnteriorRaw[0];
+  const prevTotalCobrado = Number(comp?.totalCobrado ?? 0);
+  const prevCantidadPagos = Number(comp?.cantidadPagos ?? 0);
+  const prevTotalVendido = Number(comp?.totalVendido ?? 0);
+  const prevCantidadVentas = Number(comp?.cantidadVentas ?? 0);
+  const prevPosiblesGanancias = Number(comp?.posiblesGanancias ?? 0);
 
   const g = kpisGlobalesRaw[0];
   const totalVentasHistoricas = Number(g?.totalVentas ?? 0);
@@ -578,6 +639,24 @@ export async function obtenerReporteFinanciero({
       totalCobradoDeVentasRango,
       totalPendienteDeVentasRango,
       ventasDetalle,
+    },
+    comparacionAnterior: {
+      desde: prevDesdeStr,
+      hasta: prevHastaStr,
+      dias: diffDias,
+      totalCobrado: prevTotalCobrado,
+      cantidadPagos: prevCantidadPagos,
+      totalVendido: prevTotalVendido,
+      cantidadVentas: prevCantidadVentas,
+      posiblesGanancias: prevPosiblesGanancias,
+      ticketPromedioVenta:
+        prevCantidadVentas > 0
+          ? Math.round(prevTotalVendido / prevCantidadVentas)
+          : 0,
+      ticketPromedioCobro:
+        prevCantidadPagos > 0
+          ? Math.round(prevTotalCobrado / prevCantidadPagos)
+          : 0,
     },
     flujoMensual,
     topProductos,

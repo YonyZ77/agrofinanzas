@@ -15,6 +15,10 @@ import {
   Wallet,
   Calendar,
   ShoppingBag,
+  ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
+  FileBarChart2,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -33,6 +37,78 @@ import type { ReporteFinanciero } from "@/services/reporte.service";
 import { ExportarCsvButton } from "./ExportarCsvButton";
 import { MontoPrivado } from "@/components/ui/MontoPrivado";
 import { ExportarPdfButton } from "./ExportarPdfButton";
+import { InfoTooltip } from "@/components/ui/InfoTooltip";
+import { InformeFinalDiaModal } from "./InformeFinalDiaModal";
+import { SelectorPeriodoModal } from "./SelectorPeriodoModal";
+
+function BadgeComparacion({
+  actual,
+  anterior,
+  dias,
+  onDark = false,
+}: {
+  actual: number;
+  anterior: number;
+  dias: number;
+  onDark?: boolean;
+}) {
+  if (anterior === 0 && actual === 0) {
+    return (
+      <span
+        className={`mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium ${
+          onDark
+            ? "bg-white/15 text-blue-100"
+            : "bg-slate-100 text-slate-600"
+        }`}
+      >
+        = Sin cambios vs. {dias}d previos
+      </span>
+    );
+  }
+  if (anterior === 0) {
+    return (
+      <span
+        className={`mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold ${
+          onDark
+            ? "bg-emerald-400/25 text-emerald-100"
+            : "bg-emerald-50 text-emerald-700"
+        }`}
+      >
+        ▲ Nuevo vs. {dias}d previos
+      </span>
+    );
+  }
+  const pct = Math.round(((actual - anterior) / anterior) * 100);
+  if (pct === 0) {
+    return (
+      <span
+        className={`mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium ${
+          onDark
+            ? "bg-white/15 text-blue-100"
+            : "bg-slate-100 text-slate-600"
+        }`}
+      >
+        = 0% vs. {dias}d previos
+      </span>
+    );
+  }
+  const subio = pct > 0;
+  return (
+    <span
+      className={`mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold ${
+        onDark
+          ? subio
+            ? "bg-emerald-400/25 text-emerald-100"
+            : "bg-amber-400/25 text-amber-100"
+          : subio
+          ? "bg-emerald-50 text-emerald-700"
+          : "bg-amber-50 text-amber-700"
+      }`}
+    >
+      {subio ? `▲ +${pct}%` : `▼ ${pct}%`} vs. {dias}d previos
+    </span>
+  );
+}
 
 function gs(valor: number) {
   return `Gs. ${Math.round(valor).toLocaleString("es-PY")}`;
@@ -121,6 +197,14 @@ export function ReportesDashboardClient({
   const [desde, setDesde] = useState(reporte.rango.desde);
   const [hasta, setHasta] = useState(reporte.rango.hasta);
   const [filtroProducto, setFiltroProducto] = useState("");
+  const [modalInformeDia, setModalInformeDia] = useState(false);
+  const [compararAnterior, setCompararAnterior] = useState(true);
+  const [ordenProducto, setOrdenProducto] = useState<
+    "producto" | "cantidadVendida" | "ingresosTotales" | "costoTotal" | "gananciaTotal"
+  >("ingresosTotales");
+  const [ordenDir, setOrdenDir] = useState<"asc" | "desc">("desc");
+  const [filasPorPagina, setFilasPorPagina] = useState(5);
+  const [paginaActual, setPaginaActual] = useState(1);
 
   const actualizarQuery = (
     nuevoDesde: string,
@@ -155,9 +239,40 @@ export function ReportesDashboardClient({
     actualizarQuery(nuevoDesde, nuevoHasta, tab);
   };
 
-  const productosFiltrados = reporte.topProductos.filter((p) =>
-    p.producto.toLowerCase().includes(filtroProducto.toLowerCase())
+  const productosFiltrados = reporte.topProductos
+    .filter((p) =>
+      p.producto.toLowerCase().includes(filtroProducto.toLowerCase())
+    )
+    .sort((a, b) => {
+      const factor = ordenDir === "asc" ? 1 : -1;
+      if (ordenProducto === "producto") {
+        return a.producto.localeCompare(b.producto, "es") * factor;
+      }
+      return (a[ordenProducto] - b[ordenProducto]) * factor;
+    });
+
+  const totalPaginasProductos = Math.max(
+    1,
+    Math.ceil(productosFiltrados.length / filasPorPagina)
   );
+  const paginaSegura = Math.min(paginaActual, totalPaginasProductos);
+  const indiceInicio = (paginaSegura - 1) * filasPorPagina;
+  const productosPaginados = productosFiltrados.slice(
+    indiceInicio,
+    indiceInicio + filasPorPagina
+  );
+
+  const handleOrdenarProducto = (
+    col: "producto" | "cantidadVendida" | "ingresosTotales" | "costoTotal" | "gananciaTotal"
+  ) => {
+    if (ordenProducto === col) {
+      setOrdenDir((prev) => (prev === "asc" ? "desc" : "asc"));
+    } else {
+      setOrdenProducto(col);
+      setOrdenDir(col === "producto" ? "asc" : "desc");
+    }
+    setPaginaActual(1);
+  };
 
   const dataMensual = reporte.flujoMensual.map((m) => ({
     mes: m.mes,
@@ -262,13 +377,72 @@ export function ReportesDashboardClient({
         </div>
       </div>
 
+      {/* Barra superior estilo PedidosYa: selector de período + Informe final del día + comparar período */}
+      <div className="bg-white px-4 py-3 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <SelectorPeriodoModal
+            desde={desde}
+            hasta={hasta}
+            hoyIso={hoyIso}
+            primerDiaMesIso={primerDiaMesIso}
+            onAplicar={(nuevoDesde, nuevoHasta) => {
+              setDesde(nuevoDesde);
+              setHasta(nuevoHasta);
+              actualizarQuery(nuevoDesde, nuevoHasta, tab);
+            }}
+          />
+
+          <button
+            type="button"
+            onClick={() => setModalInformeDia(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-emerald-600/30 bg-emerald-50 text-emerald-800 text-xs font-semibold hover:bg-emerald-100 transition-colors cursor-pointer"
+          >
+            <FileBarChart2 className="w-3.5 h-3.5 text-emerald-700" />
+            Informe final del día
+          </button>
+        </div>
+
+        <label className="inline-flex items-center gap-2.5 text-xs font-medium text-slate-700 cursor-pointer select-none">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={compararAnterior}
+            onClick={() => setCompararAnterior((prev) => !prev)}
+            className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+              compararAnterior ? "bg-[#0058A8]" : "bg-slate-300"
+            }`}
+          >
+            <span
+              className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${
+                compararAnterior ? "translate-x-4.5" : "translate-x-0.5"
+              }`}
+            />
+          </button>
+          <span className="inline-flex items-center gap-1">
+            Compara con el período anterior
+            <InfoTooltip
+              titulo="Comparar con el período anterior"
+              texto={`Compara los cobros y ventas del rango elegido (${reporte.comparacionAnterior.dias} día${reporte.comparacionAnterior.dias === 1 ? "" : "s"}) contra el período inmediatamente anterior de la misma duración.`}
+              align="right"
+            />
+          </span>
+        </label>
+      </div>
+
       {/* PESTANA 1: RESUMEN VISUAL Y GRAFICOS INTERACTIVOS */}
       {tab === "analytics" && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
               <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
-                <span>Ganancia Neta Total</span>
+                <span className="inline-flex items-center gap-1">
+                  Ganancia Neta Total
+                  <InfoTooltip
+                    titulo="Ganancia Neta Total"
+                    texto="Diferencia entre el precio de venta y el costo (incluyendo flete e instalación) de las ventas que tienen costo cargado."
+                    align="left"
+                  />
+                </span>
                 <TrendingUp className="w-4 h-4 text-[#128A2A]" />
               </div>
               <p className="mt-2 text-2xl font-bold text-[#006B3C]">
@@ -276,32 +450,74 @@ export function ReportesDashboardClient({
                   valorFormateado={gs(reporte.kpisGlobales.gananciaNetaHistorica)}
                 />
               </p>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-slate-500 inline-flex items-center gap-1">
                 Margen bruto:{" "}
                 <strong>{reporte.kpisGlobales.margenGlobalPorcentaje}%</strong>
+                <InfoTooltip
+                  titulo="Margen bruto"
+                  texto="Porcentaje que representa la ganancia sobre el total vendido en operaciones con costo registrado."
+                  align="left"
+                />
               </p>
+              {compararAnterior && (
+                <div className="block">
+                  <BadgeComparacion
+                    actual={reporte.rango.posiblesGananciasRango}
+                    anterior={reporte.comparacionAnterior.posiblesGanancias}
+                    dias={reporte.comparacionAnterior.dias}
+                  />
+                </div>
+              )}
             </div>
 
             <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
               <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
-                <span>Recuperacion de Cartera</span>
+                <span className="inline-flex items-center gap-1">
+                  Recuperacion de Cartera
+                  <InfoTooltip
+                    titulo="Recuperación de Cartera"
+                    texto="Porcentaje del total vendido históricamente que ya se cobró. Lo restante es el saldo por cobrar en cuotas."
+                    align="center"
+                  />
+                </span>
                 <PieIcon className="w-4 h-4 text-[#0058A8]" />
               </div>
               <p className="mt-2 text-2xl font-bold text-slate-900">
                 {reporte.kpisGlobales.tasaRecuperacionGlobal}%
               </p>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-slate-500 inline-flex items-center gap-1">
                 Por cobrar:{" "}
                 <MontoPrivado
                   valorFormateado={gs(reporte.kpisGlobales.saldoPendienteGlobal)}
                   mascara="Gs. ******"
                 />
+                <InfoTooltip
+                  titulo="Saldo por cobrar"
+                  texto="Suma total de cuotas o saldos pendientes que los clientes todavía deben pagar."
+                  align="center"
+                />
               </p>
+              {compararAnterior && (
+                <div className="block">
+                  <BadgeComparacion
+                    actual={reporte.rango.totalVendidoRango}
+                    anterior={reporte.comparacionAnterior.totalVendido}
+                    dias={reporte.comparacionAnterior.dias}
+                  />
+                </div>
+              )}
             </div>
 
             <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
               <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
-                <span>Venta / Cuota Promedio</span>
+                <span className="inline-flex items-center gap-1">
+                  Venta / Cuota Promedio
+                  <InfoTooltip
+                    titulo="Venta / Cuota Promedio"
+                    texto="Ticket promedio por venta total realizada y monto promedio recibido en cada cobro o cuota."
+                    align="center"
+                  />
+                </span>
                 <BarChart3 className="w-4 h-4 text-[#0058A8]" />
               </div>
               <p className="mt-2 text-2xl font-bold text-slate-900">
@@ -316,6 +532,22 @@ export function ReportesDashboardClient({
                   mascara="Gs. ******"
                 />
               </p>
+              {compararAnterior && (
+                <div className="block">
+                  <BadgeComparacion
+                    actual={
+                      reporte.rango.cantidadVentasRango > 0
+                        ? Math.round(
+                            reporte.rango.totalVendidoRango /
+                              reporte.rango.cantidadVentasRango
+                          )
+                        : 0
+                    }
+                    anterior={reporte.comparacionAnterior.ticketPromedioVenta}
+                    dias={reporte.comparacionAnterior.dias}
+                  />
+                </div>
+              )}
             </div>
 
             <div
@@ -327,7 +559,15 @@ export function ReportesDashboardClient({
               }}
             >
               <div className="flex items-center justify-between text-blue-100 text-xs font-semibold uppercase">
-                <span>Caja Periodo Seleccionado</span>
+                <span className="inline-flex items-center gap-1">
+                  Caja Periodo Seleccionado
+                  <InfoTooltip
+                    titulo="Caja del Período"
+                    texto="Total de dinero efectivamente cobrado entre las fechas elegidas, sumando cuotas nuevas, cuotas viejas y cargos extra."
+                    align="right"
+                    iconClassName="text-blue-200 hover:text-white"
+                  />
+                </span>
                 <Banknote className="w-4 h-4 text-[#47B527]" />
               </div>
               <p className="mt-2 text-2xl font-bold">
@@ -338,14 +578,29 @@ export function ReportesDashboardClient({
               <p className="mt-1 text-xs text-[#47B527] font-medium">
                 {reporte.rango.cantidadPagosRango} recibos • Clic para auditar
               </p>
+              {compararAnterior && (
+                <div className="block">
+                  <BadgeComparacion
+                    actual={reporte.rango.totalCobradoRango}
+                    anterior={reporte.comparacionAnterior.totalCobrado}
+                    dias={reporte.comparacionAnterior.dias}
+                    onDark
+                  />
+                </div>
+              )}
             </div>
           </div>
 
           <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div>
-                <h2 className="font-semibold text-slate-900">
+                <h2 className="font-semibold text-slate-900 inline-flex items-center gap-1.5">
                   Evolucion Mensual: Vendido vs. Cobrado
+                  <InfoTooltip
+                    titulo="Evolución Mensual"
+                    texto="Barra azul: monto total vendido en el mes (incluye ventas a crédito). Barra verde: dinero real que entró en cobros ese mes."
+                    align="left"
+                  />
                 </h2>
                 <p className="text-xs text-slate-500">
                   Pasa el cursor o toca una barra para ver el detalle exacto en Guaranies
@@ -397,8 +652,13 @@ export function ReportesDashboardClient({
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-              <h2 className="font-semibold text-slate-900 mb-1">
+              <h2 className="font-semibold text-slate-900 mb-1 inline-flex items-center gap-1.5">
                 Mejores Dias para Cobrar en la Calle
+                <InfoTooltip
+                  titulo="Mejores días para cobrar"
+                  texto="Muestra en qué días de la semana históricamente se recauda más dinero en cuotas. La barra verde marca el mejor día."
+                  align="left"
+                />
               </h2>
               <p className="text-xs text-slate-500 mb-4">
                 Recaudacion historica acumulada segun el dia de la semana
@@ -447,8 +707,13 @@ export function ReportesDashboardClient({
 
             <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
               <div>
-                <h2 className="font-semibold text-slate-900 mb-1">
+                <h2 className="font-semibold text-slate-900 mb-1 inline-flex items-center gap-1.5">
                   Planes de Pago Preferidos
+                  <InfoTooltip
+                    titulo="Planes de pago"
+                    texto="Distribución de ventas según la frecuencia de cobro elegida (diario, semanal, quincenal o mensual)."
+                    align="left"
+                  />
                 </h2>
                 <p className="text-xs text-slate-500 mb-4">
                   Proporcion de creditos activos e historicos por frecuencia
@@ -712,11 +977,16 @@ export function ReportesDashboardClient({
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
               <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h2 className="font-semibold text-slate-900">
+                  <h2 className="font-semibold text-slate-900 inline-flex items-center gap-1.5">
                     Articulos con Mayor Facturacion y Ganancia
+                    <InfoTooltip
+                      titulo="Ranking de artículos"
+                      texto="Haz clic en cualquier columna para reordenar el ranking por nombre, unidades, total vendido, costo o ganancia neta."
+                      align="left"
+                    />
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Ordenados por monto total vendido y margen neto extraido de costos
+                    Ordena por columna y navega con la paginacion inferior
                   </p>
                 </div>
                 <div className="relative w-full sm:w-64">
@@ -724,7 +994,10 @@ export function ReportesDashboardClient({
                   <input
                     type="text"
                     value={filtroProducto}
-                    onChange={(e) => setFiltroProducto(e.target.value)}
+                    onChange={(e) => {
+                      setFiltroProducto(e.target.value);
+                      setPaginaActual(1);
+                    }}
                     placeholder="Filtrar articulo..."
                     className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0058A8]"
                   />
@@ -736,18 +1009,63 @@ export function ReportesDashboardClient({
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-500 uppercase tracking-wider">
                       <th className="py-3 px-4">#</th>
-                      <th className="py-3 px-4">Producto</th>
-                      <th className="py-3 px-4 text-center">Unidades</th>
-                      <th className="py-3 px-4 text-right">Total Vendido</th>
-                      <th className="py-3 px-4 text-right">Costo Total</th>
-                      <th className="py-3 px-4 text-right">Ganancia Neta</th>
+                      <th className="py-3 px-4">
+                        <button
+                          type="button"
+                          onClick={() => handleOrdenarProducto("producto")}
+                          className="inline-flex items-center gap-1 hover:text-[#003B73] cursor-pointer"
+                        >
+                          Producto
+                          <ArrowUpDown className="w-3 h-3" />
+                        </button>
+                      </th>
+                      <th className="py-3 px-4 text-center">
+                        <button
+                          type="button"
+                          onClick={() => handleOrdenarProducto("cantidadVendida")}
+                          className="inline-flex items-center gap-1 hover:text-[#003B73] cursor-pointer"
+                        >
+                          Unidades
+                          <ArrowUpDown className="w-3 h-3" />
+                        </button>
+                      </th>
+                      <th className="py-3 px-4 text-right">
+                        <button
+                          type="button"
+                          onClick={() => handleOrdenarProducto("ingresosTotales")}
+                          className="inline-flex items-center gap-1 hover:text-[#003B73] cursor-pointer"
+                        >
+                          Total Vendido
+                          <ArrowUpDown className="w-3 h-3" />
+                        </button>
+                      </th>
+                      <th className="py-3 px-4 text-right">
+                        <button
+                          type="button"
+                          onClick={() => handleOrdenarProducto("costoTotal")}
+                          className="inline-flex items-center gap-1 hover:text-[#003B73] cursor-pointer"
+                        >
+                          Costo Total
+                          <ArrowUpDown className="w-3 h-3" />
+                        </button>
+                      </th>
+                      <th className="py-3 px-4 text-right">
+                        <button
+                          type="button"
+                          onClick={() => handleOrdenarProducto("gananciaTotal")}
+                          className="inline-flex items-center gap-1 hover:text-[#003B73] cursor-pointer"
+                        >
+                          Ganancia Neta
+                          <ArrowUpDown className="w-3 h-3" />
+                        </button>
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-sm">
-                    {productosFiltrados.map((prod, idx) => (
+                    {productosPaginados.map((prod, idx) => (
                       <tr key={prod.producto} className="hover:bg-[#D9E4EC]/25">
                         <td className="py-3 px-4 text-xs font-bold text-slate-400">
-                          {idx + 1}
+                          {indiceInicio + idx + 1}
                         </td>
                         <td className="py-3 px-4 font-medium text-slate-900">
                           {prod.producto}
@@ -783,6 +1101,59 @@ export function ReportesDashboardClient({
                     ))}
                   </tbody>
                 </table>
+              </div>
+
+              {/* Paginación estilo PedidosYa */}
+              <div className="px-4 py-3 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-end gap-4 text-xs text-slate-600">
+                <label className="inline-flex items-center gap-2">
+                  <span>Filas por página</span>
+                  <select
+                    value={filasPorPagina}
+                    onChange={(e) => {
+                      setFilasPorPagina(Number(e.target.value));
+                      setPaginaActual(1);
+                    }}
+                    className="px-2.5 py-1 rounded-full border border-slate-300 bg-white text-slate-700 font-semibold focus:outline-none focus:ring-2 focus:ring-[#0058A8] cursor-pointer"
+                  >
+                    <option value={5}>5</option>
+                    <option value={10}>10</option>
+                    <option value={20}>20</option>
+                  </select>
+                </label>
+
+                <span className="font-medium text-slate-700">
+                  {productosFiltrados.length === 0
+                    ? "0 / 0"
+                    : `${indiceInicio + 1}–${Math.min(
+                        indiceInicio + filasPorPagina,
+                        productosFiltrados.length
+                      )} / ${productosFiltrados.length}`}
+                </span>
+
+                <div className="inline-flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setPaginaActual((p) => Math.max(1, p - 1))}
+                    disabled={paginaSegura <= 1}
+                    className="w-7 h-7 rounded-full border border-slate-300 bg-white inline-flex items-center justify-center hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    aria-label="Página anterior"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPaginaActual((p) =>
+                        Math.min(totalPaginasProductos, p + 1)
+                      )
+                    }
+                    disabled={paginaSegura >= totalPaginasProductos}
+                    className="w-7 h-7 rounded-full border border-slate-300 bg-white inline-flex items-center justify-center hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    aria-label="Página siguiente"
+                  >
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -858,7 +1229,14 @@ export function ReportesDashboardClient({
             <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
                 <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
-                  <span>Precio Costo</span>
+                  <span className="inline-flex items-center gap-1">
+                    Precio Costo
+                    <InfoTooltip
+                      titulo="Precio Costo"
+                      texto="Suma de los costos cargados (mercadería, flete e instalación) de las ventas del período seleccionado."
+                      align="left"
+                    />
+                  </span>
                   <Receipt className="w-4 h-4 text-slate-500" />
                 </div>
                 <p className="mt-2 text-lg xl:text-xl font-bold text-slate-800">
@@ -873,7 +1251,14 @@ export function ReportesDashboardClient({
 
               <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
                 <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
-                  <span>Precio Venta</span>
+                  <span className="inline-flex items-center gap-1">
+                    Precio Venta
+                    <InfoTooltip
+                      titulo="Precio Venta"
+                      texto="Monto total facturado/vendido en el período (incluye ventas al contado y ventas a crédito)."
+                      align="center"
+                    />
+                  </span>
                   <ShoppingBag className="w-4 h-4 text-[#003B73]" />
                 </div>
                 <p className="mt-2 text-lg xl:text-xl font-bold text-[#003B73]">
@@ -889,7 +1274,14 @@ export function ReportesDashboardClient({
 
               <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
                 <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
-                  <span>Posibles Ganancias</span>
+                  <span className="inline-flex items-center gap-1">
+                    Posibles Ganancias
+                    <InfoTooltip
+                      titulo="Posibles Ganancias"
+                      texto="Ganancia estimada (Precio Venta menos Precio Costo) si se cobra el 100% de las ventas del período."
+                      align="left"
+                    />
+                  </span>
                   <TrendingUp className="w-4 h-4 text-emerald-600" />
                 </div>
                 <p className="mt-2 text-lg xl:text-xl font-bold text-emerald-700">
@@ -902,7 +1294,14 @@ export function ReportesDashboardClient({
 
               <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
                 <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
-                  <span>Total (Cobrado)</span>
+                  <span className="inline-flex items-center gap-1">
+                    Total (Cobrado)
+                    <InfoTooltip
+                      titulo="Total Cobrado"
+                      texto="Dinero efectivo real ingresado mediante recibos de cobro en el período (cuotas viejas, entregas nuevas y cargos extra)."
+                      align="right"
+                    />
+                  </span>
                   <Banknote className="w-4 h-4 text-[#128A2A]" />
                 </div>
                 <p className="mt-2 text-lg xl:text-xl font-bold text-[#006B3C]">
@@ -1256,6 +1655,18 @@ export function ReportesDashboardClient({
           </div>
         </div>
       )}
+
+      <InformeFinalDiaModal
+        abierto={modalInformeDia}
+        onCerrar={() => setModalInformeDia(false)}
+        hoyIso={hoyIso}
+        onVerEnCaja={(fechaIso) => {
+          setDesde(fechaIso);
+          setHasta(fechaIso);
+          setTab("caja");
+          actualizarQuery(fechaIso, fechaIso, "caja");
+        }}
+      />
     </div>
   );
 }
